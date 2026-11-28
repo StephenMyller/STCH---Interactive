@@ -309,9 +309,16 @@
       const note = document.createElement('small');
       note.className = node.kind === 'extension'
         ? 'pe-dependency-extension-note' : 'pe-dependency-metatheoretical';
-      note.textContent = node.kind === 'extension'
-        ? 'Admitted defining principle · justified in the appendix'
-        : 'Metatheoretical proof · see text';
+      if (node.kind === 'extension') {
+        note.append(document.createTextNode('Admitted defining principle · justified in '));
+        const appendix = document.createElement('a');
+        appendix.href = node.appendixUrl;
+        appendix.textContent = node.appendixLabel;
+        appendix.title = 'Open the technical justification of the Class-Builder Extension';
+        note.append(appendix);
+      } else {
+        note.textContent = 'Metatheoretical proof · see text';
+      }
       note.style.display = 'block';
       note.style.opacity = '0.72';
       note.style.marginTop = '0.15em';

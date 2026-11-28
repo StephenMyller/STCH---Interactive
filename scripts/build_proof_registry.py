@@ -1290,10 +1290,22 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
         if CB_IDENTITY_PRINCIPLE not in targets:
             error(CB_IDENTITY_PRINCIPLE + ': missing reference-index entry')
         _number, filename = targets[CB_IDENTITY_PRINCIPLE]
+        # The appendix heading is labeled in the authored LaTeX, and the
+        # resolved reference index supplies both its current letter and URL.
+        # Do not guess Lwarp page names or hard-code the appendix letter.
+        appendix_label = 'sec:class-term-extension'
+        if appendix_label not in targets:
+            error('Missing Appendix E reference ' + appendix_label +
+                  r'. Add \label{' + appendix_label +
+                  r'} immediately after \subsection{Class Term Extension} ' +
+                  'in Chapters/00-Technical-Reference/class-builder.tex.')
+        appendix_number, appendix_filename = targets[appendix_label]
         results[CB_EXTENSION_ID] = {
             'id': CB_EXTENSION_ID, 'kind': 'extension',
             'title': 'Class-Builder Extension', 'reference': '',
             'url': f'{filename}#{CB_IDENTITY_PRINCIPLE}',
+            'appendixUrl': f'{appendix_filename}#{appendix_label}',
+            'appendixLabel': f'Appendix {appendix_number}',
             'requires': [], 'issues': [],
             'description': ('Defining principle of NBG_CB. Its legitimacy and '
                             'conservativity are proved in the technical appendix.'),
