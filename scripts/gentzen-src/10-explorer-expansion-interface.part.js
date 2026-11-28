@@ -131,6 +131,9 @@
     const axiomLookup = dependencies?.axioms || {};
     const dependencyRules = dependencies?.rules || {};
     const dependencyRuleLabels = dependencies?.ruleLabels || {};
+    // Only expressly registered defining principles count as extension
+    // dependencies. Ordinary definitions are deliberately not traced.
+    const extensionReferences = dependencies?.extensionReferences || {};
     // Axiom labels and their short rule names resolve to exactly the same
     // result. Their textual names live in the generated registry.
     const axiomAliases = new Map(Object.entries(axiomLookup)
@@ -163,12 +166,19 @@
         // Lwarp's resolved references have the form
         // \href{Chapter.html#prop:foo}{1.2}; use the stable anchor, not the
         // displayed number, which may change between editions.
-        const href = /\\href\s*\{[^{}]*?#((?:ax|axiom|prop|th|thm|lem|lemma|cor|meta):[^{}#]+)\}\s*\{[^{}]*\}/g;
+        // An explicitly declared defining principle maps to the terminal
+        // extension node. A merely mentioned ordinary definition does not.
+        const href = /\\href\s*\{[^{}]*?#((?:ax|axiom|prop|th|thm|lem|lemma|cor|meta|def):[^{}#]+)\}\s*\{[^{}]*\}/g;
         let link;
         let cited = false;
-        while ((link = href.exec(raw))) { direct.add(link[1]); cited = true; }
-        const ref = /\\ref\s*\{((?:ax|axiom|prop|th|thm|lem|lemma|cor|meta):[^{}]+)\}/g;
-        while ((link = ref.exec(raw))) { direct.add(link[1]); cited = true; }
+        const addReference = id => {
+          const extension = extensionReferences[id];
+          if (extension) direct.add(extension);
+          else if (!id.startsWith('def:')) direct.add(id);
+        };
+        while ((link = href.exec(raw))) { addReference(link[1]); cited = true; }
+        const ref = /\\ref\s*\{((?:ax|axiom|prop|th|thm|lem|lemma|cor|meta|def):[^{}]+)\}/g;
+        while ((link = ref.exec(raw))) { addReference(link[1]); cited = true; }
         if (cited) continue;
         const base = dependencyBaseLabel(raw);
         if (!base || /^[1-9]\d*$/.test(base) || /^[a-z]$/.test(base)) continue;
@@ -219,6 +229,7 @@
     }
     function traceDependencies() {
       const foundations = new Map();
+      const extensions = new Map();
       const problems = new Set(authoredDependencies.issues);
       const observed = new Set();
       function visit(id, stack) {
@@ -231,6 +242,13 @@
           for (const issue of node.issues || []) problems.add(issue);
           return;
         }
+        if (node.kind === 'extension') {
+          // Defining principles of an admitted extension are terminal here;
+          // their separate conservativity proof belongs to the appendix.
+          extensions.set(node.id, node);
+          for (const issue of node.issues || []) problems.add(issue);
+          return;
+        }
         for (const issue of node.issues || []) problems.add(issue);
         if (observed.has(id)) return;
         observed.add(id);
@@ -240,6 +258,7 @@
       dependencyRoots.forEach(id => visit(id, new Set()));
       return {foundations: [...foundations.values()].sort((a, b) =>
           Number(a.number.slice(1)) - Number(b.number.slice(1))),
+        extensions: [...extensions.values()].sort((a, b) => a.id.localeCompare(b.id)),
         problems: [...problems].sort()};
     }
     const dependencyTrace = traceDependencies();
@@ -286,10 +305,13 @@
     // does not imply that every particular reduction sequence has had its
     // own dependencies enumerated.
     function appendJustificationNote(container, node) {
-      if (node.justification !== 'metatheoretical') return;
+      if (node.kind !== 'extension' && node.justification !== 'metatheoretical') return;
       const note = document.createElement('small');
-      note.className = 'pe-dependency-metatheoretical';
-      note.textContent = 'Metatheoretical proof · see text';
+      note.className = node.kind === 'extension'
+        ? 'pe-dependency-extension-note' : 'pe-dependency-metatheoretical';
+      note.textContent = node.kind === 'extension'
+        ? 'Admitted defining principle · justified in the appendix'
+        : 'Metatheoretical proof · see text';
       note.style.display = 'block';
       note.style.opacity = '0.72';
       note.style.marginTop = '0.15em';
@@ -343,7 +365,8 @@
       } else {
         li.append(dependencyLink(node, label));
         appendJustificationNote(li, node);
-        li.className = node.kind === 'axiom' ? 'pe-dependency-axiom' : '';
+        li.className = node.kind === 'axiom' ? 'pe-dependency-axiom' :
+          node.kind === 'extension' ? 'pe-dependency-extension' : '';
       }
       fragment.append(li); return fragment;
     }
@@ -352,34 +375,46 @@
       sidebar.replaceChildren();
       const header = document.createElement('div');
       header.className = 'pe-dependency-heading';
-      const title = document.createElement('h2'); title.textContent = 'Axiomatic Foundations';
+      const title = document.createElement('h2'); title.textContent = 'Proof Foundations';
       const help = document.createElement('details');
       help.className = 'pe-dependency-help';
       const helpToggle = document.createElement('summary');
       helpToggle.textContent = '?'; helpToggle.title = 'About dependency tracking';
       helpToggle.setAttribute('aria-label', 'About dependency tracking');
       const explanation = document.createElement('p');
-      explanation.textContent = 'Axioms used by this authored proof, including through earlier results. ' +
-        'Definitions and logical rules are omitted. These are the axioms used by the chosen proof, ' +
-        'not necessarily the fewest axioms from which the theorem can be proved. ' +
-        'Explicitly marked metatheoretical proofs are linked to their prose ' +
-        'justifications; dependencies of particular instances may require separate indexing.';
+      explanation.textContent = 'Foundations actually used by this authored proof, ' +
+        'including through earlier results: NBG axioms and admitted defining principles. ' +
+        'Ordinary definitions and logical rules are omitted. A Class-Builder Extension ' +
+        'dependency means that the proof uses its defining principle, not merely ' +
+        'that a class term occurs in the formula. Its admissibility and conservativity ' +
+        'are justified separately in the technical appendix. These are dependencies ' +
+        'of the chosen proof, not necessarily the fewest assumptions sufficient ' +
+        'for the theorem. Explicitly marked metatheoretical proofs are linked ' +
+        'to their prose justifications; particular instances may need separate indexing.';
       help.append(helpToggle, explanation);
       header.append(title, help); sidebar.append(header);
       const summary = document.createElement('div');
       summary.className = 'pe-foundations';
-      if (dependencyTrace.foundations.length) {
-        for (const axiom of dependencyTrace.foundations) {
-          const chip = document.createElement('span');
-          chip.className = 'pe-foundation-axiom';
-          chip.append(dependencyLink(axiom, dependencyDisplayName(axiom)));
-          chip.title = axiom.title || dependencyReference(axiom);
-          summary.append(chip);
-        }
-      } else {
+      for (const axiom of dependencyTrace.foundations) {
+        const chip = document.createElement('span');
+        chip.className = 'pe-foundation-axiom';
+        chip.append(dependencyLink(axiom, dependencyDisplayName(axiom)));
+        chip.title = axiom.title || dependencyReference(axiom);
+        summary.append(chip);
+      }
+      for (const extension of dependencyTrace.extensions) {
+        const chip = document.createElement('span');
+        // Reuse existing foundation-chip styles; retain a distinct class for
+        // readers and future CSS without implying an NBG axiom.
+        chip.className = 'pe-foundation-axiom pe-foundation-extension';
+        chip.append(dependencyLink(extension, dependencyDisplayName(extension)));
+        chip.title = extension.description || extension.title;
+        summary.append(chip);
+      }
+      if (!dependencyTrace.foundations.length && !dependencyTrace.extensions.length) {
         const empty = document.createElement('p');
         empty.className = 'pe-dependency-empty';
-        empty.textContent = 'No axioms identified in the indexed dependency paths.';
+        empty.textContent = 'No axioms or defining principles identified in the indexed dependency paths.';
         summary.append(empty);
       }
       sidebar.append(summary);
@@ -399,7 +434,7 @@
       else {
         const empty = document.createElement('p');
         empty.className = 'pe-dependency-empty';
-        empty.textContent = 'No cited axioms or prior results found in this proof.';
+        empty.textContent = 'No cited axioms, defining principles or prior results found in this proof.';
         sidebar.append(empty);
       }
       if (dependencyTrace.problems.length) {

@@ -622,7 +622,7 @@
     const law = hit.rule.lawLabel;
     const realizationDef = hit.rule.realizationDefinitionLabel;
     const conditionDef = hit.rule.conditionDefinitionLabel;
-    if (!law?.startsWith('P')) throw new Error('Missing Identity Law citation');
+    if (!law?.startsWith('D')) throw new Error('Missing Class-Builder Identity Principle citation');
     if (specification.kind !== 'real' && !realizationDef?.startsWith('D')) {
       throw new Error('Missing realization definition citation');
     }

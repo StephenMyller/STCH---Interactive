@@ -794,8 +794,9 @@ def builder_justification(tree: str, mode: str, location: str):
     """Extract exact numbered citations from the authored justification.
 
     Membership needs the membership law and definition of Cond_T.
-    Identity cites the Identity Law; fully articulated applications also
-    use the definitions of realization and canonical membership.
+    Identity cites the Class-Builder Identity Principle (a defining law of
+    the extended system); fully articulated applications also use the
+    definitions of realization and canonical membership.
     """
     root, _ = parse_tree(tree, location)
     labels = [cmd['arg'] for cmd in commands(tree) if cmd['op'] in ('RightLabel', 'RL')]
@@ -816,7 +817,10 @@ def builder_justification(tree: str, mode: str, location: str):
         if mode == 'identity-e' and not (conclusion.startswith(r'\Real_') or
                                        conclusion.startswith(r'\forall_S')):
             error(f"{location}: identity elimination justification has wrong conclusion")
-        return None, citation('P')
+        principle = citation('D')
+        if r'\ref{def:class-builder-identity-principle}' not in principle:
+            error(f"{location}: identity rule must cite the Class-Builder Identity Principle")
+        return None, principle
 
     if mode == 'membership-i' and not (r'\in T' in root['formula'] or r'\in\{' in root['formula']):
         error(f"{location}: membership-I justification must conclude membership in T")
@@ -1052,8 +1056,31 @@ def get_proposition_proofs(path: Path, content: str, targets):
 
 # Proof-dependency indexing is about the provenance of the AUTHOR'S proof,
 # not the logical indispensability of an axiom. No proof checking is performed.
-# Nodes in the public graph are axioms/results; rule justifications are
-# transparent edges and definitions never create dependency nodes.
+# Nodes in the public graph include axioms and results, PLUS explicit defining
+# principles of admitted language extensions. Ordinary definitions remain
+# transparent; derived rules are transparent edges.
+# The CB extension's *admissibility* is justified in the appendix. Its terminal
+# node here records only uses of its defining principle in the extended theory.
+CB_EXTENSION_ID = 'extension:class-builder'
+CB_IDENTITY_PRINCIPLE = 'def:class-builder-identity-principle'
+CB_LEGACY_IDENTITY_ALIAS = 'prop:class-builder-identity-law'
+
+
+def _reference_dependency(label: str, *, inference: bool):
+    """Map cited results to dependencies; ordinary definitions stay transparent.
+
+    The historical identity-law proposition label is an alias for the defining
+    principle. In prose we do not count bare references to a definition as a
+    deductive use; only inference-label citations trigger that dependency.
+    """
+    if label == CB_LEGACY_IDENTITY_ALIAS:
+        return CB_EXTENSION_ID
+    if label == CB_IDENTITY_PRINCIPLE and inference:
+        return CB_EXTENSION_ID
+    if label.startswith(('ax:', 'axiom:', 'prop:', 'th:', 'thm:', 'lem:',
+                         'lemma:', 'cor:', 'meta:')):
+        return label
+    return None
 _RESULT_ENV = re.compile(
     r'\\begin\s*\{(axiom|proposition|theorem|lemma|corollary|metatheorem)\}'
     r'(?:\[([^\]]*)\])?(.*?)\\end\s*\{\1\}', re.S)
@@ -1129,9 +1156,9 @@ def _collect_proof_dependencies(text: str, rule_labels: dict):
                 label = cmd['arg'] or ''
                 for target in (REF.findall(label) + _RULE_REF.findall(label) +
                                [anchor for anchor, _ in HYPERREF.findall(label)]):
-                    if target.startswith(('ax:', 'axiom:', 'prop:', 'th:', 'thm:', 'lem:',
-                                          'lemma:', 'cor:', 'meta:')):
-                        deps.add(target)
+                    dependency = _reference_dependency(target, inference=True)
+                    if dependency:
+                        deps.add(dependency)
                 if REF.search(label) or _RULE_REF.search(label) or HYPERREF.search(label):
                     continue
                 number = _axiom_number(label)
@@ -1163,9 +1190,9 @@ def _collect_proof_dependencies(text: str, rule_labels: dict):
     # that use prose instead of displaying every cited result as a step.
     without_trees = TREE.sub('', text)
     for target in REF.findall(without_trees) + [anchor for anchor, _ in HYPERREF.findall(without_trees)]:
-        if target.startswith(('ax:', 'axiom:', 'prop:', 'th:', 'thm:', 'lem:',
-                              'lemma:', 'cor:', 'meta:')):
-            deps.add(target)
+        dependency = _reference_dependency(target, inference=False)
+        if dependency:
+            deps.add(dependency)
     return sorted(deps), sorted(issues)
 
 
@@ -1250,6 +1277,27 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
     """
     results, axioms, rule_nodes, rule_labels = {}, {}, {}, {}
     documents = [(path, path.read_text(encoding='utf-8')) for path in tex_paths]
+    # The only extra terminal is a *declared defining law*, not every definition
+    # encountered in a proof. This must not be mixed into the NBG axiom list.
+    principle_sources = [(path, source) for path, source in documents
+                         if r'\label{' + CB_IDENTITY_PRINCIPLE + '}' in source]
+    if len(principle_sources) > 1:
+        error('Multiple declarations of ' + CB_IDENTITY_PRINCIPLE)
+    if principle_sources:
+        path, source = principle_sources[0]
+        if not re.search(r'\\begin\s*\{definition\}\[Class-Builder Identity Principle\]', source):
+            error(CB_IDENTITY_PRINCIPLE + ': must be a named defining principle')
+        if CB_IDENTITY_PRINCIPLE not in targets:
+            error(CB_IDENTITY_PRINCIPLE + ': missing reference-index entry')
+        _number, filename = targets[CB_IDENTITY_PRINCIPLE]
+        results[CB_EXTENSION_ID] = {
+            'id': CB_EXTENSION_ID, 'kind': 'extension',
+            'title': 'Class-Builder Extension', 'reference': '',
+            'url': f'{filename}#{CB_IDENTITY_PRINCIPLE}',
+            'requires': [], 'issues': [],
+            'description': ('Defining principle of NBG_CB. Its legitimacy and '
+                            'conservativity are proved in the technical appendix.'),
+        }
     # A metatheoretical justification is an explicit authoring choice tied to
     # one concrete result ID. Validate the annotation before using it: it may
     # not suppress the missing-proof warning or mark an arbitrary result as
@@ -1421,9 +1469,18 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
                               'shortName': catalog['shortName'],
                               'title': catalog['title'], 'url': None,
                               'requires': [], 'issues': []}
+    # Map only declared extension principles (and their legacy reference
+    # aliases) to terminal extension nodes. Browser dependency extraction
+    # consults this map instead of treating every definition as a premise.
+    extension_references = (
+        {CB_IDENTITY_PRINCIPLE: CB_EXTENSION_ID,
+         CB_LEGACY_IDENTITY_ALIAS: CB_EXTENSION_ID}
+        if principle_sources else {}
+    )
     return {'results': results, 'axioms': axioms, 'rules': rule_nodes,
             'ruleLabels': {key: sorted(ids) for key, ids in rule_labels.items()},
-            'schema': 4}
+            'extensionReferences': extension_references,
+            'schema': 5}
 
 
 def main():
