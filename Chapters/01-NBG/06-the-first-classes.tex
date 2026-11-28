@@ -21,6 +21,18 @@ therefore guarantees a class corresponding to the term
     \RightLabel{CF}
     \UnaryInfC{\(\exists A\,\forall_S x
         (x\in A\leftrightarrow x=x)\)}
+%
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(\forall_S x
+        (x\in A\leftrightarrow x=x)\)}
+    \RightLabel{\(\mathrm{CB}{=}\text{-I}\)}
+    \UnaryInfC{\(A=\{x\mid x=x\}\)}
+    \RightLabel{\(\exists\)-I}
+    \UnaryInfC{\(\exists A(A=\{x\mid x=x\})\)}
+%
+    \RightLabel{\(\exists\)-E, \(1\)}
+    \BinaryInfC{\(\exists A(A=\{x\mid x=x\})\)}
 \end{prooftree}
 \end{formalderivation}
 
@@ -34,7 +46,64 @@ V\quad\defequiv\quad\{x\mid x=x\}.
 
 Although every class satisfies the condition defining \(V\), the Membership
 Law restricts membership in a class to sets. Since \(x=x\) imposes no
-further restriction, we obtain the following characterization.
+further restriction, every set belongs to \(V\).
+
+\begin{proposition}[The Class of All Sets]
+\label{prop:every-set-in-V}
+\[
+\forall x\bigl(\Set(x)\to x\in V\bigr).
+\]
+\end{proposition}
+
+\begin{proof}
+Let \(a\) be a set. By identity reflexivity, \(a=a\). Thus \(a\)
+satisfies the defining condition of \(V\), and Class-Builder Membership
+Introduction gives \(a\in\{x\mid x=x\}\), hence \(a\in V\).
+\end{proof}
+
+\begin{formalderivation}[0rem][prop:every-set-in-V]
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(\Set(a)\)}
+    \AxiomC{}
+    \RightLabel{\(=\)-I}
+    \UnaryInfC{\(a=a\)}
+    \RightLabel{CB\(\in\)-I}
+    \BinaryInfC{\(a\in\{x\mid x=x\}\)}
+    \RightLabel{D\ref{def:universe}}
+    \dashedLine
+    \UnaryInfC{\(a\in V\)}
+    \RightLabel{\(\to\)-I, \(1\)}
+    \UnaryInfC{\(\Set(a)\to a\in V\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall x(\Set(x)\to x\in V)\)}
+\end{prooftree}
+\end{formalderivation}
+
+% proof-explorer-proposition: prop:every-set-in-V; vars=a
+\begin{explorerderivation}{prop:every-set-in-V}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(\Set(a)\)}
+    \AxiomC{}
+    \RightLabel{\(=\)-I}
+    \UnaryInfC{\(a=a\)}
+    \RightLabel{CB\(\in\)-I}
+    \BinaryInfC{\(a\in\{x\mid x=x\}\)}
+    \RightLabel{D\ref{def:universe}}
+    \dashedLine
+    \UnaryInfC{\(a\in V\)}
+    \RightLabel{\(\to\)-I, \(1\)}
+    \UnaryInfC{\(\Set(a)\to a\in V\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall x(\Set(x)\to x\in V)\)}
+\end{prooftree}
+\end{explorerderivation}
+
+Every member of any class is a set, by Set-I. Together with the preceding
+proposition, this gives the full characterization of membership in \(V\).
 
 \begin{proposition}[Membership in the Universe]
 \label{prop:membership-in-V}
@@ -44,42 +113,33 @@ further restriction, we obtain the following characterization.
 \end{proposition}
 
 \begin{proof}
-The Membership Law gives
-\[
-x\in V\leftrightarrow\bigl(\Set(x)\land x=x\bigr).
-\]
-Since every object is identical to itself, the second conjunct adds nothing.
-Thus the members of \(V\) are exactly the sets.
+By Proposition~\ref{prop:every-set-in-V}, every set belongs to \(V\).
+Conversely, Set-I tells us that every member of \(V\) is a set.
+The two implications give the claimed equivalence.
 \end{proof}
 
-\begin{formalderivation}
+\begin{formalderivation}[0rem][prop:membership-in-V]
 \begin{prooftree}
-\AxiomC{}
-\RightLabel{\(1\)}
-\UnaryInfC{\(a\in V\)}
-\RightLabel{Set-I}
-\UnaryInfC{\(\Set(a)\)}
-\RightLabel{\(\to\)-I, \(1\)}
-\UnaryInfC{\(a\in V\to\Set(a)\)}
-\AxiomC{}
-\RightLabel{\(2\)}
-\UnaryInfC{\(\Set(a)\)}
-\AxiomC{}
-\RightLabel{\(=\)-I}
-\UnaryInfC{\(a=a\)}
-\RightLabel{CB\(\in\)-I}
-\BinaryInfC{\(a\in\{x\mid x=x\}\)}
-\RightLabel{D\ref{def:universe}}
-\dashedLine
-\UnaryInfC{\(a\in V\)}
-\RightLabel{\(\to\)-I, \(2\)}
-\UnaryInfC{\(\Set(a)\to a\in V\)}
-\RightLabel{\(\leftrightarrow\)-I}
-\BinaryInfC{\(a\in V\leftrightarrow\Set(a)\)}
-\RightLabel{\(\forall\)-I}
-\UnaryInfC{\(\forall x(x\in V\leftrightarrow\Set(x))\)}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(a\in V\)}
+    \RightLabel{Set-I}
+    \UnaryInfC{\(\Set(a)\)}
+    \RightLabel{\(\to\)-I, \(1\)}
+    \UnaryInfC{\(a\in V\to\Set(a)\)}
+%
+    \AxiomC{}
+    \RightLabel{P\ref{prop:every-set-in-V}}
+    \UnaryInfC{\(\forall x(\Set(x)\to x\in V)\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(\Set(a)\to a\in V\)}
+    \RightLabel{\(\leftrightarrow\)-I}
+    \BinaryInfC{\(a\in V\leftrightarrow\Set(a)\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall x(x\in V\leftrightarrow\Set(x))\)}
 \end{prooftree}
 \end{formalderivation}
+
 % proof-explorer-proposition: prop:membership-in-V; vars=a
 \begin{explorerderivation}{prop:membership-in-V}
 \begin{prooftree}
@@ -92,19 +152,10 @@ Thus the members of \(V\) are exactly the sets.
     \UnaryInfC{\(a\in V\to\Set(a)\)}
 %
     \AxiomC{}
-    \RightLabel{\(2\)}
-    \UnaryInfC{\(\Set(a)\)}
-    \AxiomC{}
-    \RightLabel{\(=\)-I}
-    \UnaryInfC{\(a=a\)}
-    \RightLabel{CB\(\in\)-I}
-    \BinaryInfC{\(a\in\{x\mid x=x\}\)}
-    \RightLabel{D\ref{def:universe}}
-    \dashedLine
-    \UnaryInfC{\(a\in V\)}
-    \RightLabel{\(\to\)-I, \(2\)}
+    \RightLabel{P\ref{prop:every-set-in-V}}
+    \UnaryInfC{\(\forall x(\Set(x)\to x\in V)\)}
+    \RightLabel{\(\forall\)-E}
     \UnaryInfC{\(\Set(a)\to a\in V\)}
-%
     \RightLabel{\(\leftrightarrow\)-I}
     \BinaryInfC{\(a\in V\leftrightarrow\Set(a)\)}
     \RightLabel{\(\forall\)-I}
@@ -148,27 +199,21 @@ derived rule:
 \begin{formalderivation}
 \begin{prooftree}
     \AxiomC{}
-    \RightLabel{P\ref{prop:membership-in-V}}
-    \UnaryInfC{\(\forall x(x\in V\leftrightarrow\Set(x))\)}
+    \RightLabel{P\ref{prop:every-set-in-V}}
+    \UnaryInfC{\(\forall x(\Set(x)\to x\in V)\)}
     \RightLabel{\(\forall\)-E}
-    \UnaryInfC{\(a\in V\leftrightarrow\Set(a)\)}
+    \UnaryInfC{\(\Set(a)\to a\in V\)}
 %
     \AxiomC{\(\Set(a)\)}
-    \RightLabel{\(\leftrightarrow\)-E}
+    \RightLabel{\(\to\)-E}
     \BinaryInfC{\(a\in V\)}
 \end{prooftree}
 \end{formalderivation}
 
-Together with Set-I, this allows us to pass freely between
-\(\Set(a)\) and \(a\in V\). The rule \(V\)-I is not an
-additional principle: it is derived from
-Proposition~\ref{prop:membership-in-V} by Universal and
-Biconditional Elimination.
-
 Together with Set-I, this allows us to pass freely between \(\Set(a)\)
 and \(a\in V\). The rule \(V\)-I is not an additional principle: it
-abbreviates an instance of Proposition~\ref{prop:membership-in-V}, followed
-by biconditional elimination.
+abbreviates an instance of Proposition~\ref{prop:every-set-in-V}, followed
+by implication elimination.
 
 \nbgpara{1.2}{} We have established that a class belongs to \(V\) precisely
 when it is a set. The corresponding characterization of
@@ -248,11 +293,7 @@ Let $A$ be an arbitrary class such that $a \in A$. Then, since $a$ is a member o
 \end{prooftree}
 \end{formalderivation}
 
-Thus \(V\) is the greatest class under subclasshood.
-This is another expression of its universality, and
-in fact an equivalent one.
-
-To see the converse, suppose that every class is a
+Thus \(V\) is the greatest class under subclasshood: If something's a class, then it's contained by $V$. This is another expression of its universality, which is in fact equivalent to Proposition \ref{prop:membership-in-V}. To see this, suppose that every class is a
 subclass of \(V\). Any set belongs to some class,
 by the definition of sethood. But since every class
 is contained in \(V\), that set must also belong
@@ -310,9 +351,7 @@ Hence the statement that \(V\) contains exactly
 the sets and the statement that every class is a
 subclass of \(V\) entail one another.
 
-
-
-
+\begin{comment}
 \nbgpara{1.4}{} Universal subclasshood also has consequences that do not themselves
 characterize the universe. One of these is transitivity, an important
 property of classes more generally.
@@ -461,7 +500,7 @@ already knew that every member of any class is a set. Since the members
 of \(V\) are exactly the sets, every member of a set belongs to \(V\).
 This absence of objects that could occur as members without themselves
 being sets is characteristic of \emph{pure set theory}.
-
+\end{comment}
 
 
 \nbgpara{2}{The Empty Class \(\bm{\varnothing}\)}

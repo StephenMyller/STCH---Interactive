@@ -123,12 +123,6 @@ Let \(T\) be an admitted class term and \(\zeta\) a variable. Whenever the indic
 \]
 \end{proposition}
 
-\begin{proof}
-By identity reflexivity, \(T=T\). The Class-Builder Identity Principle therefore gives \(\Real_T(T)\), which says that every set belongs to \(T\) exactly when it satisfies \(\Cond_T\).
-
-Suppose first that \(\zeta\in T\). Membership implies that \(\zeta\) is a set, so we may apply the preceding equivalence to obtain \(\Cond_T(\zeta)\). Conversely, suppose \(\Cond_T(\zeta)\). By definition, this condition already entails that \(\zeta\) is a set. The same equivalence therefore gives \(\zeta\in T\).
-\end{proof}
-
 % proof-explorer-proposition: prop:class-builder-membership-law; vars=a,T; fresh=u
 \begin{explorerderivation}{prop:class-builder-membership-law}
 \begin{prooftree}
@@ -188,6 +182,12 @@ Suppose first that \(\zeta\in T\). Membership implies that \(\zeta\) is a set, s
 \BinaryInfC{\(a\in T\leftrightarrow\Cond_T(a)\)}
 \end{prooftree}
 \end{explorerderivation}
+
+\begin{proof}
+By identity reflexivity, \(T=T\). The Class-Builder Identity Principle therefore gives \(\Real_T(T)\), which says that every set belongs to \(T\) exactly when it satisfies \(\Cond_T\).
+
+Suppose first that \(\zeta\in T\). Membership implies that \(\zeta\) is a set, so we may apply the preceding equivalence to obtain \(\Cond_T(\zeta)\). Conversely, suppose \(\Cond_T(\zeta)\). By definition, this condition already entails that \(\zeta\) is a set. The same equivalence therefore gives \(\zeta\in T\).
+\end{proof}
 
 In particular, for a general class term the Membership Law reads
 \[
