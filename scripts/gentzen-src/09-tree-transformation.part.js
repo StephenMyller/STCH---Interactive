@@ -333,7 +333,12 @@ ${equivSecond}
       for (let i = 0; i < hit.premiseSources.length; i++) {
         replacement = replacement.replaceAll(`@@PE_PREMISE_${i}@@`, hit.premiseSources[i]);
       }
-      if (replacement.includes('@@PE_PREMISE_')) {
+      if (hit.rule.mode === 'identity-i' || hit.rule.mode === 'identity-e') {
+        replacement = freshenLocalDischarges(source, replacement,
+          ['cb_set', 'cb_equiv', 'cb_left', 'cb_right', 'cb_identity'].filter(name =>
+            replacement.includes(`@@PE_LOCAL_${name}@@`)));
+      }
+      if (/@@PE_(?:PREMISE|LOCAL)_/.test(replacement)) {
         throw new Error('Unresolved class-builder proof premise');
       }
       return source.slice(0, hit.start) + replacement + source.slice(hit.end);

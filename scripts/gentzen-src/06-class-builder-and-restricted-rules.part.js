@@ -115,9 +115,11 @@
     const rewritten = rewrite(body);
     return rewritten && builderJoin(rewritten);
   }
-  // Recognize a concrete identity A=T or realization Real_T(A), where
-  // T is either the explicitly written builder or the author's schematic T.
-  // Deliberately do not infer that an arbitrary variable denotes a class term.
+  // The identity rules admit three presentations of a class specification:
+  // Real_T(A), forall_S u(u in A <-> Cond_T(u)), and (for an explicit
+  // builder) forall_S u(u in A <-> its defining formula at u).
+  // These are NOT interchangeable strings: the expansion supplies the
+  // necessary definition and logical inferences for each presentation.
   function identityTerm(tokens) {
     if (tokens.length === 1 && tokens[0] === 'T') return 'T';
     const builder = parseGeneralBuilder(tokens);
@@ -129,9 +131,9 @@
     const term = identityTerm(tokens.slice(2));
     return term && {witness: tokens[0], term};
   }
-  function parseBuilderRealization(formula) {
+  function parseBuilderIndexedPredicate(formula, operator) {
     const tokens = builderStripGrouping(builderTokens(formula));
-    if (tokens.length < 6 || tokens[0] !== '\\Real' || tokens[1] !== '_') return null;
+    if (tokens.length < 6 || tokens[0] !== operator || tokens[1] !== '_') return null;
     let i = 2, subscript;
     if (tokens[i] === '{') {
       let depth = 1, start = ++i;
@@ -149,18 +151,70 @@
         tokens[i+2] !== ')' || tokens.length !== i+3) return null;
     return {witness: tokens[i+1], term};
   }
+  function parseBuilderRealization(formula) {
+    return parseBuilderIndexedPredicate(formula, '\\Real');
+  }
   function sameBuilderIdentityData(left, right) {
     return !!left && !!right && left.witness === right.witness &&
       builderFormulaKey(left.term) === builderFormulaKey(right.term);
   }
-
+  function builderSplitBiconditional(tokens) {
+    const data = builderStripGrouping(tokens);
+    const opens = {'(': ')', '[': ']', '{': '}', '\\{' : '\\}' };
+    const stack = [];
+    let split = -1;
+    for (let i = 0; i < data.length; i++) {
+      const token = data[i];
+      if (opens[token]) stack.push(opens[token]);
+      else if ([')', ']', '}', '\\}' ].includes(token)) {
+        if (stack.pop() !== token) return null;
+      } else if (token === '\\leftrightarrow' && !stack.length) {
+        if (split !== -1) return null;
+        split = i;
+      }
+    }
+    if (stack.length || split < 1 || split >= data.length - 1) return null;
+    return [builderStripGrouping(data.slice(0, split)),
+            builderStripGrouping(data.slice(split + 1))];
+  }
+  function parseBuilderSpecification(formula, identity) {
+    const tokens = builderStripGrouping(builderTokens(formula));
+    // Be tolerant of either tokenizer spelling for the restricted quantifier.
+    const prefix = tokens[0] === '\\forall_S' ? 1 :
+      tokens[0] === '\\forall' && tokens[1] === '_' && tokens[2] === 'S' ? 3 : 0;
+    if (!prefix || !BINDER_VAR.test(tokens[prefix] || '')) return null;
+    const binder = tokens[prefix];
+    if (binder === identity.witness || builderTokens(identity.term).includes(binder)) return null;
+    const pair = builderSplitBiconditional(tokens.slice(prefix + 1));
+    if (!pair || pair[0].length !== 3 || pair[0][0] !== binder ||
+        pair[0][1] !== '\\in' || pair[0][2] !== identity.witness) return null;
+    const rhs = builderJoin(pair[1]);
+    const cond = parseBuilderIndexedPredicate(rhs, '\\Cond');
+    if (cond && cond.witness === binder &&
+        builderFormulaKey(cond.term) === builderFormulaKey(identity.term)) {
+      return {kind: 'cond', binder};
+    }
+    const builder = parseGeneralBuilder(builderTokens(identity.term));
+    if (!builder) return null;  // A schematic T has no visible defining formula.
+    const instance = instantiateBuilderBody(builder.body, builder.binder, binder);
+    if (instance === null || builderFormulaKey(rhs) !== builderFormulaKey(instance)) return null;
+    return {kind: 'articulated', binder};
+  }
+  function parseBuilderIdentityCondition(formula, identity) {
+    const real = parseBuilderRealization(formula);
+    if (sameBuilderIdentityData(identity, real)) return {kind: 'real'};
+    return parseBuilderSpecification(formula, identity);
+  }
   function matchBuilderApplication(rule, branches, conclusion) {
     if (rule.mode === 'identity-i' || rule.mode === 'identity-e') {
       if (branches.length !== 1) return null;
-      const identity = parseBuilderIdentity(rule.mode === 'identity-i' ? conclusion : branches[0].formula);
-      const realization = parseBuilderRealization(rule.mode === 'identity-i' ? branches[0].formula : conclusion);
-      return sameBuilderIdentityData(identity, realization)
-        ? {bindings: {}, order: [0], builder: identity} : null;
+      const identity = parseBuilderIdentity(rule.mode === 'identity-i'
+        ? conclusion : branches[0].formula);
+      if (!identity) return null;
+      const specification = parseBuilderIdentityCondition(rule.mode === 'identity-i'
+        ? branches[0].formula : conclusion, identity);
+      return specification
+        ? {bindings: {}, order: [0], builder: {...identity, specification}} : null;
     }
     const isIntro = rule.mode === 'membership-i';
     if (!['membership-i', 'membership-e'].includes(rule.mode) ||
@@ -490,20 +544,152 @@
     throw new Error(`Missing numbered definition citation for ${rule?.id || 'restricted rule'}`);
   }
 
+  // Render a complete tree using only ordinary inference rules and cited
+  // definitions. Formulas are supplied without their outer \(...\) wrappers.
+  const cbMath = formula => `\\(${formula}\\)`;
+  const cbAxiom = () => '\\AxiomC{}';
+  const cbAssume = (formula, tag) =>
+    `\\AxiomC{}\n\\RightLabel{@@PE_LOCAL_${tag}@@}\n\\UnaryInfC{${cbMath(formula)}}`;
+  const cbUnary = (tree, label, formula, definition = false) =>
+    `${tree}\n\\RightLabel{${label}}${definition ? '\n\\dashedLine' : ''}\n` +
+    `\\UnaryInfC{${cbMath(formula)}}`;
+  const cbBinary = (left, right, label, formula) =>
+    `${left}\n${right}\n\\RightLabel{${label}}\n\\BinaryInfC{${cbMath(formula)}}`;
+  const cbLabel = {
+    iffE: '\\(\\leftrightarrow\\)-E', iffI: '\\(\\leftrightarrow\\)-I',
+    impE: '\\(\\to\\)-E', andI: '\\(\\land\\)-I', andE: '\\(\\land\\)-E',
+    forallE: '\\(\\forall_S\\)-E'
+  };
+  const cbIntro = tag => `\\(\\to\\)-I, @@PE_LOCAL_${tag}@@`;
+  const cbForallIntro = tag => `\\(\\forall_S\\)-I, @@PE_LOCAL_${tag}@@`;
+
+  function cbFreshVariable(source, term) {
+    const used = new Set(builderTokens(source + ' ' + term));
+    return ['u', 'v', 'w', 'x', 'y', 'z', 'a', 'b', 'c', 't', 's', 'r']
+      .find(variable => !used.has(variable)) || null;
+  }
+
+  // Derive E -> E' from sethood, where E is one of
+  //   a in A <-> phi(a),      a in A <-> Cond_T(a)
+  // and E' is the other. The E assumption is used twice but discharged
+  // once; this avoids duplicating the reader's original proof subtree.
+  function cbConditionEquivalence(data, variable, toCanonical, conditionLabel) {
+    const {witness, term} = data;
+    const builder = parseGeneralBuilder(builderTokens(term));
+    if (!builder) throw new Error('Articulated identity needs a concrete class-builder term');
+    const phi = instantiateBuilderBody(builder.body, builder.binder, variable);
+    if (phi === null) throw new Error('Unsafe substitution in articulated identity');
+    const atom = `${variable}\\in ${witness}`;
+    const cond = `\\Cond_{${term}}(${variable})`;
+    const set = `\\Set(${variable})`;
+    const conjunction = `${set}\\land (${phi})`;
+    const before = `${atom}\\leftrightarrow ${toCanonical ? phi : cond}`;
+    const after = `${atom}\\leftrightarrow ${toCanonical ? cond : phi}`;
+    const E = () => cbAssume(before, 'cb_equiv');
+    const S = () => cbAssume(set, 'cb_set');
+    let forward, backward;
+    if (toCanonical) {
+      // From a in A derive phi(a), and combine it with sethood to obtain Cond.
+      const p = cbBinary(E(), cbAssume(atom, 'cb_left'), cbLabel.iffE, phi);
+      const conj = cbBinary(S(), p, cbLabel.andI, conjunction);
+      const c = cbUnary(conj, conditionLabel, cond, true);
+      forward = cbUnary(c, cbIntro('cb_left'), `${atom}\\to ${cond}`);
+      // From Cond extract phi and use E to obtain membership in A.
+      const def = cbUnary(cbAssume(cond, 'cb_right'), conditionLabel, conjunction, true);
+      const pp = cbUnary(def, cbLabel.andE, phi);
+      const aa = cbBinary(E(), pp, cbLabel.iffE, atom);
+      backward = cbUnary(aa, cbIntro('cb_right'), `${cond}\\to ${atom}`);
+    } else {
+      // From membership obtain Cond, and hence its defining condition.
+      const c = cbBinary(E(), cbAssume(atom, 'cb_left'), cbLabel.iffE, cond);
+      const def = cbUnary(c, conditionLabel, conjunction, true);
+      const pp = cbUnary(def, cbLabel.andE, phi);
+      forward = cbUnary(pp, cbIntro('cb_left'), `${atom}\\to ${phi}`);
+      // From phi and the temporary sethood assumption obtain Cond, then a in A.
+      const conj = cbBinary(S(), cbAssume(phi, 'cb_right'), cbLabel.andI, conjunction);
+      const cc = cbUnary(conj, conditionLabel, cond, true);
+      const aa = cbBinary(E(), cc, cbLabel.iffE, atom);
+      backward = cbUnary(aa, cbIntro('cb_right'), `${phi}\\to ${atom}`);
+    }
+    const both = cbBinary(forward, backward, cbLabel.iffI, after);
+    return {before, after, theorem: cbUnary(both, cbIntro('cb_equiv'),
+      `(${before})\\to (${after})`)};
+  }
+
+  function builderIdentityTemplate(hit) {
+    const {witness, term, specification} = hit.builder;
+    const intro = hit.rule.mode === 'identity-i';
+    const law = hit.rule.lawLabel;
+    const realizationDef = hit.rule.realizationDefinitionLabel;
+    const conditionDef = hit.rule.conditionDefinitionLabel;
+    if (!law?.startsWith('P')) throw new Error('Missing Identity Law citation');
+    if (specification.kind !== 'real' && !realizationDef?.startsWith('D')) {
+      throw new Error('Missing realization definition citation');
+    }
+    if (specification.kind === 'articulated' && !conditionDef?.startsWith('D')) {
+      throw new Error('Missing canonical membership definition citation');
+    }
+    const identity = `${witness}=${term}`;
+    const real = `\\Real_{${term}}(${witness})`;
+    const lawTree = cbUnary(cbAxiom(), law, `${identity}\\leftrightarrow ${real}`);
+    let result;
+    if (intro) {
+      let premise = '@@PE_PREMISE_0@@';
+      if (specification.kind === 'cond') {
+        premise = cbUnary(premise, realizationDef, real, true);
+      } else if (specification.kind === 'articulated') {
+        const variable = cbFreshVariable(hit.premiseSources[0], term);
+        if (!variable) throw new Error('No safe fresh variable for identity introduction');
+        const evidence = cbConditionEquivalence(hit.builder, variable, true, conditionDef);
+        const matrix = cbBinary(premise, cbAssume(`\\Set(${variable})`, 'cb_set'),
+          cbLabel.forallE, evidence.before);
+        const converted = cbBinary(matrix, evidence.theorem, cbLabel.impE, evidence.after);
+        const canon = cbUnary(converted, cbForallIntro('cb_set'),
+          `\\forall_S ${variable} (${evidence.after})`);
+        premise = cbUnary(canon, realizationDef, real, true);
+      }
+      result = cbBinary(lawTree, premise, cbLabel.iffE,
+        bareMath(hit.originalConclusion));
+    } else {
+      const realTree = cbBinary(lawTree, '@@PE_PREMISE_0@@', cbLabel.iffE, real);
+      if (specification.kind === 'real') {
+        // Preserve the exact typography of the user's original conclusion.
+        result = cbBinary(lawTree, '@@PE_PREMISE_0@@', cbLabel.iffE,
+          bareMath(hit.originalConclusion));
+      } else if (specification.kind === 'cond') {
+        result = cbUnary(realTree, realizationDef,
+          bareMath(hit.originalConclusion), true);
+      } else {
+        // Construct the universally quantified consequence from a temporary
+        // equality assumption FIRST, then apply it to the actual proof. This
+        // is necessary: the chosen binder may occur free in open assumptions
+        // of the author's proof of equality.
+        const variable = specification.binder;
+        const scopedReal = cbBinary(lawTree, cbAssume(identity, 'cb_identity'),
+          cbLabel.iffE, real);
+        const evidence = cbConditionEquivalence(hit.builder, variable, false, conditionDef);
+        const canonical = cbUnary(scopedReal, realizationDef,
+          `\\forall_S ${variable} (${evidence.before})`, true);
+        const matrix = cbBinary(canonical, cbAssume(`\\Set(${variable})`, 'cb_set'),
+          cbLabel.forallE, evidence.before);
+        const converted = cbBinary(matrix, evidence.theorem, cbLabel.impE, evidence.after);
+        const specified = bareMath(hit.originalConclusion);
+        const quantified = cbUnary(converted, cbForallIntro('cb_set'), specified);
+        const conditional = cbUnary(quantified, cbIntro('cb_identity'),
+          `(${identity})\\to (${specified})`);
+        result = cbBinary(conditional, '@@PE_PREMISE_0@@', cbLabel.impE, specified);
+      }
+    }
+    return result;
+  }
+
   function builderTemplate(hit) {
     const {witness, term, instance} = hit.builder;
     const mode = hit.rule.mode;
     const definition = hit.rule.definitionLabel;
     const law = hit.rule.lawLabel;
     if (mode === 'identity-i' || mode === 'identity-e') {
-      if (!law?.startsWith('P')) {
-        throw new Error('Class-builder identity rule has no numbered Identity Law citation');
-      }
-      const realization = `\\Real_{${term}}(${witness})`;
-      const equivalence = `\\(${witness}=${term}\\leftrightarrow ${realization}\\)`;
-      return `\\AxiomC{}\n\\RightLabel{${law}}\n\\UnaryInfC{${equivalence}}\n` +
-        `@@PE_PREMISE_0@@\n\\RightLabel{\\(\\leftrightarrow\\)-E}\n` +
-        `\\BinaryInfC{${hit.originalConclusion}}`;
+      return builderIdentityTemplate(hit);
     }
     if (!definition?.startsWith('D') || !law?.startsWith('P')) {
       throw new Error('Class-builder rule has missing numbered justification citations');

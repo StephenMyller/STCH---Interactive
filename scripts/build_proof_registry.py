@@ -768,12 +768,25 @@ def builder_schema(tree: str, mode: str, location: str):
         if mode == 'membership-i' and not any(r'\Set' in formula for formula in all_formulas):
             error(f"{location}: membership-I must require a sethood premise")
     else:
-        # The exact concrete identity application is checked in JS, which
-        # accepts only a class-builder term or the declared schematic T.
-        if not any(r'\Real_T(' in formula for formula in all_formulas):
-            error(f"{location}: identity rule requires Real_T(A) as premise or conclusion")
-        if not any('A=T' in canon(formula) for formula in all_formulas):
-            error(f"{location}: identity rule requires A=T as premise or conclusion")
+        # The author may write the rule either with the metatheoretical
+        # realization predicate or with its articulated object-language
+        # membership specification.  Exact binder/condition matching belongs
+        # to the client-side application parser, not a string-equality check.
+        identity = root['formula'] if mode == 'identity-i' else root['children'][0]['formula']
+        specification = root['children'][0]['formula'] if mode == 'identity-i' else root['formula']
+        lhs, rhs = canon(identity), canon(specification)
+        if not (re.fullmatch(r'A=T', lhs) or
+                re.fullmatch(r'A=\\\{.+?\\mid.+\\\}', lhs)):
+            error(f"{location}: identity rule must contain A=T or A=\\{{xi\\mid phi}}")
+        if not (re.match(r'^\\Real_', rhs) and rhs.endswith('(A)') or
+                re.match(r'^\\forall_S', rhs) and r'\leftrightarrow' in rhs
+                and r'\inA' in rhs):
+            error(f"{location}: identity rule needs Real_T(A) or an articulated "
+                  "restricted membership specification")
+        if lhs == 'A=T' and rhs.startswith(r'\forall_S') and r'\Cond_T(' not in rhs:
+            error(f"{location}: an articulated defining condition requires "
+                  "A=\\{{xi\\mid phi}} in the rule schema; schematic T only "
+                  "supports Real_T(A) or Cond_T")
     return [node['formula'] for node in root['children']], root['formula'], root['label']
 
 
@@ -781,9 +794,8 @@ def builder_justification(tree: str, mode: str, location: str):
     """Extract exact numbered citations from the authored justification.
 
     Membership needs the membership law and definition of Cond_T.
-    Identity needs only the Identity Law; its Real_T specification
-    is kept abstract, so changing the realization quantifier does not
-    require changing either derived-rule expansion.
+    Identity cites the Identity Law; fully articulated applications also
+    use the definitions of realization and canonical membership.
     """
     root, _ = parse_tree(tree, location)
     labels = [cmd['arg'] for cmd in commands(tree) if cmd['op'] in ('RightLabel', 'RL')]
@@ -798,9 +810,12 @@ def builder_justification(tree: str, mode: str, location: str):
         return matches[0].strip()
 
     if mode.startswith('identity-'):
-        expected = r'A=T' if mode == 'identity-i' else r'\Real_T(A)'
-        if expected not in canon(root['formula']):
-            error(f"{location}: identity rule justification has wrong conclusion")
+        conclusion = canon(root['formula'])
+        if mode == 'identity-i' and not conclusion.startswith('A='):
+            error(f"{location}: identity introduction justification has wrong conclusion")
+        if mode == 'identity-e' and not (conclusion.startswith(r'\Real_') or
+                                       conclusion.startswith(r'\forall_S')):
+            error(f"{location}: identity elimination justification has wrong conclusion")
         return None, citation('P')
 
     if mode == 'membership-i' and not (r'\in T' in root['formula'] or r'\in\{' in root['formula']):
@@ -1511,7 +1526,11 @@ def main():
                 kind='builder', mode=expansion['mode'], locals=[],
                 definitionLabel=(resolve_label(definition, targets, expansion['location'])
                                  if definition else None),
-                lawLabel=resolve_label(law, targets, expansion['location'])
+                lawLabel=resolve_label(law, targets, expansion['location']),
+                realizationDefinitionLabel=resolve_label(
+                    r'D\ref{def:realization-of-class-term}', targets, expansion['location']),
+                conditionDefinitionLabel=resolve_label(
+                    r'D\ref{def:canonical-membership-condition}', targets, expansion['location'])
             )
             continue
         if expansion["kind"] == "unique":
