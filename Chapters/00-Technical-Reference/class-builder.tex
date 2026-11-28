@@ -16,8 +16,11 @@ are treated as terms denoting classes. We write that an object
 belongs to such a class, identify it with another class, and
 substitute it for variables in formulas and deductions. Strictly
 speaking, however, the primitive language of NBG contains no
-such terms: its only terms are variables. Our task is to justify
-this familiar practice without extending the underlying theory.
+such terms: its only terms are variables. As explained in the main
+text, admitting class terms and their defining principle takes us
+from \(\mathsf{NBG}\) to the extended deductive system
+\(\mathsf{NBG}_{\mathrm{CB}}\). Our task is to justify this
+extension using the resources of the original theory.
 
 There are two principal difficulties. First, we must establish
 that every admitted class term determines a unique class and
@@ -31,28 +34,33 @@ by introducing class terms in successive stages, using only
 previously justified reductions to establish the existence
 of the classes introduced at each new stage.
 
+A further deductive question then arises. In
+\(\mathsf{NBG}_{\mathrm{CB}}\), the Class-Builder Identity
+Principle is admitted as a defining axiom schema, and the
+Membership Law is derived from it. We must justify the primitive
+interpretation of every admitted instance of that schema,
+including those with class terms on both sides, and show how
+proofs using it can be reconstructed in the original theory.
+
 We begin by specifying the extended syntax and its elimination
 procedure. The central Class-Term Extension Metatheorem then
 establishes the existence of realizations, together with the
 predicative reductions needed to admit further class terms.
 Uniqueness of realizations follows separately from Extensionality.
-From these results we derive the fundamental Membership and
-Identity Laws and Class-Builder Congruence. We subsequently justify substitution of arbitrary
-extended terms and the corresponding extensions of the
-logical inference rules.
+These results permit primitive reconstructions of the Membership
+and Identity Laws and Class-Builder Congruence. We subsequently
+justify substitution of arbitrary extended terms and the
+corresponding extensions of the logical inference rules.
 
-The principal practical result is the extraction of four
-derived class-builder rules, governing the introduction and
-elimination of membership and identity statements involving
-class terms. These rules allow us to reason directly with
-class-builder expressions without repeatedly returning to
-their underlying membership specifications. Finally, we
-establish the corresponding laws for bounded class terms
-and prove that the entire extension is conservative: every
-deduction employing the new notation can be translated into
-a deduction using only the original language, axioms, and
-inference rules. Thus the convenience of class-builder
-notation comes at no cost in deductive strength.
+The principal practical result is the justification of the four
+class-builder rules used in the main text, governing the
+introduction and elimination of membership and identity statements
+involving class terms. Finally, we establish the corresponding
+laws for bounded class terms and prove conservativity: every
+extended deduction can be translated into a deduction using only
+the original language, axioms, and inference rules. In particular,
+no theorem expressed entirely in the original language becomes
+provable solely by admitting class-builder notation.
 
 \boolfalse{CombineHigherDepths}
 
@@ -972,10 +980,15 @@ The Class-Term Extension Metatheorem establishes that every admitted
 class term has a realization and justifies the atomic predicative
 reductions associated with membership and identity. The separate
 Uniqueness of Class-Term Realizations Metatheorem establishes that
-no second, distinct class can realize the same term. We can now
-extract the fundamental laws governing general class terms.
-These are derived results: they do not add axioms or inference rules
-to the underlying system.
+no second, distinct class can realize the same term.
+
+In the main text, the Identity Principle is a defining axiom schema
+of \(\mathsf{NBG}_{\mathrm{CB}}\), and the Membership Law is
+derived from it within that extended system. Here we have a
+different task: we reconstruct the corresponding variable-argument
+laws through contextual elimination, using the original NBG
+resources. The following metatheorems establish those
+reconstructions, not additional defining principles of the extension.
 
 \begin{metatheorem}[Membership Law for General Class Terms]
 \label{meta:membership-law-for-class-terms}
@@ -1046,10 +1059,12 @@ restricted specification is the definition of
 The two laws serve different purposes. The Membership Law determines
 which objects belong to the class denoted by a builder expression.
 The Identity Law determines when an arbitrary class is that class.
-Their derivations use the original variable-based rules and the
-existence of realizations supplied by Class Formation. Neither law
-requires the uniqueness of realizations; Extensionality is used
-separately to establish that uniqueness.
+The primitive reconstructions just given use the original
+variable-based rules and the existence of realizations supplied
+by Class Formation. Neither variable-argument reconstruction
+requires uniqueness; Extensionality is used separately to establish
+that uniqueness. This does not change the Identity Principle's
+status as a defining schema within \(\mathsf{NBG}_{\mathrm{CB}}\).
 
 We shall not yet extract rules permitting arbitrary extended terms
 to be substituted into these laws. In particular, an expression such
@@ -1155,9 +1170,13 @@ result; it is a consequence of that construction, not a premise of it.
 
 \nbgpara{3}{Derived Class-Builder Rules}
 
-The four fundamental class-builder rules are extracted from the
-variable-argument Membership and Identity Laws established above. Their formulation uses the canonical membership condition
-and the realization condition introduced in E.1. 
+Within \(\mathsf{NBG}_{\mathrm{CB}}\), the four fundamental
+class-builder rules follow from the defining Identity Principle
+and its derived Membership Law. We now confirm their admissibility
+under the primitive interpretation, using the variable-argument
+reconstructions established above. Their formulation uses the
+canonical membership condition and the realization condition
+introduced in E.1. 
 
 \begin{metatheorem}[Derived Class-Builder Rules]
 \label{meta:derived-class-builder-rules}
@@ -1205,10 +1224,10 @@ admissible; none introduces new deductive power.
 
 The four rules are deliberately stated with a variable argument,
 as required by the definitions of \(\operatorname{Cond}_T\) and
-\(\Real_T\). Uses involving arbitrary extended terms are supported
-by the generalized laws and admissibility results of this part;
-they do not require expressions such as \(\Real_T(S)\), which have
-not been defined.
+\(\Real_T\) at this stage. Uses involving arbitrary extended terms
+are supported by the generalized laws and admissibility results
+below. We shall extend the abbreviation \(\Real_T\) to admitted
+extended-term arguments only after justifying their substitution.
 
 
 
@@ -1217,11 +1236,12 @@ not been defined.
 \label{sec:extended-term-substitution}
 
 The preceding parts have justified the introduction of class terms,
-their use in predicative defining conditions, and the fundamental
-Membership and Identity Laws. None of this yet licenses substituting
-a class term for a variable in an arbitrary formula or inference rule.
-The primitive language still has variables as its only terms, and the
-logical rules were formulated for those terms alone.
+their use in predicative defining conditions, and the primitive
+reconstructions of the Membership and Identity Laws. None of this yet
+licenses substituting a class term for a variable in an arbitrary
+formula or inference rule. The primitive language still has variables
+as its only terms, and the logical rules were formulated for those
+terms alone.
 
 We now establish that extended terms nevertheless support the ordinary
 operations of substitution and identity. The essential device is to
@@ -1885,28 +1905,56 @@ is an equivalent characterization of identity, not a different
 realization condition or an additional Class Formation principle.
 \end{proof}
 
+We may now extend the realization abbreviation itself to
+admitted extended-term arguments.
+
+\begin{definition}[Extended-Term Realization Conditions]
+\label{def:extended-term-realization-conditions}
+Let \(T\) be an admitted class term and \(S\) an admitted extended
+term. Whenever the indicated expression is admitted, define
+\[
+\Real_T(S)
+\defequiv
+\forall_S\alpha\bigl(
+\alpha\in S\leftrightarrow\Cond_T(\alpha)
+\bigr),
+\]
+where \(\alpha\) is chosen fresh for both terms. This agrees with
+the earlier abbreviation when \(S\) is a variable.
+\end{definition}
+
+The Generalized Identity Law, together with the equivalence of
+restricted and unrestricted membership specifications, now gives
+\[
+\vdash S=T\leftrightarrow\Real_T(S).
+\]
+In the extended deductive system this is an instance of the defining
+Identity Principle. The present argument supplies its reconstruction
+through the original variable-based principles; the conservativity
+proof below makes the corresponding primitive deduction explicit.
+
 The generalized laws extend the familiar use of the four
 class-builder rules established in
 Metatheorem~\ref{meta:derived-class-builder-rules}.
 Those rules retain their original formulation with variable
-arguments, as required by the definitions of
-\(\Cond_T\) and \(\Real_T\). When the argument is an
-arbitrary extended term, the generalized laws provide
-the corresponding inferences directly. Thus class-builder
-notation may now be used with extended terms throughout,
-without introducing additional inference rules.
+arguments. When the argument is an arbitrary extended term, the
+generalized laws provide the corresponding inferences directly.
+Thus class-builder notation may now be used with extended terms
+throughout, without introducing additional primitive inference rules.
 
 
 
 \subsubsection{Bounded Class-Builder Laws and Conservativity}
 \label{sec:bounded-builder-laws-and-conservativity}
 
-The preceding parts have established the fundamental Membership and
-Identity Laws, justified substitution of extended terms, and extracted
-the four class-builder rules. Two matters remain. First, we record the
-particularly simple laws governing bounded class terms. Second, we
-make explicit why the extended notation and the rules justified for
-it introduce no new deductive power.
+The preceding parts have reconstructed the Membership and Identity
+Laws in the primitive interpretation, justified substitution of
+extended terms, and accounted for the four class-builder rules.
+Two matters remain. First, we record the particularly simple laws
+governing bounded class terms. Second, we show that the full
+\(\mathsf{NBG}_{\mathrm{CB}}\) deductive system, including direct
+uses of its defining Identity Principle, is conservative over
+primitive \(\mathsf{NBG}\).
 
 \nbgpara{1}{Fundamental Laws for Bounded Class Terms}
 
@@ -2057,9 +2105,10 @@ only the original axioms and inference rules.
 
 \begin{metatheorem}[Conservativity of Class-Term Notation]
 \label{meta:conservativity-of-class-term-notation}
-Suppose a deduction in the extended notation uses only
+Suppose a deduction in \(\mathsf{NBG}_{\mathrm{CB}}\) uses only
 admitted class terms and defined relations, the original
-logical and NBG axioms, justified instances of Class
+logical and NBG axioms, admitted instances of the defining
+Class-Builder Identity Principle, justified instances of Class
 Formation by Predicative Reduction, and the derived
 extended-term inference rules established above.
 
@@ -2209,6 +2258,45 @@ presupposing that extended deductions can already
 be translated.
 
 \medskip
+\noindent\emph{Primitive Justification of the Defining Identity Principle.}
+We must also handle an arbitrary admitted instance of
+\[
+S=T\leftrightarrow\Real_T(S),
+\]
+where \(T\) is a class term and \(S\) is any admitted extended
+term. We claim that its prescribed primitive expansion is a
+theorem of the original system:
+\[
+\vdash_{\mathrm{NBG}}
+\bigl(S=T\leftrightarrow\Real_T(S)\bigr)^\circ.
+\tag{CB}
+\]
+
+Choose fresh representative variables \(\eta\) and \(\zeta\)
+for \(S\) and \(T\), respectively. Under their primitive
+representation assumptions \(R_S(\eta)\) and \(R_T(\zeta)\),
+the primitive atomic representation argument identifies
+\((S=T)^\circ\) with \(\eta=\zeta\). By the definition of the
+extended realization abbreviation, primitive representation
+invariance identifies \((\Real_T(S))^\circ\) with
+\[
+\forall_S a\bigl(
+ a\in\eta\leftrightarrow
+ (\Cond_T(a))^\circ
+\bigr),
+\]
+where \(a\) is fresh. The assumption \(R_T(\zeta)\) says that
+\(\zeta\) satisfies precisely this membership specification.
+By primitive Extensionality, \(\eta\) satisfies the same
+specification if and only if \(\eta=\zeta\). Thus the
+primitive expansions of both sides of the defining
+biconditional are equivalent under the representative
+assumptions. The primitive existence theorems for the
+representatives allow those assumptions to be discharged.
+This proves \((\mathrm{CB})\) without using the defining
+Identity Principle or the conservativity theorem itself.
+
+\medskip
 \noindent\emph{Translation of Deductions.}
 We now proceed by induction on extended deductions.
 Our induction invariant is the following: if a
@@ -2224,10 +2312,13 @@ rules.
 An assumption is replaced by its primitive
 expansion. Primitive axioms remain available in
 the original system, with their defined notation
-expanded where necessary. Admitted applications
-of Class Formation by Predicative Reduction are
-replaced by the primitive derivations justified
-in the rankwise construction above.
+expanded where necessary. An instance of the
+Class-Builder Identity Principle is replaced by
+the primitive theorem \((\mathrm{CB})\) just established;
+it is not treated as an additional primitive axiom.
+Admitted applications of Class Formation by
+Predicative Reduction are replaced by the primitive
+derivations justified in the rankwise construction above.
 
 For propositional inferences, the induction
 hypothesis supplies the expanded premises.
@@ -2339,17 +2430,18 @@ alphabetic variation. Hence
 as required.
 \end{proof}
 
-The technical justification is now complete. Class terms
-may be used as ordinary mathematical terms within the
-admitted syntax, and the four fundamental class-builder
-rules may be employed directly in deductions. The four
-basic rules rely on the existence of realizations and
-their defining membership conditions;
-uniqueness is required for the subsequent generalized
-representation and substitution principles. Together
-with the justified predicative reductions, these results
-show that neither the notation nor its associated rules
-enlarges the underlying theory.
+The technical justification is now complete. Within
+\(\mathsf{NBG}_{\mathrm{CB}}\), the Class-Builder Identity
+Principle may be used directly, the Membership Law follows
+from it, and the four class-builder rules may be applied
+without repeating their primitive reconstructions.
+Existence and uniqueness of realizations, together with
+predicative reduction and representation invariance,
+show that every admitted instance of the defining
+principle and every extended inference can be reproduced
+in primitive NBG. Thus the extension enlarges the
+language and its stock of defining principles, but
+not the set of theorems in the original language.
 
 
 % Restore the usual navigation depth.
