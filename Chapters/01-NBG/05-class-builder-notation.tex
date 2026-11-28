@@ -108,7 +108,11 @@ Let \(T\) be an admitted class term and \(\zeta\) a variable. Whenever the indic
 \]
 \end{proposition}
 
-For a class term \(T=\{\xi\mid\varphi\}\), membership means exactly what its defining condition specifies: \(\zeta\) belongs to \(T\) if and only if it is a set satisfying \(\varphi[\zeta/\xi]\). The formula \(\Cond_T(\zeta)\) expresses precisely these two requirements.
+\begin{proof}
+Let \(T=\{\xi\mid\varphi\}\). Suppose first that \(\zeta\in T\). Since only sets can belong to a class, \(\zeta\) is a set. Moreover, every member of \(T\) satisfies its defining condition, so \(\varphi[\zeta/\xi]\) holds. These are precisely the two requirements expressed by \(\Cond_T(\zeta)\).
+
+Conversely, suppose \(\Cond_T(\zeta)\). Thus, \(\zeta\) is a set satisfying \(\varphi[\zeta/\xi]\). To conclude that \(\zeta\in T\), we also need to know that there really is a class comprising exactly the sets that satisfy this condition. Class Formation supplies such a class; by its defining property, it contains \(\zeta\). Since \(T\) denotes this class, \(\zeta\in T\). The technical appendix extends this justification to all admitted class terms, including nested ones.
+\end{proof}
 
 % proof-explorer-proposition: prop:class-builder-membership-law; vars=a,T; fresh=h,u
 \begin{explorerderivation}{prop:class-builder-membership-law}
@@ -204,7 +208,11 @@ A=T\leftrightarrow\Real_T(A).
 \]
 \end{proposition}
 
-A class is determined by its members. Consequently, \(A=T\) holds exactly when \(A\) has all and only the members specified by \(T\). This is just what \(\Real_T(A)\) says.
+\begin{proof}
+Suppose first that \(A=T\). By the Membership Law, the members of \(T\) are exactly the sets satisfying its canonical membership condition. Since \(A\) is the same class, it has precisely these members as well; hence \(\Real_T(A)\).
+
+Conversely, suppose \(\Real_T(A)\). Then \(A\) has exactly the members specified by \(T\), and so has the same members as \(T\). By Extensionality, the two classes are identical: \(A=T\). 
+\end{proof}
 
 % proof-explorer-proposition: prop:class-builder-identity-law; vars=A,T; fresh=h
 \begin{explorerderivation}{prop:class-builder-identity-law}
@@ -251,7 +259,7 @@ A class is determined by its members. Consequently, \(A=T\) holds exactly when \
 \end{prooftree}
 \end{explorerderivation}
 
-The Identity Law states that a class is identical to a class term exactly when it realizes the membership condition associated with that term.
+The Identity Law states that a class is identical to a class term exactly when it realizes the membership condition associated with that term. Unlike the converse direction of the Membership Law, its argument requires no additional existence claim: \(A\) is already a class realizing the specification. Extensionality supplies the uniqueness needed to identify it with \(T\).
 
 \nbgpara{5}{Derived Rules for Class Terms}
 
@@ -315,16 +323,17 @@ Each fundamental law provides two implications. We can therefore extract four de
 \end{prooftree}
 \end{formalderivation}
 
-Membership Introduction requires both sethood and the defining condition. Membership Elimination needs no separate sethood premise: \(\zeta\in T\) already implies \(\Set(\zeta)\).
+Membership Introduction applies when \(\zeta\) is a set satisfying the defining condition: the Membership Law then places it in the class. Conversely, Membership Elimination recovers the defining condition from membership. No separate sethood premise is needed in the latter rule, since \(\zeta\in T\) already implies \(\Set(\zeta)\).
 
 The Identity Law similarly licenses two rules.
 
 \begin{derivedrule}[Class-Builder Identity Introduction]
 \label{rule:class-builder-identity-intro}
 \begin{prooftree}
-    \AxiomC{\(\Real_T(A)\)}
+    \AxiomC{\(\forall_S\zeta
+        (\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
     \RightLabel{\(\mathrm{CB}{=}\text{-I}\)}
-    \UnaryInfC{\(A=T\)}
+    \UnaryInfC{\(A=\{\xi\mid\varphi\}\)}
 \end{prooftree}
 \end{derivedrule}
 
@@ -349,9 +358,10 @@ The Identity Law similarly licenses two rules.
 \begin{derivedrule}[Class-Builder Identity Elimination]
 \label{rule:class-builder-identity-elim}
 \begin{prooftree}
-    \AxiomC{\(A=T\)}
+    \AxiomC{\(A=\{\xi\mid\varphi\}\)}
     \RightLabel{\(\mathrm{CB}{=}\text{-E}\)}
-    \UnaryInfC{\(\Real_T(A)\)}
+    \UnaryInfC{\(\forall_S\zeta
+        (\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
 \end{prooftree}
 \end{derivedrule}
 
@@ -372,6 +382,8 @@ The Identity Law similarly licenses two rules.
     \BinaryInfC{\(\Real_T(A)\)}
 \end{prooftree}
 \end{formalderivation}
+
+Identity Introduction says that if \(A\) realizes the specification of \(T\), then it must be the class denoted by \(T\); uniqueness guarantees this identity. Conversely, Identity Elimination allows us to infer that \(A\) has the specified members whenever \(A=T\).
 
 In these rules, \(T\) is a class term, and the relevant membership or realization condition must be defined. As usual, bound variables may be renamed where necessary to avoid conflicts in substitution.
 
@@ -423,9 +435,7 @@ then
 \bigl(\zeta\in A\land\varphi[\zeta/\xi]\bigr).
 \]
 
-There is no need to include \(\Set(\zeta)\) explicitly in this equivalent form: the statement \(\zeta\in A\) already implies that \(\zeta\) is a set.
-
-Consequently, the Membership Law for bounded class terms becomes
+There is no need to include \(\Set(\zeta)\) explicitly in this equivalent form: the statement \(\zeta\in A\) already implies that \(\zeta\) is a set. Consequently, the Membership Law for bounded class terms becomes
 \[
 \zeta\in\{\xi\in A\mid\varphi\}
 \leftrightarrow
@@ -433,6 +443,8 @@ Consequently, the Membership Law for bounded class terms becomes
 \zeta\in A\land\varphi[\zeta/\xi]
 \bigr).
 \]
+
+If \(\zeta\) belongs to the bounded class, it belongs to \(A\) and satisfies \(\varphi[\zeta/\xi]\). Conversely, if \(\zeta\in A\) and \(\varphi[\zeta/\xi]\), then \(\zeta\) is already a set and satisfies the condition defining the bounded class, so it belongs to that class. Both directions follow from the general Membership Law and the definition of bounded notation.
 
 Likewise, the realization condition is equivalently given by
 \[
@@ -446,7 +458,9 @@ Likewise, the realization condition is equivalently given by
 \bigr).
 \]
 
-For bounded class terms, the membership rules take especially convenient forms.
+That is, \(B\) realizes the bounded term if and only if its members are exactly those members of \(A\) that satisfy \(\varphi\).
+
+For bounded class terms, the membership rules take the following forms.
 
 \begin{derivedrule}[Bounded Class-Builder Membership Introduction]
 \begin{prooftree}
