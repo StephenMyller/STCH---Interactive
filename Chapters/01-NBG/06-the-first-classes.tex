@@ -702,44 +702,104 @@ will require further axioms.
 
 \nbgpara{3}{The Class of Self-Membered Sets}
 
-So far, our defining conditions have involved identity. We now turn to the other atomic relation of our primitive language: membership.
+So far, our defining conditions have involved identity.
+We now turn to the other atomic relation of our
+primitive language: membership.
 
 Consider
 \[
 x\in x.
 \]
 
-There is nothing syntactically problematic about this condition. It is atomic, and therefore predicative. Class Formation consequently guarantees the class
+There is nothing syntactically problematic about this condition.
+It is atomic, hence predicative. Class Formation therefore
+guarantees a class whose members are exactly the sets that
+belong to themselves. In class-builder notation, this is
 \[
-\{x\mid x\in x\},
+\{x\mid x\in x\}.
 \]
-whose members are exactly the sets that belong to themselves.
 
-Unlike the conditions \(x=x\) and \(x\neq x\), however, the truth of \(x\in x\) is not settled by logic alone. The axioms introduced so far do not establish whether any self-membered sets exist. Thus, we cannot yet determine whether this class has members or is identical to \(\varnothing\).
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{CF}
+    \UnaryInfC{\(\exists A\,\forall_S x
+        (x\in A\leftrightarrow x\in x)\)}
+%
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(\forall_S x
+        (x\in A\leftrightarrow x\in x)\)}
+    \RightLabel{\(\mathrm{CB}{=}\text{-I}\)}
+    \UnaryInfC{\(A=\{x\mid x\in x\}\)}
+    \RightLabel{\(\exists\)-I}
+    \UnaryInfC{\(\exists A(A=\{x\mid x\in x\})\)}
+%
+    \RightLabel{\(\exists\)-E, \(1\)}
+    \BinaryInfC{\(\exists A(A=\{x\mid x\in x\})\)}
+\end{prooftree}
+\end{formalderivation}
 
-The distinction is worth emphasizing. A condition involving self-membership is not inherently contradictory. What matters is the relationship between the defining condition of a class and the possibility that the class itself satisfies that condition.
+Unlike the conditions \(x=x\) and \(x\neq x\), however,
+the truth of \(x\in x\) is not settled by logic alone.
+The axioms introduced so far do not establish whether
+any self-membered sets exist. Thus, although the class
+itself certainly exists, we cannot yet determine whether
+it has any members or is identical to \(\varnothing\).
+
+The distinction is worth emphasizing. Self-membership
+is not inherently contradictory, nor does it prevent
+a condition from defining a class. A more delicate
+question arises when we consider whether a class can
+itself be a set satisfying its defining condition.
 
 This becomes clearer when we turn to the opposite condition.
 
+
 \nbgpara{4}{The Russell Class}
 
-Consider
+Consider the condition
 \[
 x\notin x.
 \]
-This condition selects precisely those sets that are not members of themselves. It is predicative, so Class Formation guarantees the corresponding class.
+It selects precisely those sets that are not members of themselves.
+Like the condition \(x\in x\), it is predicative, so Class Formation
+guarantees the existence of a class with exactly these members.
+
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{CF}
+    \UnaryInfC{\(\exists A\,\forall_S x
+        (x\in A\leftrightarrow x\notin x)\)}
+%
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(\forall_S x
+        (x\in A\leftrightarrow x\notin x)\)}
+    \RightLabel{\(\mathrm{CB}{=}\text{-I}\)}
+    \UnaryInfC{\(A=\{x\mid x\notin x\}\)}
+    \RightLabel{\(\exists\)-I}
+    \UnaryInfC{\(\exists A(A=\{x\mid x\notin x\})\)}
+%
+    \RightLabel{\(\exists\)-E, \(1\)}
+    \BinaryInfC{\(\exists A(A=\{x\mid x\notin x\})\)}
+\end{prooftree}
+\end{formalderivation}
 
 \begin{definition}[The Russell Class]
 \label{def:russell-class}
 The \emph{Russell class}, denoted by \(R\), is the class
 \[
-R \quad \defequiv \quad \{x\mid x\notin x\}.
+R\quad\defequiv\quad\{x\mid x\notin x\}.
 \]
 \end{definition}
 
-This is the condition at the heart of Russell's famous paradox. In an unrestricted theory of collections, it leads to the question whether the collection of all objects that do not contain themselves contains itself.
-
-Our theory gives the question a precise answer.
+This is the condition at the heart of Russell's paradox. Under
+unrestricted comprehension, the collection of everything that is not
+a member of itself would have to belong to itself exactly when it
+does not. In NBG, however, only \emph{sets} can belong to classes.
+This distinction allows us to give the question a precise answer.
 
 \begin{proposition}[The Russell Class Is Not Self-Membered]
 \label{prop:russell-not-self-membered}
@@ -749,10 +809,12 @@ R\notin R.
 \end{proposition}
 
 \begin{proof}
-Suppose that \(R\in R\). By the Membership Law, membership in \(R\) entails failure of self-membership. Hence \(R\notin R\), contradicting our assumption. Therefore \(R\notin R\).
+Suppose that \(R\in R\). By the Membership Law, membership in
+\(R\) entails failure of self-membership. Hence \(R\notin R\),
+contradicting our assumption. Therefore \(R\notin R\).
 \end{proof}
 
-\begin{formalderivation}
+\begin{formalderivation}[0rem][prop:russell-not-self-membered]
 \begin{prooftree}
     \AxiomC{}
     \RightLabel{\(1\)}
@@ -761,9 +823,7 @@ Suppose that \(R\in R\). By the Membership Law, membership in \(R\) entails fail
     \AxiomC{}
     \RightLabel{\(1\)}
     \UnaryInfC{\(R\in R\)}
-    \RightLabel{\(\mathrm{CB}{\in}\text{-E}\)}
-    \UnaryInfC{\(\Set(R)\land R\notin R\)}
-    \RightLabel{\(\land\)-E}
+    \RightLabel{CB\(\in\)-E}
     \UnaryInfC{\(R\notin R\)}
 %
     \RightLabel{\(\neg\)-E}
@@ -773,18 +833,40 @@ Suppose that \(R\in R\). By the Membership Law, membership in \(R\) entails fail
 \end{prooftree}
 \end{formalderivation}
 
-At first glance, this conclusion might seem puzzling. After all, \(R\) consists of everything that does not belong to itself, and we have just proved that \(R\) does not belong to itself. Should \(R\) not therefore belong to \(R\)?
+% R is a fixed class term, NOT a schematic metavariable; a is unused.
+% proof-explorer-proposition: prop:russell-not-self-membered; vars=a
+\begin{explorerderivation}{prop:russell-not-self-membered}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(R\in R\)}
+%
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(R\in R\)}
+    \RightLabel{CB\(\in\)-E}
+    \UnaryInfC{\(R\notin R\)}
+%
+    \RightLabel{\(\neg\)-E}
+    \BinaryInfC{\(\bot\)}
+    \RightLabel{\(\neg\)-I, \(1\)}
+    \UnaryInfC{\(R\notin R\)}
+\end{prooftree}
+\end{explorerderivation}
 
-The answer lies in the sethood restriction built into class-builder notation. The defining condition of \(R\) is
+At first glance, the result might seem puzzling. The defining
+condition of \(R\) is failure of self-membership, and we have just
+proved that \(R\) satisfies that condition. Why does it not follow
+that \(R\in R\)?
+
+The answer lies in the sethood restriction built into class-builder
+notation. The canonical membership condition is
 \[
-\operatorname{Cond}_R(x)
-\defequiv
-\Set(x)\land x\notin x.
+\Cond_R(x)\defequiv\Set(x)\land x\notin x.
 \]
-
-Thus, failure of self-membership is not by itself sufficient for membership in \(R\). The object in question must also be a set.
-
-This observation leads directly to our next result.
+Thus, failure of self-membership is not sufficient for membership in
+\(R\): the object must also be a set. This observation leads to a
+stronger conclusion.
 
 \begin{proposition}[The Russell Class Is a Proper Class]
 \label{prop:russell-class-proper}
@@ -794,28 +876,31 @@ This observation leads directly to our next result.
 \end{proposition}
 
 \begin{proof}
-Suppose that \(R\) is a set. We have already established that \(R\notin R\). Together with \(\Set(R)\), this satisfies the canonical membership condition of \(R\), so the Membership Law gives \(R\in R\).
-
-This contradicts \(R\notin R\). Hence \(R\) is not a set, and therefore is a proper class.
+Suppose that \(R\) is a set. We have already proved that
+\(R\notin R\). These two facts satisfy the defining conditions
+for membership in \(R\), so Class-Builder Membership Introduction
+gives \(R\in R\), a contradiction. Hence \(R\) is not a set;
+it is therefore a proper class.
 \end{proof}
 
-\begin{formalderivation}
+\begin{formalderivation}[0rem][prop:russell-class-proper]
 \begin{prooftree}
     \AxiomC{}
     \RightLabel{\(1\)}
     \UnaryInfC{\(\Set(R)\)}
 %
-    \AxiomC{\(R\notin R\)}
-%
-    \RightLabel{\(\land\)-I}
-    \BinaryInfC{\(\Set(R)\land R\notin R\)}
-    \RightLabel{\(\mathrm{CB}{\in}\text{-I}\)}
+    \AxiomC{}
+    \RightLabel{P\ref{prop:russell-not-self-membered}}
+    \UnaryInfC{\(R\notin R\)}
+    \RightLabel{CB\(\in\)-I}
+    \BinaryInfC{\(R\in\{x\mid x\notin x\}\)}
+    \RightLabel{D\ref{def:russell-class}}
+    \dashedLine
     \UnaryInfC{\(R\in R\)}
 %
     \AxiomC{}
     \RightLabel{P\ref{prop:russell-not-self-membered}}
     \UnaryInfC{\(R\notin R\)}
-%
     \RightLabel{\(\neg\)-E}
     \BinaryInfC{\(\bot\)}
     \RightLabel{\(\neg\)-I, \(1\)}
@@ -826,13 +911,50 @@ This contradicts \(R\notin R\). Hence \(R\) is not a set, and therefore is a pro
 \end{prooftree}
 \end{formalderivation}
 
-We have thus established the existence of a proper class.
+% R is a fixed class term, NOT a schematic metavariable; a is unused.
+% proof-explorer-proposition: prop:russell-class-proper; vars=a
+\begin{explorerderivation}{prop:russell-class-proper}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(\Set(R)\)}
+%
+    \AxiomC{}
+    \RightLabel{P\ref{prop:russell-not-self-membered}}
+    \UnaryInfC{\(R\notin R\)}
+    \RightLabel{CB\(\in\)-I}
+    \BinaryInfC{\(R\in\{x\mid x\notin x\}\)}
+    \RightLabel{D\ref{def:russell-class}}
+    \dashedLine
+    \UnaryInfC{\(R\in R\)}
+%
+    \AxiomC{}
+    \RightLabel{P\ref{prop:russell-not-self-membered}}
+    \UnaryInfC{\(R\notin R\)}
+    \RightLabel{\(\neg\)-E}
+    \BinaryInfC{\(\bot\)}
+    \RightLabel{\(\neg\)-I, \(1\)}
+    \UnaryInfC{\(\neg\Set(R)\)}
+    \RightLabel{D\ref{def:proper-class}}
+    \dashedLine
+    \UnaryInfC{\(\PC(R)\)}
+\end{prooftree}
+\end{explorerderivation}
 
-Russell's paradox has not forced us to abandon the class specified by \(x\notin x\). Class Formation guarantees that the class exists, while Russell's argument shows that it cannot itself be a set.
+We have therefore established that proper classes exist.
 
-The contradiction arises only if we assume that \(R\) is eligible to be a member of a class. Once this assumption is rejected, there is no inconsistency: \(R\) exists as a proper class, and it is not a member of itself.
+Russell's argument does not prevent the class specified by
+\(x\notin x\) from existing. Its existence is guaranteed by
+Class Formation; the argument instead shows that it cannot be a set.
+The contradiction arises from combining the assumption \(\Set(R)\)
+with the fact that \(R\notin R\). Without that assumption, the
+membership condition for \(R\) is not satisfied, and there is no
+contradiction.
 
-This illustrates the central distinction between sets and proper classes. Both are classes, but only sets can occur as members. Russell's argument proves that this distinction is not merely terminological; proper classes are genuinely required by the theory.
+The distinction between sets and proper classes is therefore not
+merely terminological. Both are classes, but only sets can occur as
+members of classes. The Russell class gives us our first example
+of a class that must be proper.
 
 \nbgpara{5}{The Missing Subclass}
 
