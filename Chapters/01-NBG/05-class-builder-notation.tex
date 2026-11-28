@@ -118,27 +118,27 @@ Suppose \(\zeta\in T\). By contextual elimination, some realization of \(T\) con
     \RightLabel{D\ref{def:contextual-elimination}}
     \dashedLine
     \UnaryInfC{\(\exists h(\Real_T(h)\land a\in h)\)}
-
+%
     \AxiomC{\([\Real_T(h)\land a\in h]^1\)}
     \RightLabel{\(\land\)-E}
     \UnaryInfC{\(\Real_T(h)\)}
     \RightLabel{D\ref{def:realization-of-class-term}}
     \dashedLine
     \UnaryInfC{\(\forall_S u(u\in h\leftrightarrow\Cond_T(u))\)}
-
+%
     \AxiomC{\([\Real_T(h)\land a\in h]^1\)}
     \RightLabel{\(\land\)-E}
     \UnaryInfC{\(a\in h\)}
     \RightLabel{Set-I}
     \UnaryInfC{\(\Set(a)\)}
-
+%
     \RightLabel{\(\forall_S\)-E}
     \BinaryInfC{\(a\in h\leftrightarrow\Cond_T(a)\)}
-
+%
     \AxiomC{\([\Real_T(h)\land a\in h]^1\)}
     \RightLabel{\(\land\)-E}
     \UnaryInfC{\(a\in h\)}
-
+%
     \RightLabel{\(\leftrightarrow\)-E}
     \BinaryInfC{\(\Cond_T(a)\)}
     \RightLabel{\(\exists\)-E, \(1\)}
@@ -149,27 +149,27 @@ Suppose \(\zeta\in T\). By contextual elimination, some realization of \(T\) con
     \AxiomC{}
     \RightLabel{M\ref{meta:class-term-extension}}
     \UnaryInfC{\(\exists h\,\Real_T(h)\)}
-
+%
     \AxiomC{\([\Real_T(h)]^2\)}
     \AxiomC{\([\Real_T(h)]^2\)}
     \RightLabel{D\ref{def:realization-of-class-term}}
     \dashedLine
     \UnaryInfC{\(\forall_S u(u\in h\leftrightarrow\Cond_T(u))\)}
-
+%
     \AxiomC{\(\Cond_T(a)\)}
     \RightLabel{D\ref{def:canonical-membership-condition}}
     \dashedLine
     \UnaryInfC{\(\Set(a)\land\varphi[a/\xi]\)}
     \RightLabel{\(\land\)-E}
     \UnaryInfC{\(\Set(a)\)}
-
+%
     \RightLabel{\(\forall_S\)-E}
     \BinaryInfC{\(a\in h\leftrightarrow\Cond_T(a)\)}
-
+%
     \AxiomC{\(\Cond_T(a)\)}
     \RightLabel{\(\leftrightarrow\)-E}
     \BinaryInfC{\(a\in h\)}
-
+%
     \RightLabel{\(\land\)-I}
     \BinaryInfC{\(\Real_T(h)\land a\in h\)}
     \RightLabel{\(\exists\)-I}
@@ -286,15 +286,15 @@ By contextual elimination, \(A=T\) means that \(A\) is identical to some realiza
     \RightLabel{D\ref{def:contextual-elimination}}
     \dashedLine
     \UnaryInfC{\(\exists h(\Real_T(h)\land A=h)\)}
-
+%
     \AxiomC{\([\Real_T(h)\land A=h]^1\)}
     \RightLabel{\(\land\)-E}
     \UnaryInfC{\(\Real_T(h)\)}
-
+%
     \AxiomC{\([\Real_T(h)\land A=h]^1\)}
     \RightLabel{\(\land\)-E}
     \UnaryInfC{\(A=h\)}
-
+%
     \RightLabel{\(=\)-E}
     \BinaryInfC{\(\Real_T(A)\)}
     \RightLabel{\(\exists\)-E, \(1\)}
