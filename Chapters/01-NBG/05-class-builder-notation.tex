@@ -21,7 +21,7 @@ For example,
 \]
 denotes the class of all sets that do not belong to \(A\). The class itself is uniquely determined once the parameter \(A\) has been fixed.
 
-We may use class terms wherever we would ordinarily use a variable denoting a class, including in membership and identity statements. Their introduction does not enlarge the collection of objects recognized by NBG: Class Formation provides the required existence, and Extensionality guarantees uniqueness. The technical appendix establishes these claims separately for all admitted class terms.
+We may use class terms wherever we would ordinarily use a variable denoting a class, including in membership and identity statements. Strictly speaking, we thereby pass from NBG to an extended deductive system, which we call \(\mathsf{NBG}_{\mathrm{CB}}\). The technical appendix establishes that this extension is legitimate: Class Formation guarantees the required existence, Extensionality guarantees uniqueness, and the extension is conservative over the original theory. Since no new theorems in the original language result from admitting class terms, we shall continue to refer to the extended system simply as \(\mathsf{NBG}\), unless the distinction matters. The appendix also explains how expressions involving class terms can be translated back into the original language.
 
 \nbgpara{2}{Membership Conditions}
 
@@ -57,7 +57,7 @@ then
 \Set(y)\land y\notin A.
 \]
 
-The condition does not merely say that \(y\) is absent from \(A\). It says that \(y\) is a set absent from \(A\).
+The condition does not merely say that \(y\) is not in \(A\). It says that \(y\) is a \textit{set} not in \(A\).
 
 \nbgpara{3}{Realizations}
 
@@ -79,7 +79,7 @@ Let \(T\) be a class term and let \(A\) be a variable. We define
 where \(\zeta\) is chosen distinct from \(A\) and fresh for \(T\).
 \end{definition}
 
-The formula \(\Real_T(A)\) says that \(A\) has exactly the members specified by \(T\). In this case, we say that \(A\) \emph{realizes} \(T\), or that \(A\) is a \emph{realization} of \(T\).
+The formula \(\Real_T(A)\) says that \(A\) has exactly the members specified by \(T\). In this case, we say that \(A\) \emph{realizes} \(T\), or that \(A\) is a \emph{realization} of \(T\). We also allow an admitted class term in place of \(A\) in this abbreviation, subject to the same conditions on bound variables.
 
 For our preceding example,
 \[
@@ -99,72 +99,61 @@ Notice the difference between the two notions. The formula \(\Cond_T(y)\) specif
 
 \nbgpara{4}{Fundamental Laws}
 
-The preceding definitions lead to two fundamental laws: one for membership in a class term, and one for identity with a class term. Their meaning follows from the way class-builder notation was introduced. The technical appendix supplies the formal justification for all admitted class terms, including nested ones.
+We introduced a class term as a name for the class determined by its membership condition. We now make this meaning explicit by adopting the following principle as part of the extended system. It is a \emph{defining principle} of class-builder notation, rather than a proposition to be proved from the other principles of the extended system.
+
+\begin{definition}[Class-Builder Identity Principle]
+\label{def:class-builder-identity-principle}
+% Retained as an alias for references in existing chapters and proof metadata.
+\label{prop:class-builder-identity-law}
+Let \(T\) be an admitted class term and \(A\) a class-denoting expression (a variable or an admitted class term). Whenever the indicated expressions are defined, we admit the defining equivalence
+\[
+A=T\leftrightarrow\Real_T(A).
+\]
+\end{definition}
+
+Thus, a class is identical to \(T\) exactly when it has the members specified by \(T\). In one direction, identity with \(T\) guarantees that the membership specification is satisfied. In the other, any class satisfying that specification is precisely the class denoted by \(T\). The technical appendix justifies admitting this defining principle; no new application of Class Formation or Extensionality is required whenever we use it in the extended system.
+
+The corresponding law for membership now follows as a proposition of the extended system.
 
 \begin{proposition}[Class-Builder Membership Law]
 \label{prop:class-builder-membership-law}
-Let \(T\) be an admitted class term and \(\zeta\) a variable. Whenever the indicated expressions are defined,\[
+Let \(T\) be an admitted class term and \(\zeta\) a variable. Whenever the indicated expressions are defined,
+\[
 \zeta\in T\leftrightarrow\Cond_T(\zeta).
 \]
 \end{proposition}
 
 \begin{proof}
-Let \(T=\{\xi\mid\varphi\}\). Suppose first that \(\zeta\in T\). Since only sets can belong to a class, \(\zeta\) is a set. Moreover, every member of \(T\) satisfies its defining condition, so \(\varphi[\zeta/\xi]\) holds. These are precisely the two requirements expressed by \(\Cond_T(\zeta)\).
+By identity reflexivity, \(T=T\). The Class-Builder Identity Principle therefore gives \(\Real_T(T)\), which says that every set belongs to \(T\) exactly when it satisfies \(\Cond_T\).
 
-Conversely, suppose \(\Cond_T(\zeta)\). Thus, \(\zeta\) is a set satisfying \(\varphi[\zeta/\xi]\). To conclude that \(\zeta\in T\), we also need to know that there really is a class comprising exactly the sets that satisfy this condition. Class Formation supplies such a class; by its defining property, it contains \(\zeta\). Since \(T\) denotes this class, \(\zeta\in T\). The technical appendix extends this justification to all admitted class terms, including nested ones.
+Suppose first that \(\zeta\in T\). Membership implies that \(\zeta\) is a set, so we may apply the preceding equivalence to obtain \(\Cond_T(\zeta)\). Conversely, suppose \(\Cond_T(\zeta)\). By definition, this condition already entails that \(\zeta\) is a set. The same equivalence therefore gives \(\zeta\in T\).
 \end{proof}
 
-% proof-explorer-proposition: prop:class-builder-membership-law; vars=a,T; fresh=h,u
+% proof-explorer-proposition: prop:class-builder-membership-law; vars=a,T; fresh=u
 \begin{explorerderivation}{prop:class-builder-membership-law}
 \begin{prooftree}
 \AxiomC{}
 \RightLabel{\(1\)}
+\UnaryInfC{\(\forall_S u(u\in T\leftrightarrow\Cond_T(u))\)}
+\AxiomC{}
+\RightLabel{\(2\)}
 \UnaryInfC{\(a\in T\)}
-\RightLabel{D\ref{def:contextual-elimination}}
-\dashedLine
-\UnaryInfC{\(\exists h(\Real_T(h)\land a\in h)\)}
-\AxiomC{}
-\RightLabel{\(3\)}
-\UnaryInfC{\(\Real_T(h)\land a\in h\)}
-\RightLabel{\(\land\)-E}
-\UnaryInfC{\(\Real_T(h)\)}
-\RightLabel{D\ref{def:realization-of-class-term}}
-\dashedLine
-\UnaryInfC{\(\forall_S u(u\in h\leftrightarrow\Cond_T(u))\)}
-\AxiomC{}
-\RightLabel{\(3\)}
-\UnaryInfC{\(\Real_T(h)\land a\in h\)}
-\RightLabel{\(\land\)-E}
-\UnaryInfC{\(a\in h\)}
 \RightLabel{Set-I}
 \UnaryInfC{\(\Set(a)\)}
 \RightLabel{\(\forall_S\)-E}
-\BinaryInfC{\(a\in h\leftrightarrow\Cond_T(a)\)}
-\AxiomC{}
-\RightLabel{\(3\)}
-\UnaryInfC{\(\Real_T(h)\land a\in h\)}
-\RightLabel{\(\land\)-E}
-\UnaryInfC{\(a\in h\)}
-\RightLabel{\(\leftrightarrow\)-E}
-\BinaryInfC{\(\Cond_T(a)\)}
-\RightLabel{\(\exists\)-E, \(3\)}
-\BinaryInfC{\(\Cond_T(a)\)}
-\RightLabel{\(\to\)-I, \(1\)}
-\UnaryInfC{\(a\in T\to\Cond_T(a)\)}
-\AxiomC{}
-\RightLabel{M\ref{meta:class-term-extension}}
-\UnaryInfC{\(\exists h\Real_T(h)\)}
-\AxiomC{}
-\RightLabel{\(4\)}
-\UnaryInfC{\(\Real_T(h)\)}
-\AxiomC{}
-\RightLabel{\(4\)}
-\UnaryInfC{\(\Real_T(h)\)}
-\RightLabel{D\ref{def:realization-of-class-term}}
-\dashedLine
-\UnaryInfC{\(\forall_S u(u\in h\leftrightarrow\Cond_T(u))\)}
+\BinaryInfC{\(a\in T\leftrightarrow\Cond_T(a)\)}
 \AxiomC{}
 \RightLabel{\(2\)}
+\UnaryInfC{\(a\in T\)}
+\RightLabel{\(\leftrightarrow\)-E}
+\BinaryInfC{\(\Cond_T(a)\)}
+\RightLabel{\(\to\)-I, \(2\)}
+\UnaryInfC{\(a\in T\to\Cond_T(a)\)}
+\AxiomC{}
+\RightLabel{\(1\)}
+\UnaryInfC{\(\forall_S u(u\in T\leftrightarrow\Cond_T(u))\)}
+\AxiomC{}
+\RightLabel{\(3\)}
 \UnaryInfC{\(\Cond_T(a)\)}
 \RightLabel{D\ref{def:canonical-membership-condition}}
 \dashedLine
@@ -172,98 +161,44 @@ Conversely, suppose \(\Cond_T(\zeta)\). Thus, \(\zeta\) is a set satisfying \(\v
 \RightLabel{\(\land\)-E}
 \UnaryInfC{\(\Set(a)\)}
 \RightLabel{\(\forall_S\)-E}
-\BinaryInfC{\(a\in h\leftrightarrow\Cond_T(a)\)}
+\BinaryInfC{\(a\in T\leftrightarrow\Cond_T(a)\)}
 \AxiomC{}
-\RightLabel{\(2\)}
+\RightLabel{\(3\)}
 \UnaryInfC{\(\Cond_T(a)\)}
 \RightLabel{\(\leftrightarrow\)-E}
-\BinaryInfC{\(a\in h\)}
-\RightLabel{\(\land\)-I}
-\BinaryInfC{\(\Real_T(h)\land a\in h\)}
-\RightLabel{\(\exists\)-I}
-\UnaryInfC{\(\exists h(\Real_T(h)\land a\in h)\)}
-\RightLabel{D\ref{def:contextual-elimination}}
-\dashedLine
-\UnaryInfC{\(a\in T\)}
-\RightLabel{\(\exists\)-E, \(4\)}
 \BinaryInfC{\(a\in T\)}
-\RightLabel{\(\to\)-I, \(2\)}
+\RightLabel{\(\to\)-I, \(3\)}
 \UnaryInfC{\(\Cond_T(a)\to a\in T\)}
 \RightLabel{\(\leftrightarrow\)-I}
+\BinaryInfC{\(a\in T\leftrightarrow\Cond_T(a)\)}
+\RightLabel{\(\to\)-I, \(1\)}
+\UnaryInfC{\(\forall_S u(u\in T\leftrightarrow\Cond_T(u))\to (a\in T\leftrightarrow\Cond_T(a))\)}
+\AxiomC{}
+\RightLabel{\(=\)-I}
+\UnaryInfC{\(T=T\)}
+\AxiomC{}
+\RightLabel{D\ref{def:class-builder-identity-principle}}
+\UnaryInfC{\(T=T\leftrightarrow\Real_T(T)\)}
+\RightLabel{\(\leftrightarrow\)-E}
+\BinaryInfC{\(\Real_T(T)\)}
+\RightLabel{D\ref{def:realization-of-class-term}}
+\dashedLine
+\UnaryInfC{\(\forall_S u(u\in T\leftrightarrow\Cond_T(u))\)}
+\RightLabel{\(\to\)-E}
 \BinaryInfC{\(a\in T\leftrightarrow\Cond_T(a)\)}
 \end{prooftree}
 \end{explorerderivation}
 
-In particular, the Membership Law for a general class term takes the form
+In particular, for a general class term the Membership Law reads
 \[
 \zeta\in\{\xi\mid\varphi\}
 \leftrightarrow
 \bigl(\Set(\zeta)\land\varphi[\zeta/\xi]\bigr).
 \]
 
-\begin{proposition}[Class-Builder Identity Law]
-\label{prop:class-builder-identity-law}
-Let \(T\) be an admitted class term and \(A\) a variable. Whenever the indicated expressions are defined,\[
-A=T\leftrightarrow\Real_T(A).
-\]
-\end{proposition}
-
-\begin{proof}
-Suppose first that \(A=T\). By the Membership Law, the members of \(T\) are exactly the sets satisfying its canonical membership condition. Since \(A\) is the same class, it has precisely these members as well; hence \(\Real_T(A)\).
-
-Conversely, suppose \(\Real_T(A)\). Then \(A\) has exactly the members specified by \(T\), and so has the same members as \(T\). By Extensionality, the two classes are identical: \(A=T\). 
-\end{proof}
-
-% proof-explorer-proposition: prop:class-builder-identity-law; vars=A,T; fresh=h
-\begin{explorerderivation}{prop:class-builder-identity-law}
-\begin{prooftree}
-\AxiomC{}
-\RightLabel{\(1\)}
-\UnaryInfC{\(A=T\)}
-\RightLabel{D\ref{def:contextual-elimination}}
-\dashedLine
-\UnaryInfC{\(\exists h(\Real_T(h)\land A=h)\)}
-\AxiomC{}
-\RightLabel{\(3\)}
-\UnaryInfC{\(\Real_T(h)\land A=h\)}
-\RightLabel{\(\land\)-E}
-\UnaryInfC{\(\Real_T(h)\)}
-\AxiomC{}
-\RightLabel{\(3\)}
-\UnaryInfC{\(\Real_T(h)\land A=h\)}
-\RightLabel{\(\land\)-E}
-\UnaryInfC{\(A=h\)}
-\RightLabel{\(=\)-E}
-\BinaryInfC{\(\Real_T(A)\)}
-\RightLabel{\(\exists\)-E, \(3\)}
-\BinaryInfC{\(\Real_T(A)\)}
-\RightLabel{\(\to\)-I, \(1\)}
-\UnaryInfC{\(A=T\to\Real_T(A)\)}
-\AxiomC{}
-\RightLabel{\(2\)}
-\UnaryInfC{\(\Real_T(A)\)}
-\AxiomC{}
-\RightLabel{\(=\)-I}
-\UnaryInfC{\(A=A\)}
-\RightLabel{\(\land\)-I}
-\BinaryInfC{\(\Real_T(A)\land A=A\)}
-\RightLabel{\(\exists\)-I}
-\UnaryInfC{\(\exists h(\Real_T(h)\land A=h)\)}
-\RightLabel{D\ref{def:contextual-elimination}}
-\dashedLine
-\UnaryInfC{\(A=T\)}
-\RightLabel{\(\to\)-I, \(2\)}
-\UnaryInfC{\(\Real_T(A)\to A=T\)}
-\RightLabel{\(\leftrightarrow\)-I}
-\BinaryInfC{\(A=T\leftrightarrow\Real_T(A)\)}
-\end{prooftree}
-\end{explorerderivation}
-
-The Identity Law states that a class is identical to a class term exactly when it realizes the membership condition associated with that term. Unlike the converse direction of the Membership Law, its argument requires no additional existence claim: \(A\) is already a class realizing the specification. Extensionality supplies the uniqueness needed to identify it with \(T\).
-
 \nbgpara{5}{Derived Rules for Class Terms}
 
-Each fundamental law provides two implications. We can therefore extract four derived rules that allow us to reason directly with class terms in Gentzen derivations. In the membership rules, let \(T=\{\xi\mid\varphi\}\).
+The defining Identity Principle and the derived Membership Law each provide two implications. From them we obtain four rules for reasoning directly with class terms in Gentzen derivations. These are deductions within the extended system. In the membership rules, let \(T=\{\xi\mid\varphi\}\).
 
 \begin{derivedrule}[Class-Builder Membership Introduction]
 \label{rule:class-builder-membership-intro}
@@ -323,9 +258,9 @@ Each fundamental law provides two implications. We can therefore extract four de
 \end{prooftree}
 \end{formalderivation}
 
-Membership Introduction applies when \(\zeta\) is a set satisfying the defining condition: the Membership Law then places it in the class. Conversely, Membership Elimination recovers the defining condition from membership. No separate sethood premise is needed in the latter rule, since \(\zeta\in T\) already implies \(\Set(\zeta)\).
+Membership Introduction applies when \(\zeta\) is a set satisfying the defining condition: by the Membership Law, it belongs to the specified class. Membership Elimination works in the other direction, recovering the defining condition from membership. No separate sethood premise is needed for Elimination, since \(\zeta\in T\) already implies \(\Set(\zeta)\). Both rules rely on the Membership Law, which was derived from the defining Identity Principle without a separate appeal to Class Formation.
 
-The Identity Law similarly licenses two rules.
+The defining Identity Principle similarly licenses two rules. Here the realization condition is written out directly, as it will ordinarily be used: since \(\forall_S\zeta\) ranges only over sets, the explicit sethood conjunct in \(\Cond_T(\zeta)\) can be omitted.
 
 \begin{derivedrule}[Class-Builder Identity Introduction]
 \label{rule:class-builder-identity-intro}
@@ -341,7 +276,7 @@ The Identity Law similarly licenses two rules.
 \begin{formalderivation}
 \begin{prooftree}
     \AxiomC{}
-     \RightLabel{P\ref{prop:class-builder-identity-law}}
+     \RightLabel{D\ref{def:class-builder-identity-principle}}
     \UnaryInfC{
         \(A=T
         \leftrightarrow
@@ -369,7 +304,7 @@ The Identity Law similarly licenses two rules.
 \begin{formalderivation}
 \begin{prooftree}
     \AxiomC{}
-     \RightLabel{P\ref{prop:class-builder-identity-law}}
+     \RightLabel{D\ref{def:class-builder-identity-principle}}
     \UnaryInfC{
         \(A=T
         \leftrightarrow
@@ -383,24 +318,12 @@ The Identity Law similarly licenses two rules.
 \end{prooftree}
 \end{formalderivation}
 
-Identity Introduction says that if \(A\) realizes the specification of \(T\), then it must be the class denoted by \(T\); uniqueness guarantees this identity. Conversely, Identity Elimination allows us to infer that \(A\) has the specified members whenever \(A=T\).
+Identity Introduction says that if \(A\) has exactly the sets specified by the class-builder expression as members, then \(A\) is the class denoted by that expression. Identity Elimination reads the same fact in the other direction: if \(A\) is identical to that class, its members satisfy precisely the given specification. These are applications of the defining Identity Principle, without a separate appeal to Extensionality.
 
 In these rules, \(T\) is a class term, and the relevant membership or realization condition must be defined. As usual, bound variables may be renamed where necessary to avoid conflicts in substitution.
 
-All four rules follow from the fundamental laws by Biconditional Elimination and the ordinary rules for conjunction. They introduce no additional logical or set-theoretic principles.
+All four rules follow from the defining Identity Principle, the derived Membership Law, the associated definitions, and elementary logical inferences. Within the extended system, their applications introduce no further set-theoretic principles.
 
-For a concrete illustration of the two membership rules, consider the following derivation. Both CB steps can be expanded in the Proof Explorer:
-
-\begin{formalderivation}
-\begin{prooftree}
-    \AxiomC{\(\Set(a)\)}
-    \AxiomC{\(a\notin A\)}
-    \RightLabel{\(\mathrm{CB}{\in}\text{-I}\)}
-    \BinaryInfC{\(a\in\{x\mid x\notin A\}\)}
-    \RightLabel{\(\mathrm{CB}{\in}\text{-E}\)}
-    \UnaryInfC{\(a\notin A\)}
-\end{prooftree}
-\end{formalderivation}
 
 
 \nbgpara{6}{Bounded Class-Builder Notation}
@@ -444,7 +367,7 @@ There is no need to include \(\Set(\zeta)\) explicitly in this equivalent form: 
 \bigr).
 \]
 
-If \(\zeta\) belongs to the bounded class, it belongs to \(A\) and satisfies \(\varphi[\zeta/\xi]\). Conversely, if \(\zeta\in A\) and \(\varphi[\zeta/\xi]\), then \(\zeta\) is already a set and satisfies the condition defining the bounded class, so it belongs to that class. Both directions follow from the general Membership Law and the definition of bounded notation.
+If \(\zeta\) belongs to the bounded class, it belongs to \(A\) and satisfies \(\varphi[\zeta/\xi]\). Conversely, if \(\zeta\in A\) and \(\varphi[\zeta/\xi]\), then \(\zeta\) is already a set and satisfies the condition defining the bounded class, so it belongs to that class. Both directions follow from the general Membership Law and the definition of bounded notation; bounded notation requires no new principle.
 
 Likewise, the realization condition is equivalently given by
 \[
@@ -532,11 +455,9 @@ For bounded class terms, the membership rules take the following forms.
 \end{prooftree}
 \end{formalderivation}
 
-General and bounded class terms obey the same fundamental laws. These additional bounded membership rules merely abbreviate applications of the general rules.
+General and bounded class terms obey the same governing principles. These additional bounded membership rules merely abbreviate applications of the general rules.
 
 \nbgpara{7}{}
 Class-builder notation can also be nested: a class term may occur within the defining condition of another class term, provided the resulting condition remains predicative.
 
-Although class terms behave like ordinary terms in mathematical expressions, they do not belong to the primitive language of NBG, whose only terms are variables. Their use is justified by showing that formulas containing them can be translated into formulas of the original language.
-
-The Technical Appendix develops this translation, explains how nested class terms are handled without circularity, and establishes the formal admissibility of the membership and identity laws. In the main text, we may henceforth reason directly with class-builder notation using the rules established above.
+Although class terms behave like ordinary terms in mathematical expressions, they do not belong to the primitive language of \(\mathsf{NBG}\), whose only terms are variables. The technical appendix explains how formulas containing them can be translated back into that language, including when class terms are nested, and establishes that the extension is conservative. Having admitted the Class-Builder Identity Principle, we may now use the rules established above in ordinary proofs of the extended system, which we continue to call \(\mathsf{NBG}\), without carrying out that translation at every step.
