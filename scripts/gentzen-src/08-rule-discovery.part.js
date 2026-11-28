@@ -7,25 +7,66 @@
     const result = splitConFormula(conclusion, 'leftrightarrow');
     if (!premise || !result) return null;
     const same = (a, b) => formulaKey(a) === formulaKey(b);
+    let ncNotation = null;
     if (rule.id === 'rule:iff-sym') {
       if (!same(premise[0], result[1]) ||
           !same(premise[1], result[0])) return null;
     } else if (rule.id === 'rule:nc') {
+      // A conclusion may use an explicit negation or a negative relation
+      // symbol (such as A\\notin V or A\\neq B). The latter is a
+      // definitional abbreviation, not literally the negation theorem's
+      // conclusion, so the expansion must display that notation step.
       const unnegated = formula => {
         const source = bareMath(formula).trim();
-        if (!/^\\neg(?![A-Za-z])/.test(source)) return null;
-        return source.slice(4).trim() || null;
+        if (/^\\neg(?![A-Za-z])/.test(source)) {
+          const positive = source.slice(4).trim();
+          return positive ? {positive, abbreviated: false} : null;
+        }
+        const tokens = eqvRepUnwrap(eqvRepTokens(source));
+        const pairs = {'(': ')', '{': '}', '[': ']'};
+        const stack = [];
+        let at = -1;
+        let positiveRelation = null;
+        for (let i = 0; i < tokens.length; i++) {
+          const token = tokens[i];
+          if (pairs[token]) stack.push(pairs[token]);
+          else if ([')', '}', ']'].includes(token)) {
+            if (stack.pop() !== token) return null;
+          } else if (!stack.length) {
+            if (token === '\\notin' || token === '\\neq') {
+              if (at !== -1) return null;
+              at = i;
+              positiveRelation = token === '\\notin' ? '\\in' : '=';
+            } else if (['\\land', '\\lor', '\\to', '\\leftrightarrow',
+                        '\\equiv', '\\in', '=', '<', '>'].includes(token)) {
+              // A negative relation must be the main connective, not part
+              // of a larger compound formula.
+              return null;
+            }
+          }
+        }
+        if (stack.length || at <= 0 || at >= tokens.length - 1) return null;
+        const positive = tokens.slice();
+        positive[at] = positiveRelation;
+        return {positive: positive.join(' '), abbreviated: true};
       };
       const left = unnegated(result[0]);
       const right = unnegated(result[1]);
-      if (!left || !right || !same(premise[0], left) ||
-          !same(premise[1], right)) return null;
+      if (!left || !right || !same(premise[0], left.positive) ||
+          !same(premise[1], right.positive)) return null;
+      if (left.abbreviated || right.abbreviated) {
+        // Finish the instantiated Gentzen proof with explicit negations,
+        // then show the definitional conversion to the authored conclusion.
+        ncNotation = {
+          explicitConclusion: `\\(\\neg(${premise[0].trim()})\\leftrightarrow\\neg(${premise[1].trim()})\\)`
+        };
+      }
     } else return null;
     // Parentheses preserve the scope of any compound formula when the
     // original Gentzen theorem is instantiated in the full proof tree.
     return {bindings: {
       P: `(${premise[0].trim()})`, Q: `(${premise[1].trim()})`
-    }, order: [0]};
+    }, order: [0], ncNotation};
   }
 
   function applicationLabel(rule, actual) {
@@ -319,6 +360,7 @@
             uniquenessIntro: matched.uniquenessIntro,
             forallStar: matched.forallStar,
             eqvRep: matched.eqvRep,
+            ncNotation: matched.ncNotation,
             originalLabel: label.value,
             start: branches[0].start, end: arg.end,
             labelStart: label.start, labelEnd: label.end,

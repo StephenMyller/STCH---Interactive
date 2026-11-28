@@ -369,7 +369,9 @@ ${equivSecond}
       ? hit.rule.templateRight : hit.rule.template;
     if (!chosenTemplate) throw new Error('Missing conjunction-congruence template');
     let replacement = instantiateTemplate(
-      chosenTemplate, substitutions, hit.originalConclusion
+      chosenTemplate, substitutions,
+      hit.rule.id === 'rule:nc' && hit.ncNotation
+        ? hit.ncNotation.explicitConclusion : hit.originalConclusion
     );
     if (hit.rule.kind === 'subproof') {
       if (!hit.dischargeTag || !replacement.includes('@@PE_DISCHARGE@@')) {
@@ -391,6 +393,11 @@ ${equivSecond}
     }
     if (replacement.includes('@@PE_PREMISE_')) {
       throw new Error('Unresolved premise slot in registered proof');
+    }
+    if (hit.rule.id === 'rule:nc' && hit.ncNotation) {
+      // The justified NC instance concludes with explicit negations. A
+      // final dashed abbreviation step restores notin/neq as authored.
+      replacement += `\n\\RightLabel{Def.}\n\\dashedLine\n\\UnaryInfC{${hit.originalConclusion}}`;
     }
     return source.slice(0, hit.start) + replacement + source.slice(hit.end);
   }
