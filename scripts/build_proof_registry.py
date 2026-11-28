@@ -140,6 +140,15 @@ def label_projection(label: str):
     return ''.join(chars), offsets
 
 
+# These two propositional rules use Greek formula metavariables in the
+# textbook, while the browser rule matcher expects single-letter formula
+# metavariables. Convert only their registry entries, never the printed TeX.
+_GREEK_FORMULA_RULES = {'rule:nc', 'rule:iff-sym'}
+
+def rule_formula_metavariables(tex: str) -> str:
+    return tex.replace(r'\varphi', ' P').replace(r'\psi', ' Q')
+
+
 def label_key(label: str | None) -> str:
     """Compare labels independent of math-mode and uniqueness typography."""
     return canonical_uniqueness(label_projection(label or '')[0])
@@ -454,19 +463,22 @@ def proof_template(tree: str, premises: list[str], conclusion: str, location: st
     cmds = commands(tree)
     replacements = []
     for i, premise in enumerate(premises):
-        matches = []
+        direct, numbered = [], []
         for j, cmd in enumerate(cmds):
             if cmd["op"] != "AxiomC":
                 continue
-            # Standard bussproofs premise, without an assumption line.
             if canon(cmd["arg"]) == canon(premise):
-                matches.append((cmd["start"], cmd["end"]))
-            # User's convention: draw assumptions with a numbered inference line.
+                direct.append((cmd["start"], cmd["end"]))
             if (canon(cmd["arg"]) == "" and j + 2 < len(cmds)
                     and cmds[j + 1]["op"] in ("RightLabel", "RL", "LeftLabel", "LL")
                     and cmds[j + 2]["op"] == "UnaryInfC"
                     and canon(cmds[j + 2]["arg"]) == canon(premise)):
-                matches.append((cmd["start"], cmds[j + 2]["end"]))
+                numbered.append((cmd["start"], cmds[j + 2]["end"]))
+        # Only the two formula-level congruence registrations deliberately
+        # distinguish a direct external premise from numbered local assumptions
+        # of the same formula. Keep all other rule registrations unchanged.
+        matches = (direct if location in _GREEK_FORMULA_RULES and direct
+                   else direct + numbered)
         if len(matches) != 1:
             error(f"{location}: premise {i+1} has {len(matches)} attachment points; "
                   "requires exactly one direct premise leaf or numbered assumption line")
@@ -1423,6 +1435,8 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
         ungrouped = re.sub(r'\{(\\[A-Za-z]+|=)\}', r'\1', base)
         if ungrouped != base:
             rule_labels.setdefault(ungrouped, set()).update(ids)
+    if 'rule:nc' in registered_rules:
+        rule_labels.setdefault('NC', set()).add('rule:nc')
     label_lookup = {key: sorted(ids) for key, ids in rule_labels.items()}
     # For each rule, use the justification immediately following its schema.
     for path, source in documents:
@@ -1610,6 +1624,9 @@ def main():
                 )
             else:
                 premises, conclusion, inf_label = schema_from(rule_trees[0], key)
+            if key in _GREEK_FORMULA_RULES:
+                premises = [rule_formula_metavariables(p) for p in premises]
+                conclusion = rule_formula_metavariables(conclusion)
             if key in schemata:
                 error(f"Duplicate rule identifier {key}")
             schemata[key] = {"display": match.group(1) or inf_label or key,
@@ -1697,8 +1714,10 @@ def main():
                 schema["conclusion"], expansion["discharge"], key
             )
         else:
+            source_tree = (rule_formula_metavariables(expansion["tree"])
+                           if key in _GREEK_FORMULA_RULES else expansion["tree"])
             template = proof_template(
-                expansion["tree"], schema["premises"], schema["conclusion"], key
+                source_tree, schema["premises"], schema["conclusion"], key
             )
         template = resolve_label(template, targets, expansion["location"])
         template = freshen_local_template_labels(

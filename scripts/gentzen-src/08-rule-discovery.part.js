@@ -1,3 +1,33 @@
+  // These two rules operate on entire formulas, not individual term symbols.
+  // The ordinary unifier accepts only single-token metavariables; use the
+  // already established biconditional parser and formula equivalence instead.
+  function matchBiconditionalFormulaRule(rule, branches, conclusion) {
+    if (branches.length !== 1) return null;
+    const premise = splitConFormula(branches[0].formula, 'leftrightarrow');
+    const result = splitConFormula(conclusion, 'leftrightarrow');
+    if (!premise || !result) return null;
+    const same = (a, b) => formulaKey(a) === formulaKey(b);
+    if (rule.id === 'rule:iff-sym') {
+      if (!same(premise[0], result[1]) ||
+          !same(premise[1], result[0])) return null;
+    } else if (rule.id === 'rule:nc') {
+      const unnegated = formula => {
+        const source = bareMath(formula).trim();
+        if (!/^\\neg(?![A-Za-z])/.test(source)) return null;
+        return source.slice(4).trim() || null;
+      };
+      const left = unnegated(result[0]);
+      const right = unnegated(result[1]);
+      if (!left || !right || !same(premise[0], left) ||
+          !same(premise[1], right)) return null;
+    } else return null;
+    // Parentheses preserve the scope of any compound formula when the
+    // original Gentzen theorem is instantiated in the full proof tree.
+    return {bindings: {
+      P: `(${premise[0].trim()})`, Q: `(${premise[1].trim()})`
+    }, order: [0]};
+  }
+
   function applicationLabel(rule, actual) {
     if (rule.kind === 'unique' && rule.variant === 'atmost-intro') {
       const compact = normalizeRuleLabel(canonicalMathSource(actual));
@@ -8,6 +38,9 @@
     if (rule.kind === 'restricted') return restrictedLabel(rule, actual);
     const expected = normalizeRuleLabel(rule.label);
     const observed = normalizeRuleLabel(actual);
+    // Negation Congruence is printed as \neg-Con, but older proofs also
+    // invoke it by the short name NC. Both denote this same derived rule.
+    if (rule.id === 'rule:nc' && observed === 'NC') return {tag: null};
     if (rule.kind !== 'subproof') return expected === observed ? {tag: null} : null;
     const schematic = expected.match(/^(.*),([A-Za-z0-9]+)$/);
     const concrete = observed.match(/^(.*),([1-9]\d*)$/);
@@ -244,7 +277,10 @@
           if (candidate.premises.length !== arity) continue;
           const candidateLabel = applicationLabel(candidate, label.value);
           if (!candidateLabel) continue;
-          const candidateMatch = candidate.kind === 'and-con'
+          const candidateMatch = (candidate.id === 'rule:nc' ||
+                                  candidate.id === 'rule:iff-sym')
+            ? matchBiconditionalFormulaRule(candidate, branches, arg.content)
+            : candidate.kind === 'and-con'
             ? matchAndConApplication(candidate, branches, arg.content)
             : candidate.kind === 'builder'
             ? matchBuilderApplication(candidate, branches, arg.content)
