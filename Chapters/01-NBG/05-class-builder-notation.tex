@@ -109,7 +109,7 @@ Let \(T\) be an admitted class term and \(\zeta\) a variable. Whenever the indic
 \end{proposition}
 
 \begin{proof}
-The two directions use contextual elimination differently. If \(\zeta\in T\), then some realization of \(T\) contains \(\zeta\). Because membership implies sethood, the restricted realization condition gives \(\Cond_T(\zeta)\). Conversely, if \(\Cond_T(\zeta)\) holds, the existence of a realization supplied by Metatheorem~\ref{meta:class-term-extension} allows us to choose a class containing \(\zeta\); contextual elimination then yields \(\zeta\in T\). Only this second direction requires the independent existence result.
+Suppose \(\zeta\in T\). By contextual elimination, some realization of \(T\) contains \(\zeta\). Membership implies that \(\zeta\) is a set, so the realization condition gives \(\Cond_T(\zeta)\). Conversely, suppose \(\Cond_T(\zeta)\). This condition includes sethood, and so every realization of \(T\) contains \(\zeta\). Metatheorem~\ref{meta:class-term-extension} supplies such a realization, and contextual elimination then gives \(\zeta\in T\). Only this second direction requires the independent existence result.
 \end{proof}
 
 \begin{formalderivation}[0rem][prop:class-builder-membership-law]
@@ -118,16 +118,66 @@ The two directions use contextual elimination differently. If \(\zeta\in T\), th
     \RightLabel{D\ref{def:contextual-elimination}}
     \dashedLine
     \UnaryInfC{\(\exists h(\Real_T(h)\land a\in h)\)}
-    \RightLabel{\(\vdots\)}
-    \UnaryInfC{\(\Cond_T(a)\)}
+
+    \AxiomC{\([\Real_T(h)\land a\in h]^1\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(\Real_T(h)\)}
+    \RightLabel{D\ref{def:realization-of-class-term}}
+    \dashedLine
+    \UnaryInfC{\(\forall_S u(u\in h\leftrightarrow\Cond_T(u))\)}
+
+    \AxiomC{\([\Real_T(h)\land a\in h]^1\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(a\in h\)}
+    \RightLabel{Set-I}
+    \UnaryInfC{\(\Set(a)\)}
+
+    \RightLabel{\(\forall_S\)-E}
+    \BinaryInfC{\(a\in h\leftrightarrow\Cond_T(a)\)}
+
+    \AxiomC{\([\Real_T(h)\land a\in h]^1\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(a\in h\)}
+
+    \RightLabel{\(\leftrightarrow\)-E}
+    \BinaryInfC{\(\Cond_T(a)\)}
+    \RightLabel{\(\exists\)-E, \(1\)}
+    \BinaryInfC{\(\Cond_T(a)\)}
 \end{prooftree}
 \medskip
 \begin{prooftree}
     \AxiomC{}
     \RightLabel{M\ref{meta:class-term-extension}}
     \UnaryInfC{\(\exists h\,\Real_T(h)\)}
+
+    \AxiomC{\([\Real_T(h)]^2\)}
+    \AxiomC{\([\Real_T(h)]^2\)}
+    \RightLabel{D\ref{def:realization-of-class-term}}
+    \dashedLine
+    \UnaryInfC{\(\forall_S u(u\in h\leftrightarrow\Cond_T(u))\)}
+
     \AxiomC{\(\Cond_T(a)\)}
-    \RightLabel{\(\vdots\)}
+    \RightLabel{D\ref{def:canonical-membership-condition}}
+    \dashedLine
+    \UnaryInfC{\(\Set(a)\land\varphi[a/\xi]\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(\Set(a)\)}
+
+    \RightLabel{\(\forall_S\)-E}
+    \BinaryInfC{\(a\in h\leftrightarrow\Cond_T(a)\)}
+
+    \AxiomC{\(\Cond_T(a)\)}
+    \RightLabel{\(\leftrightarrow\)-E}
+    \BinaryInfC{\(a\in h\)}
+
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(\Real_T(h)\land a\in h\)}
+    \RightLabel{\(\exists\)-I}
+    \UnaryInfC{\(\exists h(\Real_T(h)\land a\in h)\)}
+    \RightLabel{D\ref{def:contextual-elimination}}
+    \dashedLine
+    \UnaryInfC{\(a\in T\)}
+    \RightLabel{\(\exists\)-E, \(2\)}
     \BinaryInfC{\(a\in T\)}
 \end{prooftree}
 \end{formalderivation}
@@ -227,7 +277,7 @@ A=T\leftrightarrow\Real_T(A).
 \end{proposition}
 
 \begin{proof}
-By contextual elimination, \(A=T\) means that \(A\) is identical to some realization of \(T\). Identity elimination then shows that \(A\) itself satisfies \(\Real_T(A)\). Conversely, if \(A\) realizes \(T\), then the identity \(A=A\) supplies the witness for the contextual interpretation of \(A=T\). Neither direction requires a separate existence or uniqueness theorem.
+By contextual elimination, \(A=T\) means that \(A\) is identical to some realization \(h\) of \(T\). Identity elimination transfers \(\Real_T(h)\) to \(\Real_T(A)\). Conversely, if \(A\) itself realizes \(T\), then the identity \(A=A\) supplies the witness for the contextual interpretation of \(A=T\). Neither direction requires a separate existence or uniqueness theorem.
 \end{proof}
 
 \begin{formalderivation}[0rem][prop:class-builder-identity-law]
@@ -236,8 +286,19 @@ By contextual elimination, \(A=T\) means that \(A\) is identical to some realiza
     \RightLabel{D\ref{def:contextual-elimination}}
     \dashedLine
     \UnaryInfC{\(\exists h(\Real_T(h)\land A=h)\)}
-    \RightLabel{\(\vdots\)}
-    \UnaryInfC{\(\Real_T(A)\)}
+
+    \AxiomC{\([\Real_T(h)\land A=h]^1\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(\Real_T(h)\)}
+
+    \AxiomC{\([\Real_T(h)\land A=h]^1\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(A=h\)}
+
+    \RightLabel{\(=\)-E}
+    \BinaryInfC{\(\Real_T(A)\)}
+    \RightLabel{\(\exists\)-E, \(1\)}
+    \BinaryInfC{\(\Real_T(A)\)}
 \end{prooftree}
 \medskip
 \begin{prooftree}
