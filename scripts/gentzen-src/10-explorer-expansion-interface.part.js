@@ -310,12 +310,13 @@
       note.className = node.kind === 'extension'
         ? 'pe-dependency-extension-note' : 'pe-dependency-metatheoretical';
       if (node.kind === 'extension') {
-        note.append(document.createTextNode('Admitted defining principle · justified in '));
+        note.append(document.createTextNode('Admitted defining principle justified in '));
         const appendix = document.createElement('a');
         appendix.href = node.appendixUrl;
         appendix.textContent = node.appendixLabel;
         appendix.title = 'Open the technical justification of the Class-Builder Extension';
         note.append(appendix);
+        note.append(document.createTextNode('.'));
       } else {
         note.textContent = 'Metatheoretical proof · see text';
       }
