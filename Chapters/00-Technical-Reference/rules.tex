@@ -709,15 +709,79 @@ disjuncts exchanged.
 
 \vspace{0.4cm}
 
+
+\nbgparar{Biconditional Symmetry} \quad
+The two sides of a biconditional may be exchanged:
+
+\begin{derivedrule}[Biconditional Symmetry]
+\label{rule:iff-sym}
+\begin{prooftree}
+    \AxiomC{\(\varphi\leftrightarrow\psi\)}
+    \RightLabel{\(\leftrightarrow\)-Sym}
+    \UnaryInfC{\(\psi\leftrightarrow\varphi\)}
+\end{prooftree}
+\end{derivedrule}
+
+To justify this rule, we derive the implication
+\[
+\vdash
+(\varphi\leftrightarrow\psi)
+\to
+(\psi\leftrightarrow\varphi).
+\]
+
+% proof-explorer-expansion: rule:iff-sym; vars=P,Q; locals=1,2,3
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{1}
+    \UnaryInfC{\(\varphi\leftrightarrow\psi\)}
+    \AxiomC{}
+    \RightLabel{2}
+    \UnaryInfC{\(\psi\)}
+    \RightLabel{\(\leftrightarrow\)-E}
+    \BinaryInfC{\(\varphi\)}
+    \RightLabel{\(\to\)-I, 2}
+    \UnaryInfC{\(\psi\to\varphi\)}
+%
+    \AxiomC{}
+    \RightLabel{1}
+    \UnaryInfC{\(\varphi\leftrightarrow\psi\)}
+    \AxiomC{}
+    \RightLabel{3}
+    \UnaryInfC{\(\varphi\)}
+    \RightLabel{\(\leftrightarrow\)-E}
+    \BinaryInfC{\(\psi\)}
+    \RightLabel{\(\to\)-I, 3}
+    \UnaryInfC{\(\varphi\to\psi\)}
+%
+    \RightLabel{\(\leftrightarrow\)-I}
+    \BinaryInfC{\(\psi\leftrightarrow\varphi\)}
+    \RightLabel{\(\to\)-I, 1}
+    \UnaryInfC{\((\varphi\leftrightarrow\psi)\to(\psi\leftrightarrow\varphi)\)}
+%
+    \AxiomC{\(\varphi\leftrightarrow\psi\)}
+    \RightLabel{\(\to\)-E}
+    \BinaryInfC{\(\psi\leftrightarrow\varphi\)}
+\end{prooftree}
+\end{formalderivation}
+
+Thus, \(\leftrightarrow\)-Sym abbreviates an application of
+this theorem followed by \(\to\)-E.
+
+
 \nbgparar{Negation Congruence} \quad
 From a biconditional, we may infer the biconditional
 of the corresponding negations:
 
+\begin{derivedrule}[Negation Congruence]
+\label{rule:nc}
 \begin{prooftree}
     \AxiomC{\(\varphi\leftrightarrow\psi\)}
     \RightLabel{$\neg$-Con}
     \UnaryInfC{\(\neg\varphi\leftrightarrow\neg\psi\)}
 \end{prooftree}
+\end{derivedrule}
 
 To justify this rule, we derive
 \[
@@ -727,6 +791,8 @@ To justify this rule, we derive
 (\neg\varphi\leftrightarrow\neg\psi).
 \]
 
+% proof-explorer-expansion: rule:nc; vars=P,Q; locals=1,2,3,4,5
+\begin{formalderivation}
 \begin{prooftree}
     \AxiomC{}
     \RightLabel{1}
@@ -772,7 +838,12 @@ To justify this rule, we derive
         \to
         (\neg\varphi\leftrightarrow\neg\psi)\)
     }
+%
+    \AxiomC{\(\varphi\leftrightarrow\psi\)}
+    \RightLabel{\(\to\)-E}
+    \BinaryInfC{\(\neg\varphi\leftrightarrow\neg\psi\)}
 \end{prooftree}
+\end{formalderivation}
 
 Thus, an application of Negation Congruence abbreviates
 an application of the displayed theorem followed by
