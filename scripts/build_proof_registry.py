@@ -357,6 +357,67 @@ def reference_index():
     error("No gentzen-reference-index found in generated HTML. Run reference resolution first.")
 
 
+def appendix_section_reference(label: str, title: str, targets: dict):
+    """Resolve an appendix heading, which is not indexed as a theorem.
+
+    The published reference index records numbered mathematical results, not
+    necessarily section headings. Obtain the link from the actual Lwarp anchor
+    and the letter from the generated table of contents. Never guess a page.
+    """
+    from html.parser import HTMLParser
+    from html import unescape
+    from urllib.parse import urlsplit
+
+    if label in targets:
+        return targets[label]
+
+    pages = sorted(p for p in ROOT.glob('*.html') if p.name != 'main_html.html')
+    anchor = re.compile(r'<a\b[^>]*\bid\s*=\s*["\']' + re.escape(label) +
+                        r'["\'][^>]*>', re.I | re.S)
+    matches = [p.name for p in pages if anchor.search(p.read_text(encoding='utf-8'))]
+    if len(matches) != 1:
+        error('Appendix section anchor ' + label + ' found on ' + str(len(matches)) +
+              ' generated HTML pages; check whether the LaTeX label was ' +
+              'compiled into the skeleton and appears exactly once.')
+    filename = matches[0]
+
+    class TocLinkReader(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.inside_link = False
+            self.parts = []
+            self.found = []
+        def handle_starttag(self, tag, attrs):
+            if tag == 'a':
+                href = dict(attrs).get('href', '')
+                self.inside_link = (urlsplit(href).path.split('/')[-1] == filename)
+                self.parts = []
+        def handle_endtag(self, tag):
+            if tag == 'a' and self.inside_link:
+                self.found.append(''.join(self.parts))
+                self.inside_link = False
+        def handle_data(self, data):
+            if self.inside_link:
+                self.parts.append(data)
+
+    # The table of contents is Lwarp's authoritative displayed numbering.
+    for toc in [ROOT / 'index.html', *pages]:
+        if not toc.exists():
+            continue
+        links = TocLinkReader()
+        links.feed(toc.read_text(encoding='utf-8'))
+        for raw in links.found:
+            visible = re.sub(r'\s+', ' ', unescape(raw)).strip()
+            if title.lower() not in visible.lower():
+                continue
+            number = re.match(r'^([A-Z])(?:\s|$)', visible)
+            if number:
+                return number.group(1), filename
+
+    error('Found the appendix anchor ' + label + ' in ' + filename +
+          ', but could not read its letter from the generated contents.')
+
+
 def resolve_label(tex: str, targets, location: str):
     def ref(match):
         label = match.group(1)
@@ -1294,12 +1355,8 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
         # resolved reference index supplies both its current letter and URL.
         # Do not guess Lwarp page names or hard-code the appendix letter.
         appendix_label = 'sec:class-term-extension'
-        if appendix_label not in targets:
-            error('Missing Appendix E reference ' + appendix_label +
-                  r'. Add \label{' + appendix_label +
-                  r'} immediately after \subsection{Class Term Extension} ' +
-                  'in Chapters/00-Technical-Reference/class-builder.tex.')
-        appendix_number, appendix_filename = targets[appendix_label]
+        appendix_number, appendix_filename = appendix_section_reference(
+            appendix_label, 'Class Term Extension', targets)
         results[CB_EXTENSION_ID] = {
             'id': CB_EXTENSION_ID, 'kind': 'extension',
             'title': 'Class-Builder Extension', 'reference': '',
