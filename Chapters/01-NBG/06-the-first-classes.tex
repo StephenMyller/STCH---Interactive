@@ -505,13 +505,37 @@ being sets is characteristic of \emph{pure set theory}.
 
 \nbgpara{2}{The Empty Class \(\bm{\varnothing}\)}
 
-The universe was obtained from a condition that every set satisfies. We now consider the opposite case: a condition that no object can satisfy.
+The universe was obtained from a condition that every set satisfies. We now
+consider the opposite case: a condition that no object can satisfy.
 
 Take
 \[
 x\neq x.
 \]
-By reflexivity of identity, this condition is always false. Nevertheless, it is predicative, so Class Formation guarantees a class consisting of all sets satisfying it.
+By reflexivity of identity, this condition is always false. Nevertheless,
+it is predicative, so Class Formation guarantees a class consisting of all
+sets satisfying it.
+
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{CF}
+    \UnaryInfC{\(\exists A\,\forall_S x
+        (x\in A\leftrightarrow x\neq x)\)}
+%
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(\forall_S x
+        (x\in A\leftrightarrow x\neq x)\)}
+    \RightLabel{\(\mathrm{CB}{=}\text{-I}\)}
+    \UnaryInfC{\(A=\{x\mid x\neq x\}\)}
+    \RightLabel{\(\exists\)-I}
+    \UnaryInfC{\(\exists A(A=\{x\mid x\neq x\})\)}
+%
+    \RightLabel{\(\exists\)-E, \(1\)}
+    \BinaryInfC{\(\exists A(A=\{x\mid x\neq x\})\)}
+\end{prooftree}
+\end{formalderivation}
 
 \begin{definition}[The Empty Class]
 \label{def:empty-class}
@@ -529,42 +553,87 @@ The \emph{empty class}, denoted by \(\varnothing\), is the class
 \end{proposition}
 
 \begin{proof}
-Suppose that \(x\in\varnothing\). The Membership Law then gives \(x\neq x\), contradicting reflexivity of identity. Thus, no object belongs to \(\varnothing\).
+Suppose that \(x\in\varnothing\). By the definition of the empty class
+and Class-Builder Membership Elimination, \(x\neq x\), contradicting
+reflexivity of identity. Thus no object belongs to \(\varnothing\).
 \end{proof}
 
-\begin{formalderivation}
+\begin{formalderivation}[0rem][prop:nothing-belongs-to-empty-class]
 \begin{prooftree}
-    \AxiomC{}
-    \RightLabel{\(=\)-I}
-    \UnaryInfC{\(a=a\)}
-%
     \AxiomC{}
     \RightLabel{\(1\)}
     \UnaryInfC{\(a\in\varnothing\)}
-    \RightLabel{\(\mathrm{CB}{\in}\text{-E}\)}
-    \UnaryInfC{\(\Set(a)\land a\neq a\)}
-    \RightLabel{\(\land\)-E}
+    \RightLabel{D\ref{def:empty-class}}
+    \dashedLine
+    \UnaryInfC{\(a\in\{x\mid x\neq x\}\)}
+    \RightLabel{CB\(\in\)-E}
     \UnaryInfC{\(a\neq a\)}
 %
+    \AxiomC{}
+    \RightLabel{\(=\)-I}
+    \UnaryInfC{\(a=a\)}
     \RightLabel{\(\neg\)-E}
     \BinaryInfC{\(\bot\)}
     \RightLabel{\(\neg\)-I, \(1\)}
     \UnaryInfC{\(a\notin\varnothing\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall x(x\notin\varnothing)\)}
 \end{prooftree}
 \end{formalderivation}
 
-The proposition licenses a simple derived rule: assuming membership in the empty class leads immediately to contradiction.
+% proof-explorer-proposition: prop:nothing-belongs-to-empty-class; vars=a
+\begin{explorerderivation}{prop:nothing-belongs-to-empty-class}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(a\in\varnothing\)}
+    \RightLabel{D\ref{def:empty-class}}
+    \dashedLine
+    \UnaryInfC{\(a\in\{x\mid x\neq x\}\)}
+    \RightLabel{CB\(\in\)-E}
+    \UnaryInfC{\(a\neq a\)}
+%
+    \AxiomC{}
+    \RightLabel{\(=\)-I}
+    \UnaryInfC{\(a=a\)}
+    \RightLabel{\(\neg\)-E}
+    \BinaryInfC{\(\bot\)}
+    \RightLabel{\(\neg\)-I, \(1\)}
+    \UnaryInfC{\(a\notin\varnothing\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall x(x\notin\varnothing)\)}
+\end{prooftree}
+\end{explorerderivation}
+
+The proposition licenses a simple derived rule: assuming membership in the
+empty class leads immediately to contradiction.
 
 \begin{derivedrule}[Empty Class Elimination]
+\label{rule:empty-class-elim}
 \begin{prooftree}
     \AxiomC{\(a\in\varnothing\)}
-    \RightLabel{\(\varnothing\text{-E}\)}
+    \RightLabel{\(\varnothing\)-E}
     \UnaryInfC{\(\bot\)}
 \end{prooftree}
 \end{derivedrule}
 
+% proof-explorer-expansion: rule:empty-class-elim; vars=a
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{P\ref{prop:nothing-belongs-to-empty-class}}
+    \UnaryInfC{\(\forall x(x\notin\varnothing)\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(a\notin\varnothing\)}
+%
+    \AxiomC{\(a\in\varnothing\)}
+    \RightLabel{\(\neg\)-E}
+    \BinaryInfC{\(\bot\)}
+\end{prooftree}
+\end{formalderivation}
+
 \nbgpara{2.1}{}
-The emptiness of \(\varnothing\) has a familiar but important consequence.
+The emptiness of \(\varnothing\) has an important consequence.
 
 \begin{proposition}[The Empty Class Is a Subclass of Every Class]
 \label{prop:empty-class-subclass-of-every-class}
@@ -574,32 +643,62 @@ The emptiness of \(\varnothing\) has a familiar but important consequence.
 \end{proposition}
 
 \begin{proof}
-Let \(A\) be any class. To establish \(\varnothing\subseteq A\), we must show that every member of \(\varnothing\) belongs to \(A\). But \(\varnothing\) has no members, so there can be no counterexample. The condition is therefore satisfied.
+Let \(A\) be any class. To establish \(\varnothing\subseteq A\), we must
+show that every member of \(\varnothing\) belongs to \(A\). But
+\(\varnothing\) has no members, so there can be no counterexample. The
+condition is therefore satisfied.
 \end{proof}
 
-\begin{formalderivation}
+\begin{formalderivation}[0rem][prop:empty-class-subclass-of-every-class]
 \begin{prooftree}
     \AxiomC{}
     \RightLabel{\(1\)}
     \UnaryInfC{\(a\in\varnothing\)}
-    \RightLabel{\(\varnothing\text{-E}\)}
+    \RightLabel{\(\varnothing\)-E}
     \UnaryInfC{\(\bot\)}
     \RightLabel{\(\bot\)-E}
     \UnaryInfC{\(a\in A\)}
     \RightLabel{\(\subseteq\)-I, \(1\)}
     \UnaryInfC{\(\varnothing\subseteq A\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall A(\varnothing\subseteq A)\)}
 \end{prooftree}
 \end{formalderivation}
 
-This illustrates what mathematicians call \emph{vacuous truth}. A universal claim about the members of an empty collection is true because there are no members that could violate it. The Gentzen derivation expresses the same point: from the impossible assumption \(a\in\varnothing\), any conclusion follows.
+% proof-explorer-proposition: prop:empty-class-subclass-of-every-class; vars=A,a
+\begin{explorerderivation}{prop:empty-class-subclass-of-every-class}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(a\in\varnothing\)}
+    \RightLabel{\(\varnothing\)-E}
+    \UnaryInfC{\(\bot\)}
+    \RightLabel{\(\bot\)-E}
+    \UnaryInfC{\(a\in A\)}
+    \RightLabel{\(\subseteq\)-I, \(1\)}
+    \UnaryInfC{\(\varnothing\subseteq A\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall A(\varnothing\subseteq A)\)}
+\end{prooftree}
+\end{explorerderivation}
 
-Thus, \(\varnothing\) is the \emph{least class under subclasshood}. Together with the earlier result concerning \(V\), we have
+This illustrates what mathematicians call \emph{vacuous truth}. A universal
+claim about the members of an empty collection is true because there are no
+members that could violate it. The Gentzen derivation expresses the same
+point: from the impossible assumption \(a\in\varnothing\), any conclusion
+follows.
+
+Thus, \(\varnothing\) is the \emph{least class under subclasshood}. Together
+with the earlier result concerning \(V\), we have
 \[
 \varnothing\subseteq A\subseteq V
 \]
 for every class \(A\).
 
-\nbgpara{2.2}{} Notice, however, that we have not established that \(\varnothing\) is a set. Class Formation guarantees its existence as a class, but does not establish that it belongs to any class. Its sethood will require further axioms.
+\nbgpara{2.2}{} Notice, however, that we have not established that
+\(\varnothing\) is a set. Class Formation guarantees its existence as a
+class, but does not establish that it belongs to any class. Its sethood
+will require further axioms.
 
 \nbgpara{3}{The Class of Self-Membered Sets}
 
