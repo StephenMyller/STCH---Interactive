@@ -99,7 +99,7 @@ Notice the difference between the two notions. The formula \(\Cond_T(y)\) specif
 
 \nbgpara{4}{Fundamental Laws}
 
-The preceding definitions allow us to formulate the Membership and Identity Laws separately. Their formal justification is given in the technical appendix; the Explorer derivations below expose their use of realizations and contextual elimination.
+The preceding definitions lead to two fundamental laws: one for membership in a class term, and one for identity with a class term. Their meaning follows from the way class-builder notation was introduced. The technical appendix supplies the formal justification for all admitted class terms, including nested ones.
 
 \begin{proposition}[Class-Builder Membership Law]
 \label{prop:class-builder-membership-law}
@@ -108,79 +108,7 @@ Let \(T\) be an admitted class term and \(\zeta\) a variable. Whenever the indic
 \]
 \end{proposition}
 
-\begin{proof}
-Suppose \(\zeta\in T\). By contextual elimination, some realization of \(T\) contains \(\zeta\). Membership implies that \(\zeta\) is a set, so the realization condition gives \(\Cond_T(\zeta)\). Conversely, suppose \(\Cond_T(\zeta)\). This condition includes sethood, and so every realization of \(T\) contains \(\zeta\). Metatheorem~\ref{meta:class-term-extension} supplies such a realization, and contextual elimination then gives \(\zeta\in T\). Only this second direction requires the independent existence result.
-\end{proof}
-
-\begin{formalderivation}[0rem][prop:class-builder-membership-law]
-\begin{prooftree}
-    \AxiomC{\(a\in T\)}
-    \RightLabel{D\ref{def:contextual-elimination}}
-    \dashedLine
-    \UnaryInfC{\(\exists h(\Real_T(h)\land a\in h)\)}
-%
-    \AxiomC{\([\Real_T(h)\land a\in h]^1\)}
-    \RightLabel{\(\land\)-E}
-    \UnaryInfC{\(\Real_T(h)\)}
-    \RightLabel{D\ref{def:realization-of-class-term}}
-    \dashedLine
-    \UnaryInfC{\(\forall_S u(u\in h\leftrightarrow\Cond_T(u))\)}
-%
-    \AxiomC{\([\Real_T(h)\land a\in h]^1\)}
-    \RightLabel{\(\land\)-E}
-    \UnaryInfC{\(a\in h\)}
-    \RightLabel{Set-I}
-    \UnaryInfC{\(\Set(a)\)}
-%
-    \RightLabel{\(\forall_S\)-E}
-    \BinaryInfC{\(a\in h\leftrightarrow\Cond_T(a)\)}
-%
-    \AxiomC{\([\Real_T(h)\land a\in h]^1\)}
-    \RightLabel{\(\land\)-E}
-    \UnaryInfC{\(a\in h\)}
-%
-    \RightLabel{\(\leftrightarrow\)-E}
-    \BinaryInfC{\(\Cond_T(a)\)}
-    \RightLabel{\(\exists\)-E, \(1\)}
-    \BinaryInfC{\(\Cond_T(a)\)}
-\end{prooftree}
-\medskip
-\begin{prooftree}
-    \AxiomC{}
-    \RightLabel{M\ref{meta:class-term-extension}}
-    \UnaryInfC{\(\exists h\,\Real_T(h)\)}
-%
-    \AxiomC{\([\Real_T(h)]^2\)}
-    \AxiomC{\([\Real_T(h)]^2\)}
-    \RightLabel{D\ref{def:realization-of-class-term}}
-    \dashedLine
-    \UnaryInfC{\(\forall_S u(u\in h\leftrightarrow\Cond_T(u))\)}
-%
-    \AxiomC{\(\Cond_T(a)\)}
-    \RightLabel{D\ref{def:canonical-membership-condition}}
-    \dashedLine
-    \UnaryInfC{\(\Set(a)\land\varphi[a/\xi]\)}
-    \RightLabel{\(\land\)-E}
-    \UnaryInfC{\(\Set(a)\)}
-%
-    \RightLabel{\(\forall_S\)-E}
-    \BinaryInfC{\(a\in h\leftrightarrow\Cond_T(a)\)}
-%
-    \AxiomC{\(\Cond_T(a)\)}
-    \RightLabel{\(\leftrightarrow\)-E}
-    \BinaryInfC{\(a\in h\)}
-%
-    \RightLabel{\(\land\)-I}
-    \BinaryInfC{\(\Real_T(h)\land a\in h\)}
-    \RightLabel{\(\exists\)-I}
-    \UnaryInfC{\(\exists h(\Real_T(h)\land a\in h)\)}
-    \RightLabel{D\ref{def:contextual-elimination}}
-    \dashedLine
-    \UnaryInfC{\(a\in T\)}
-    \RightLabel{\(\exists\)-E, \(2\)}
-    \BinaryInfC{\(a\in T\)}
-\end{prooftree}
-\end{formalderivation}
+For a class term \(T=\{\xi\mid\varphi\}\), membership means exactly what its defining condition specifies: \(\zeta\) belongs to \(T\) if and only if it is a set satisfying \(\varphi[\zeta/\xi]\). The formula \(\Cond_T(\zeta)\) expresses precisely these two requirements.
 
 % proof-explorer-proposition: prop:class-builder-membership-law; vars=a,T; fresh=h,u
 \begin{explorerderivation}{prop:class-builder-membership-law}
@@ -276,45 +204,7 @@ A=T\leftrightarrow\Real_T(A).
 \]
 \end{proposition}
 
-\begin{proof}
-By contextual elimination, \(A=T\) means that \(A\) is identical to some realization \(h\) of \(T\). Identity elimination transfers \(\Real_T(h)\) to \(\Real_T(A)\). Conversely, if \(A\) itself realizes \(T\), then the identity \(A=A\) supplies the witness for the contextual interpretation of \(A=T\). Neither direction requires a separate existence or uniqueness theorem.
-\end{proof}
-
-\begin{formalderivation}[0rem][prop:class-builder-identity-law]
-\begin{prooftree}
-    \AxiomC{\(A=T\)}
-    \RightLabel{D\ref{def:contextual-elimination}}
-    \dashedLine
-    \UnaryInfC{\(\exists h(\Real_T(h)\land A=h)\)}
-%
-    \AxiomC{\([\Real_T(h)\land A=h]^1\)}
-    \RightLabel{\(\land\)-E}
-    \UnaryInfC{\(\Real_T(h)\)}
-%
-    \AxiomC{\([\Real_T(h)\land A=h]^1\)}
-    \RightLabel{\(\land\)-E}
-    \UnaryInfC{\(A=h\)}
-%
-    \RightLabel{\(=\)-E}
-    \BinaryInfC{\(\Real_T(A)\)}
-    \RightLabel{\(\exists\)-E, \(1\)}
-    \BinaryInfC{\(\Real_T(A)\)}
-\end{prooftree}
-\medskip
-\begin{prooftree}
-    \AxiomC{\(\Real_T(A)\)}
-    \AxiomC{}
-    \RightLabel{\(=\)-I}
-    \UnaryInfC{\(A=A\)}
-    \RightLabel{\(\land\)-I}
-    \BinaryInfC{\(\Real_T(A)\land A=A\)}
-    \RightLabel{\(\exists\)-I}
-    \UnaryInfC{\(\exists h(\Real_T(h)\land A=h)\)}
-    \RightLabel{D\ref{def:contextual-elimination}}
-    \dashedLine
-    \UnaryInfC{\(A=T\)}
-\end{prooftree}
-\end{formalderivation}
+A class is determined by its members. Consequently, \(A=T\) holds exactly when \(A\) has all and only the members specified by \(T\). This is just what \(\Real_T(A)\) says.
 
 % proof-explorer-proposition: prop:class-builder-identity-law; vars=A,T; fresh=h
 \begin{explorerderivation}{prop:class-builder-identity-law}
