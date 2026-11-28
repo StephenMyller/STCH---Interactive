@@ -1414,6 +1414,15 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
                 if base:
                     rule_labels.setdefault(base, set()).add(key)
             rule_nodes[key] = {'id': key, 'requires': [], 'issues': ['Rule justification not indexed']}
+    # LaTeX grouping braces do not change a rule label's meaning, but
+    # Lwarp/browser normalization may omit them. For example, the authored
+    # CB rule label CB{\in}-I is encountered as CB\in-I by the Explorer.
+    # Index both spellings rather than changing the author's TeX or the
+    # matching/expansion logic. Identity labels CB{=}-I need this too.
+    for base, ids in list(rule_labels.items()):
+        ungrouped = re.sub(r'\{(\\[A-Za-z]+|=)\}', r'\1', base)
+        if ungrouped != base:
+            rule_labels.setdefault(ungrouped, set()).update(ids)
     label_lookup = {key: sorted(ids) for key, ids in rule_labels.items()}
     # For each rule, use the justification immediately following its schema.
     for path, source in documents:
