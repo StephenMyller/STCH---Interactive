@@ -2,7 +2,7 @@
 \subsection{The First Classes}
 \label{sec:consequences-of-class-formation}
 
-Class Formation provides us with central insights into the ontology of NBG. Although the axiom allows us to specify classes by a great variety of membership conditions, even the simplest conditions yield important results. In particular, they allow us to introduce the universe of all sets, the empty class, and classes defined by self-membership.
+Class Formation provides us with central insights into the ontology of \(\mathsf{NBG}\). Although the axiom allows us to specify classes by a great variety of membership conditions, even the simplest conditions yield important results. In particular, they allow us to introduce the universe of all sets, the empty class, and classes defined by self-membership.
 
 \nbgpara{1}{The Universe \(\bm{V}\)}
 
@@ -15,6 +15,14 @@ therefore guarantees a class corresponding to the term
 \[
 \{x\mid x=x\}.
 \]
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{CF}
+    \UnaryInfC{\(\exists A\,\forall_S x
+        (x\in A\leftrightarrow x=x)\)}
+\end{prooftree}
+\end{formalderivation}
 
 \begin{definition}[The Universe]
 \label{def:universe}
@@ -46,10 +54,39 @@ Thus the members of \(V\) are exactly the sets.
 
 \begin{formalderivation}
 \begin{prooftree}
+\AxiomC{}
+\RightLabel{\(1\)}
+\UnaryInfC{\(a\in V\)}
+\RightLabel{Set-I}
+\UnaryInfC{\(\Set(a)\)}
+\RightLabel{\(\to\)-I, \(1\)}
+\UnaryInfC{\(a\in V\to\Set(a)\)}
+\AxiomC{}
+\RightLabel{\(2\)}
+\UnaryInfC{\(\Set(a)\)}
+\AxiomC{}
+\RightLabel{\(=\)-I}
+\UnaryInfC{\(a=a\)}
+\RightLabel{CB\(\in\)-I}
+\BinaryInfC{\(a\in\{x\mid x=x\}\)}
+\RightLabel{D\ref{def:universe}}
+\dashedLine
+\UnaryInfC{\(a\in V\)}
+\RightLabel{\(\to\)-I, \(2\)}
+\UnaryInfC{\(\Set(a)\to a\in V\)}
+\RightLabel{\(\leftrightarrow\)-I}
+\BinaryInfC{\(a\in V\leftrightarrow\Set(a)\)}
+\RightLabel{\(\forall\)-I}
+\UnaryInfC{\(\forall x(x\in V\leftrightarrow\Set(x))\)}
+\end{prooftree}
+\end{formalderivation}
+% proof-explorer-proposition: prop:membership-in-V; vars=a
+\begin{explorerderivation}{prop:membership-in-V}
+\begin{prooftree}
     \AxiomC{}
     \RightLabel{\(1\)}
     \UnaryInfC{\(a\in V\)}
-    \RightLabel{$\Set$-I}
+    \RightLabel{Set-I}
     \UnaryInfC{\(\Set(a)\)}
     \RightLabel{\(\to\)-I, \(1\)}
     \UnaryInfC{\(a\in V\to\Set(a)\)}
@@ -60,9 +97,10 @@ Thus the members of \(V\) are exactly the sets.
     \AxiomC{}
     \RightLabel{\(=\)-I}
     \UnaryInfC{\(a=a\)}
-    \RightLabel{\(\land\)-I}
-    \BinaryInfC{\(\Set(a)\land a=a\)}
     \RightLabel{CB\(\in\)-I}
+    \BinaryInfC{\(a\in\{x\mid x=x\}\)}
+    \RightLabel{D\ref{def:universe}}
+    \dashedLine
     \UnaryInfC{\(a\in V\)}
     \RightLabel{\(\to\)-I, \(2\)}
     \UnaryInfC{\(\Set(a)\to a\in V\)}
@@ -72,7 +110,7 @@ Thus the members of \(V\) are exactly the sets.
     \RightLabel{\(\forall\)-I}
     \UnaryInfC{\(\forall x(x\in V\leftrightarrow\Set(x))\)}
 \end{prooftree}
-\end{formalderivation}
+\end{explorerderivation}
 
 \nbgpara{1.1}{} That a member of \(V\) must be a set is an
 instance of a fact we have known all along: every member of \emph{any} class
@@ -90,20 +128,42 @@ distinguished class:
 \Set(a) \leftrightarrow a\in V.
 \]
 Thus, \(V\) is the \emph{universal class}, or the \emph{class of
-all sets}. Unlike in ZFC, where the collection of all sets is not an object
-of the first-order theory, NBG allows us to study this collection as a
+all sets}. Unlike in \(\mathsf{ZFC}\), where the collection of all sets is not an object
+of the first-order theory, \(\mathsf{NBG}\) allows us to study this collection as a
 class within the theory itself.
 
 The implication from sethood to membership in \(V\) also licenses a useful
 derived rule:
 
 \begin{derivedrule}[Universe Membership Introduction]
+\label{rule:universe-membership-intro}
 \begin{prooftree}
     \AxiomC{\(\Set(a)\)}
     \RightLabel{\(V\)-I}
     \UnaryInfC{\(a\in V\)}
 \end{prooftree}
 \end{derivedrule}
+
+% proof-explorer-expansion: rule:universe-membership-intro; vars=a
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{P\ref{prop:membership-in-V}}
+    \UnaryInfC{\(\forall x(x\in V\leftrightarrow\Set(x))\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(a\in V\leftrightarrow\Set(a)\)}
+%
+    \AxiomC{\(\Set(a)\)}
+    \RightLabel{\(\leftrightarrow\)-E}
+    \BinaryInfC{\(a\in V\)}
+\end{prooftree}
+\end{formalderivation}
+
+Together with Set-I, this allows us to pass freely between
+\(\Set(a)\) and \(a\in V\). The rule \(V\)-I is not an
+additional principle: it is derived from
+Proposition~\ref{prop:membership-in-V} by Universal and
+Biconditional Elimination.
 
 Together with Set-I, this allows us to pass freely between \(\Set(a)\)
 and \(a\in V\). The rule \(V\)-I is not an additional principle: it
