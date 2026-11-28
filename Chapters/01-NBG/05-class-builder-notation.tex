@@ -21,7 +21,7 @@ For example,
 \]
 denotes the class of all sets that do not belong to \(A\). The class itself is uniquely determined once the parameter \(A\) has been fixed.
 
-We may use class terms wherever we would ordinarily use a variable denoting a class, including in membership and identity statements. Strictly speaking, we thereby pass from NBG to an extended deductive system, which we call \(\mathsf{NBG}_{\mathrm{CB}}\). The technical appendix establishes that this extension is legitimate: Class Formation guarantees the required existence, Extensionality guarantees uniqueness, and the extension is conservative over the original theory. Since no new theorems in the original language result from admitting class terms, we shall continue to refer to the extended system simply as \(\mathsf{NBG}\), unless the distinction matters. The appendix also explains how expressions involving class terms can be translated back into the original language.
+We may use class terms wherever we would ordinarily use a variable denoting a class, including in membership and identity statements. Strictly speaking, we thereby pass from \(\mathsf{NBG}\) to an extended deductive system, which we call \(\mathsf{NBG}_{\mathrm{CB}}\). Its legitimacy is established in \hyperref[{sec:class-term-extension}]{Appendix E}: Class Formation supplies the required existence, Extensionality guarantees uniqueness, and expressions involving class terms can be translated back into the original language. The extension is \emph{conservative}: every theorem of \(\mathsf{NBG}_{\mathrm{CB}}\) stated entirely in the original language is already a theorem of \(\mathsf{NBG}\). We shall therefore continue to refer to the extended system simply as \(\mathsf{NBG}\), unless the distinction matters.
 
 \nbgpara{2}{Membership Conditions}
 
@@ -107,7 +107,7 @@ We introduced a class term as a name for the class determined by its membership 
 \label{prop:class-builder-identity-law}
 Let \(T\) be an admitted class term and \(A\) a class-denoting expression (a variable or an admitted class term). Whenever the indicated expressions are defined, we admit the defining equivalence
 \[
-A=T\leftrightarrow\Real_T(A).
+A=T \ \leftrightarrow \ \Real_T(A).
 \]
 \end{definition}
 
@@ -119,7 +119,7 @@ The corresponding law for membership now follows as a proposition of the extende
 \label{prop:class-builder-membership-law}
 Let \(T\) be an admitted class term and \(\zeta\) a variable. Whenever the indicated expressions are defined,
 \[
-\zeta\in T\leftrightarrow\Cond_T(\zeta).
+\zeta\in T \ \leftrightarrow \ \Cond_T(\zeta).
 \]
 \end{proposition}
 
@@ -318,7 +318,7 @@ The defining Identity Principle similarly licenses two rules. Here the realizati
 \end{prooftree}
 \end{formalderivation}
 
-Identity Introduction says that if \(A\) has exactly the sets specified by the class-builder expression as members, then \(A\) is the class denoted by that expression. Identity Elimination reads the same fact in the other direction: if \(A\) is identical to that class, its members satisfy precisely the given specification. These are applications of the defining Identity Principle, without a separate appeal to Extensionality.
+Identity Introduction says that if \(A\) has exactly the sets specified by the class-builder expression as members, then \(A\) is the class denoted by that expression. Identity Elimination reads the same fact in the other direction: if \(A\) is identical to that class, its members satisfy precisely the given specification.
 
 In these rules, \(T\) is a class term, and the relevant membership or realization condition must be defined. As usual, bound variables may be renamed where necessary to avoid conflicts in substitution.
 
@@ -460,4 +460,5 @@ General and bounded class terms obey the same governing principles. These additi
 \nbgpara{7}{}
 Class-builder notation can also be nested: a class term may occur within the defining condition of another class term, provided the resulting condition remains predicative.
 
-Although class terms behave like ordinary terms in mathematical expressions, they do not belong to the primitive language of \(\mathsf{NBG}\), whose only terms are variables. The technical appendix explains how formulas containing them can be translated back into that language, including when class terms are nested, and establishes that the extension is conservative. Having admitted the Class-Builder Identity Principle, we may now use the rules established above in ordinary proofs of the extended system, which we continue to call \(\mathsf{NBG}\), without carrying out that translation at every step.
+\nbgpara{8}{}
+Although class terms behave like ordinary terms in mathematical expressions, they do not belong to the primitive language of \(\mathsf{NBG}\), whose only terms are variables. Having admitted the Class-Builder Identity Principle, we may now use the rules established above in ordinary proofs without translating class terms into the primitive language at every step.
