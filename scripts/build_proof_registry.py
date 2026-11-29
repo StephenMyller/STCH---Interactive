@@ -140,15 +140,6 @@ def label_projection(label: str):
     return ''.join(chars), offsets
 
 
-# These two propositional rules use Greek formula metavariables in the
-# textbook, while the browser rule matcher expects single-letter formula
-# metavariables. Convert only their registry entries, never the printed TeX.
-_GREEK_FORMULA_RULES = {'rule:nc', 'rule:iff-sym'}
-
-def rule_formula_metavariables(tex: str) -> str:
-    return tex.replace(r'\varphi', ' P').replace(r'\psi', ' Q')
-
-
 def label_key(label: str | None) -> str:
     """Compare labels independent of math-mode and uniqueness typography."""
     return canonical_uniqueness(label_projection(label or '')[0])
@@ -218,8 +209,8 @@ def parse_tree(tree: str, location: str):
 def schema_from(tree: str, location: str):
     root, _ = parse_tree(tree, location)
     premises = root["children"]
-    if len(premises) not in (1, 2) or any(node["children"] for node in premises):
-        error(f"{location}: v0.6 supports only one-step unary/binary rule schemata")
+    if len(premises) not in (1, 2, 3) or any(node["children"] for node in premises):
+        error(f"{location}: supports only one-step unary/binary/ternary rule schemata")
     return [node["formula"] for node in premises], root["formula"], root["label"]
 
 
@@ -366,67 +357,6 @@ def reference_index():
     error("No gentzen-reference-index found in generated HTML. Run reference resolution first.")
 
 
-def appendix_section_reference(label: str, title: str, targets: dict):
-    """Resolve an appendix heading, which is not indexed as a theorem.
-
-    The published reference index records numbered mathematical results, not
-    necessarily section headings. Obtain the link from the actual Lwarp anchor
-    and the letter from the generated table of contents. Never guess a page.
-    """
-    from html.parser import HTMLParser
-    from html import unescape
-    from urllib.parse import urlsplit
-
-    if label in targets:
-        return targets[label]
-
-    pages = sorted(p for p in ROOT.glob('*.html') if p.name != 'main_html.html')
-    anchor = re.compile(r'<a\b[^>]*\bid\s*=\s*["\']' + re.escape(label) +
-                        r'["\'][^>]*>', re.I | re.S)
-    matches = [p.name for p in pages if anchor.search(p.read_text(encoding='utf-8'))]
-    if len(matches) != 1:
-        error('Appendix section anchor ' + label + ' found on ' + str(len(matches)) +
-              ' generated HTML pages; check whether the LaTeX label was ' +
-              'compiled into the skeleton and appears exactly once.')
-    filename = matches[0]
-
-    class TocLinkReader(HTMLParser):
-        def __init__(self):
-            super().__init__(convert_charrefs=True)
-            self.inside_link = False
-            self.parts = []
-            self.found = []
-        def handle_starttag(self, tag, attrs):
-            if tag == 'a':
-                href = dict(attrs).get('href', '')
-                self.inside_link = (urlsplit(href).path.split('/')[-1] == filename)
-                self.parts = []
-        def handle_endtag(self, tag):
-            if tag == 'a' and self.inside_link:
-                self.found.append(''.join(self.parts))
-                self.inside_link = False
-        def handle_data(self, data):
-            if self.inside_link:
-                self.parts.append(data)
-
-    # The table of contents is Lwarp's authoritative displayed numbering.
-    for toc in [ROOT / 'index.html', *pages]:
-        if not toc.exists():
-            continue
-        links = TocLinkReader()
-        links.feed(toc.read_text(encoding='utf-8'))
-        for raw in links.found:
-            visible = re.sub(r'\s+', ' ', unescape(raw)).strip()
-            if title.lower() not in visible.lower():
-                continue
-            number = re.match(r'^([A-Z])(?:\s|$)', visible)
-            if number:
-                return number.group(1), filename
-
-    error('Found the appendix anchor ' + label + ' in ' + filename +
-          ', but could not read its letter from the generated contents.')
-
-
 def resolve_label(tex: str, targets, location: str):
     def ref(match):
         label = match.group(1)
@@ -463,22 +393,19 @@ def proof_template(tree: str, premises: list[str], conclusion: str, location: st
     cmds = commands(tree)
     replacements = []
     for i, premise in enumerate(premises):
-        direct, numbered = [], []
+        matches = []
         for j, cmd in enumerate(cmds):
             if cmd["op"] != "AxiomC":
                 continue
+            # Standard bussproofs premise, without an assumption line.
             if canon(cmd["arg"]) == canon(premise):
-                direct.append((cmd["start"], cmd["end"]))
+                matches.append((cmd["start"], cmd["end"]))
+            # User's convention: draw assumptions with a numbered inference line.
             if (canon(cmd["arg"]) == "" and j + 2 < len(cmds)
                     and cmds[j + 1]["op"] in ("RightLabel", "RL", "LeftLabel", "LL")
                     and cmds[j + 2]["op"] == "UnaryInfC"
                     and canon(cmds[j + 2]["arg"]) == canon(premise)):
-                numbered.append((cmd["start"], cmds[j + 2]["end"]))
-        # Only the two formula-level congruence registrations deliberately
-        # distinguish a direct external premise from numbered local assumptions
-        # of the same formula. Keep all other rule registrations unchanged.
-        matches = (direct if location in _GREEK_FORMULA_RULES and direct
-                   else direct + numbered)
+                matches.append((cmd["start"], cmds[j + 2]["end"]))
         if len(matches) != 1:
             error(f"{location}: premise {i+1} has {len(matches)} attachment points; "
                   "requires exactly one direct premise leaf or numbered assumption line")
@@ -867,9 +794,8 @@ def builder_justification(tree: str, mode: str, location: str):
     """Extract exact numbered citations from the authored justification.
 
     Membership needs the membership law and definition of Cond_T.
-    Identity cites the Class-Builder Identity Principle (a defining law of
-    the extended system); fully articulated applications also use the
-    definitions of realization and canonical membership.
+    Identity cites the Identity Law; fully articulated applications also
+    use the definitions of realization and canonical membership.
     """
     root, _ = parse_tree(tree, location)
     labels = [cmd['arg'] for cmd in commands(tree) if cmd['op'] in ('RightLabel', 'RL')]
@@ -890,10 +816,7 @@ def builder_justification(tree: str, mode: str, location: str):
         if mode == 'identity-e' and not (conclusion.startswith(r'\Real_') or
                                        conclusion.startswith(r'\forall_S')):
             error(f"{location}: identity elimination justification has wrong conclusion")
-        principle = citation('D')
-        if r'\ref{def:class-builder-identity-principle}' not in principle:
-            error(f"{location}: identity rule must cite the Class-Builder Identity Principle")
-        return None, principle
+        return None, citation('P')
 
     if mode == 'membership-i' and not (r'\in T' in root['formula'] or r'\in\{' in root['formula']):
         error(f"{location}: membership-I justification must conclude membership in T")
@@ -1129,31 +1052,8 @@ def get_proposition_proofs(path: Path, content: str, targets):
 
 # Proof-dependency indexing is about the provenance of the AUTHOR'S proof,
 # not the logical indispensability of an axiom. No proof checking is performed.
-# Nodes in the public graph include axioms and results, PLUS explicit defining
-# principles of admitted language extensions. Ordinary definitions remain
-# transparent; derived rules are transparent edges.
-# The CB extension's *admissibility* is justified in the appendix. Its terminal
-# node here records only uses of its defining principle in the extended theory.
-CB_EXTENSION_ID = 'extension:class-builder'
-CB_IDENTITY_PRINCIPLE = 'def:class-builder-identity-principle'
-CB_LEGACY_IDENTITY_ALIAS = 'prop:class-builder-identity-law'
-
-
-def _reference_dependency(label: str, *, inference: bool):
-    """Map cited results to dependencies; ordinary definitions stay transparent.
-
-    The historical identity-law proposition label is an alias for the defining
-    principle. In prose we do not count bare references to a definition as a
-    deductive use; only inference-label citations trigger that dependency.
-    """
-    if label == CB_LEGACY_IDENTITY_ALIAS:
-        return CB_EXTENSION_ID
-    if label == CB_IDENTITY_PRINCIPLE and inference:
-        return CB_EXTENSION_ID
-    if label.startswith(('ax:', 'axiom:', 'prop:', 'th:', 'thm:', 'lem:',
-                         'lemma:', 'cor:', 'meta:')):
-        return label
-    return None
+# Nodes in the public graph are axioms/results; rule justifications are
+# transparent edges and definitions never create dependency nodes.
 _RESULT_ENV = re.compile(
     r'\\begin\s*\{(axiom|proposition|theorem|lemma|corollary|metatheorem)\}'
     r'(?:\[([^\]]*)\])?(.*?)\\end\s*\{\1\}', re.S)
@@ -1229,9 +1129,9 @@ def _collect_proof_dependencies(text: str, rule_labels: dict):
                 label = cmd['arg'] or ''
                 for target in (REF.findall(label) + _RULE_REF.findall(label) +
                                [anchor for anchor, _ in HYPERREF.findall(label)]):
-                    dependency = _reference_dependency(target, inference=True)
-                    if dependency:
-                        deps.add(dependency)
+                    if target.startswith(('ax:', 'axiom:', 'prop:', 'th:', 'thm:', 'lem:',
+                                          'lemma:', 'cor:', 'meta:')):
+                        deps.add(target)
                 if REF.search(label) or _RULE_REF.search(label) or HYPERREF.search(label):
                     continue
                 number = _axiom_number(label)
@@ -1263,9 +1163,9 @@ def _collect_proof_dependencies(text: str, rule_labels: dict):
     # that use prose instead of displaying every cited result as a step.
     without_trees = TREE.sub('', text)
     for target in REF.findall(without_trees) + [anchor for anchor, _ in HYPERREF.findall(without_trees)]:
-        dependency = _reference_dependency(target, inference=False)
-        if dependency:
-            deps.add(dependency)
+        if target.startswith(('ax:', 'axiom:', 'prop:', 'th:', 'thm:', 'lem:',
+                              'lemma:', 'cor:', 'meta:')):
+            deps.add(target)
     return sorted(deps), sorted(issues)
 
 
@@ -1350,35 +1250,6 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
     """
     results, axioms, rule_nodes, rule_labels = {}, {}, {}, {}
     documents = [(path, path.read_text(encoding='utf-8')) for path in tex_paths]
-    # The only extra terminal is a *declared defining law*, not every definition
-    # encountered in a proof. This must not be mixed into the NBG axiom list.
-    principle_sources = [(path, source) for path, source in documents
-                         if r'\label{' + CB_IDENTITY_PRINCIPLE + '}' in source]
-    if len(principle_sources) > 1:
-        error('Multiple declarations of ' + CB_IDENTITY_PRINCIPLE)
-    if principle_sources:
-        path, source = principle_sources[0]
-        if not re.search(r'\\begin\s*\{definition\}\[Class-Builder Identity Principle\]', source):
-            error(CB_IDENTITY_PRINCIPLE + ': must be a named defining principle')
-        if CB_IDENTITY_PRINCIPLE not in targets:
-            error(CB_IDENTITY_PRINCIPLE + ': missing reference-index entry')
-        _number, filename = targets[CB_IDENTITY_PRINCIPLE]
-        # The appendix heading is labeled in the authored LaTeX, and the
-        # resolved reference index supplies both its current letter and URL.
-        # Do not guess Lwarp page names or hard-code the appendix letter.
-        appendix_label = 'sec:class-term-extension'
-        appendix_number, appendix_filename = appendix_section_reference(
-            appendix_label, 'Class Term Extension', targets)
-        results[CB_EXTENSION_ID] = {
-            'id': CB_EXTENSION_ID, 'kind': 'extension',
-            'title': 'Class-Builder Extension', 'reference': '',
-            'url': f'{filename}#{CB_IDENTITY_PRINCIPLE}',
-            'appendixUrl': f'{appendix_filename}#{appendix_label}',
-            'appendixLabel': f'Appendix {appendix_number}',
-            'requires': [], 'issues': [],
-            'description': ('Defining principle of NBG_CB. Its legitimacy and '
-                            'conservativity are proved in the technical appendix.'),
-        }
     # A metatheoretical justification is an explicit authoring choice tied to
     # one concrete result ID. Validate the annotation before using it: it may
     # not suppress the missing-proof warning or mark an arbitrary result as
@@ -1426,17 +1297,6 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
                 if base:
                     rule_labels.setdefault(base, set()).add(key)
             rule_nodes[key] = {'id': key, 'requires': [], 'issues': ['Rule justification not indexed']}
-    # LaTeX grouping braces do not change a rule label's meaning, but
-    # Lwarp/browser normalization may omit them. For example, the authored
-    # CB rule label CB{\in}-I is encountered as CB\in-I by the Explorer.
-    # Index both spellings rather than changing the author's TeX or the
-    # matching/expansion logic. Identity labels CB{=}-I need this too.
-    for base, ids in list(rule_labels.items()):
-        ungrouped = re.sub(r'\{(\\[A-Za-z]+|=)\}', r'\1', base)
-        if ungrouped != base:
-            rule_labels.setdefault(ungrouped, set()).update(ids)
-    if 'rule:nc' in registered_rules:
-        rule_labels.setdefault('NC', set()).add('rule:nc')
     label_lookup = {key: sorted(ids) for key, ids in rule_labels.items()}
     # For each rule, use the justification immediately following its schema.
     for path, source in documents:
@@ -1561,18 +1421,9 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
                               'shortName': catalog['shortName'],
                               'title': catalog['title'], 'url': None,
                               'requires': [], 'issues': []}
-    # Map only declared extension principles (and their legacy reference
-    # aliases) to terminal extension nodes. Browser dependency extraction
-    # consults this map instead of treating every definition as a premise.
-    extension_references = (
-        {CB_IDENTITY_PRINCIPLE: CB_EXTENSION_ID,
-         CB_LEGACY_IDENTITY_ALIAS: CB_EXTENSION_ID}
-        if principle_sources else {}
-    )
     return {'results': results, 'axioms': axioms, 'rules': rule_nodes,
             'ruleLabels': {key: sorted(ids) for key, ids in rule_labels.items()},
-            'extensionReferences': extension_references,
-            'schema': 5}
+            'schema': 4}
 
 
 def main():
@@ -1624,9 +1475,6 @@ def main():
                 )
             else:
                 premises, conclusion, inf_label = schema_from(rule_trees[0], key)
-            if key in _GREEK_FORMULA_RULES:
-                premises = [rule_formula_metavariables(p) for p in premises]
-                conclusion = rule_formula_metavariables(conclusion)
             if key in schemata:
                 error(f"Duplicate rule identifier {key}")
             schemata[key] = {"display": match.group(1) or inf_label or key,
@@ -1714,10 +1562,8 @@ def main():
                 schema["conclusion"], expansion["discharge"], key
             )
         else:
-            source_tree = (rule_formula_metavariables(expansion["tree"])
-                           if key in _GREEK_FORMULA_RULES else expansion["tree"])
             template = proof_template(
-                source_tree, schema["premises"], schema["conclusion"], key
+                expansion["tree"], schema["premises"], schema["conclusion"], key
             )
         template = resolve_label(template, targets, expansion["location"])
         template = freshen_local_template_labels(
