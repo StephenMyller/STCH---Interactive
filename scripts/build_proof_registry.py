@@ -337,7 +337,8 @@ def annotation(raw: str, location: str):
         if tag or eigen or vars_ or fresh or options.get("locals"):
             error(f"{location}: restricted annotations require only kind=restricted and mode=...")
     elif kind == "builder":
-        if mode not in ("membership-i", "membership-e", "identity-i", "identity-e"):
+        if mode not in ("membership-i", "membership-e", "identity-i", "identity-e",
+                        "bounded-i", "bounded-e1", "bounded-e2"):
             error(f"{location}: class-builder rule needs mode=membership-i/membership-e/identity-i/identity-e")
         if tag or eigen or vars_ or fresh or options.get("locals"):
             error(f"{location}: builder annotations require only kind=builder and mode=...")
@@ -824,6 +825,24 @@ def builder_schema(tree: str, mode: str, location: str):
     and may have an entire admitted builder expression as the T argument.
     """
     root, _ = parse_tree(tree, location)
+    if mode.startswith('bounded-'):
+        expected = 2 if mode == 'bounded-i' else 1
+        if len(root['children']) != expected or any(n['children'] for n in root['children']):
+            error(f'{location}: bounded-builder rule must have {expected} premise(s)')
+        label = label_key(root['label'])
+        if r'\mathrm{BCB}' not in label or r'\in' not in label or ('-I' if mode == 'bounded-i' else '-E') not in label:
+            # The author may write \text{-I} and \text{-E}_1 inside math mode.
+            if r'\mathrm{BCB}' not in label or r'\in' not in label or (r'\text{-I}' if mode == 'bounded-i' else r'\text{-E}') not in label:
+                error(f'{location}: unexpected bounded builder label {root["label"]!r}')
+        conclusion = canon(root['formula'])
+        premises = [canon(n['formula']) for n in root['children']]
+        if mode == 'bounded-i':
+            if not (r'\in\{' in conclusion and r'\mid' in conclusion and
+                    r'\inA' in premises[0] and r'\varphi[' in premises[1]):
+                error(f'{location}: unexpected bounded-builder introduction schema')
+        elif not (r'\in\{' in premises[0] and r'\mid' in premises[0]):
+            error(f'{location}: bounded-builder elimination needs a bounded class premise')
+        return [n['formula'] for n in root['children']], root['formula'], root['label']
     is_membership = mode.startswith("membership-")
     arity = 2 if mode == "membership-i" else 1
     if len(root["children"]) != arity or any(node["children"] for node in root["children"]):
@@ -873,6 +892,13 @@ def builder_justification(tree: str, mode: str, location: str):
     """
     root, _ = parse_tree(tree, location)
     labels = [cmd['arg'] for cmd in commands(tree) if cmd['op'] in ('RightLabel', 'RL')]
+    if mode.startswith('bounded-'):
+        if not any(r'\ref{def:bounded-class-builder-notation}' in (label or '') for label in labels):
+            error(f'{location}: bounded rule must unfold bounded notation')
+        needed = r'\mathrm{CB}'
+        if not any(needed in (label or '') for label in labels):
+            error(f'{location}: bounded rule must invoke a general CB rule')
+        return None, None
     if not any(r'\leftrightarrow' in (label or '') and '-E' in label for label in labels):
         error(f"{location}: builder justification must use biconditional elimination")
 
@@ -1694,9 +1720,11 @@ def main():
                 premises=schema['premises'], conclusion=schema['conclusion'],
                 template=resolve_label(expansion['tree'], targets, expansion['location']),
                 kind='builder', mode=expansion['mode'], locals=[],
-                definitionLabel=(resolve_label(definition, targets, expansion['location'])
-                                 if definition else None),
-                lawLabel=resolve_label(law, targets, expansion['location']),
+                definitionLabel=(resolve_label(
+                    r'D\ref{def:bounded-class-builder-notation}',targets,expansion['location'])
+                    if expansion['mode'].startswith('bounded-') else
+                    (resolve_label(definition, targets, expansion['location']) if definition else None)),
+                lawLabel=(resolve_label(law, targets, expansion['location']) if law else None),
                 realizationDefinitionLabel=resolve_label(
                     r'D\ref{def:realization-of-class-term}', targets, expansion['location']),
                 conditionDefinitionLabel=resolve_label(

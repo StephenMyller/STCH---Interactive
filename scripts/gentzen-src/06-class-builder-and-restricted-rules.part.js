@@ -48,6 +48,106 @@
     if (mid !== 2 || !BINDER_VAR.test(tokens[1]) || mid === tokens.length - 2) return null;
     return {binder: tokens[1], body: tokens.slice(mid + 1, -1), term: builderJoin(tokens)};
   }
+  // Bounded builder syntax is a definitional abbreviation for a general
+  // builder. Keep the binder explicit, since a formula may be substituted
+  // for the defining condition (not just one variable).
+  function parseBoundedBuilder(tokens) {
+    if (!builderEncloses(tokens, '\\{', '\\}')) return null;
+    if (!BINDER_VAR.test(tokens[1] || '') || tokens[2] !== '\\in') return null;
+    let depth = 1, mid = -1;
+    for (let i = 3; i < tokens.length - 1; i++) {
+      if (tokens[i] === '\\{') depth++;
+      if (tokens[i] === '\\}') depth--;
+      if (depth === 1 && (tokens[i] === '\\mid' || tokens[i] === '|')) {
+        if (mid !== -1) return null;
+        mid = i;
+      }
+    }
+    if (mid <= 3 || mid >= tokens.length - 2) return null;
+    const container = builderJoin(builderStripGrouping(tokens.slice(3, mid)));
+    if (!container) return null;
+    return {binder: tokens[1], container, body: tokens.slice(mid + 1, -1),
+      term: builderJoin(tokens)};
+  }
+  function parseBoundedMembership(formula) {
+    const tokens = builderStripGrouping(builderTokens(formula));
+    if (tokens.length < 6 || !BINDER_VAR.test(tokens[0]) ||
+        tokens[1] !== '\\in') return null;
+    const builder = parseBoundedBuilder(tokens.slice(2));
+    return builder && {witness: tokens[0], ...builder};
+  }
+  // Recognize a top-level operator while respecting braces and parentheses.
+  function builderSplitBinary(tokens, op) {
+    const data = builderStripGrouping(tokens);
+    const opens = {'(': ')', '[': ']', '{': '}', '\\{' : '\\}' };
+    const stack = [];
+    let position = -1;
+    for (let i = 0; i < data.length; i++) {
+      const token = data[i];
+      if (opens[token]) stack.push(opens[token]);
+      else if ([')', ']', '}', '\\}'].includes(token)) {
+        if (stack.pop() !== token) return null;
+      } else if (token === op && !stack.length) {
+        if (position !== -1) return null;
+        position = i;
+      }
+    }
+    if (stack.length || position < 1 || position >= data.length - 1) return null;
+    return [builderStripGrouping(data.slice(0,position)),
+            builderStripGrouping(data.slice(position+1))];
+  }
+  function matchBoundedBuilderApplication(rule, branches, conclusion) {
+    const mode = rule.mode;
+    if (!['bounded-i', 'bounded-e1', 'bounded-e2'].includes(mode)) return null;
+    if (branches.length !== (mode === 'bounded-i' ? 2 : 1)) return null;
+    const parsed = parseBoundedMembership(mode === 'bounded-i'
+      ? conclusion : branches[0].formula);
+    if (!parsed) return null;
+    const instance = instantiateBuilderBody(parsed.body, parsed.binder, parsed.witness);
+    if (instance === null) return null;
+    if (mode === 'bounded-i') {
+      for (const order of [[0, 1], [1, 0]]) {
+        if (builderFormulaKey(branches[order[0]].formula) ===
+              builderFormulaKey(`${parsed.witness}\\in ${parsed.container}`) &&
+            builderFormulaKey(branches[order[1]].formula) ===
+              builderFormulaKey(instance)) {
+          return {bindings:{}, order,
+            builder:{...parsed,instance}};
+        }
+      }
+      return null;
+    }
+    const target = mode === 'bounded-e1'
+      ? `${parsed.witness}\\in ${parsed.container}` : instance;
+    return builderFormulaKey(conclusion) === builderFormulaKey(target)
+      ? {bindings:{},order:[0],builder:{...parsed,instance}} : null;
+  }
+  function matchBoundedSubclassProposition(proposition, variant, premise, conclusion) {
+    if (proposition.id !== 'prop:bounded-class-builder-subclass' ||
+        variant.kind !== 'theorem' || builderFormulaKey(premise)) return null;
+    const implication = builderSplitBinary(builderTokens(conclusion),'\\to');
+    if (!implication) return null;
+    const identity = builderSplitBinary(implication[0], '=');
+    const subset = builderSplitBinary(implication[1], '\\subseteq');
+    if (!identity || !subset || identity[0].length !== 1 || subset[0].length !== 1 ||
+        !BINDER_VAR.test(identity[0][0]) || identity[0][0] !== subset[0][0]) return null;
+    const builder = parseBoundedBuilder(identity[1]);
+    if (!builder || builderFormulaKey(builder.container) !== builderFormulaKey(builderJoin(subset[1]))) return null;
+    return {bindings:{},order:[0],
+      boundedSubclass:{subject:identity[0][0],...builder}};
+  }
+  function boundedSubclassProof(hit, fresh) {
+    const {subject,container,term} = hit.boundedSubclass;
+    const a = fresh.a || 'a';
+    const equality = `${subject}=${term}`;
+    const application = `${a}\\in ${term}`;
+    return `\\AxiomC{}\n\\RightLabel{\\(1\\)}\n\\UnaryInfC{\\(${equality}\\)}\n` +
+      `\\AxiomC{}\n\\RightLabel{\\(2\\)}\n\\UnaryInfC{\\(${a}\\in ${subject}\\)}\n` +
+      `\\RightLabel{\\(=\\)-E}\n\\BinaryInfC{\\(${application}\\)}\n` +
+      `\\RightLabel{\\(\\mathrm{BCB}{\\in}\\text{-E}_1\\)}\n\\UnaryInfC{\\(${a}\\in ${container}\\)}\n` +
+      `\\RightLabel{\\(\\subseteq\\)-I, \\(2\\)}\n\\UnaryInfC{\\(${subject}\\subseteq ${container}\\)}\n` +
+      `\\RightLabel{\\(\\to\\)-I, \\(1\\)}\n\\UnaryInfC{${hit.originalConclusion}}`;
+  }
   function parseBuilderMembership(formula) {
     const tokens = builderStripGrouping(builderTokens(formula));
     let depth = 0, inIndex = -1;
@@ -699,7 +799,35 @@
     return result;
   }
 
+  function boundedBuilderTemplate(hit) {
+    const {witness, term, instance, container, binder, body} = hit.builder;
+    const mode = hit.rule.mode;
+    const unfolded = `\\{${binder}\\mid(${binder}\\in ${container}\\land ${builderJoin(body)})\\}`;
+    const expandedBody = instantiateBuilderBody(
+      builderTokens(`(${binder}\\in ${container}\\land ${builderJoin(body)})`),
+      binder, witness);
+    if (expandedBody === null) throw new Error('Unsafe bounded class-builder substitution');
+    const conjunction = `\\(${expandedBody}\\)`;
+    const intro = mode === 'bounded-i';
+    const selected = intro ? hit.originalConclusion : `\\(${witness}\\in ${term}\\)`;
+    if (intro) {
+      return `@@PE_PREMISE_0@@\n\\RightLabel{Set-I}\n\\UnaryInfC{\\(\\Set(${witness})\\)}\n` +
+        `@@PE_PREMISE_0@@\n@@PE_PREMISE_1@@\n\\RightLabel{\\(\\land\\)-I}\n` +
+        `\\BinaryInfC{${conjunction}}\n` +
+        `\\RightLabel{\\(\\mathrm{CB}{\\in}\\text{-I}\\)}\n` +
+        `\\BinaryInfC{\\(${witness}\\in ${unfolded}\\)}\n` +
+        `\\RightLabel{${hit.rule.definitionLabel}}\n\\dashedLine\n` +
+        `\\UnaryInfC{${hit.originalConclusion}}`;
+    }
+    return `@@PE_PREMISE_0@@\n` +
+      `\\RightLabel{${hit.rule.definitionLabel}}\n\\dashedLine\n` +
+      `\\UnaryInfC{\\(${witness}\\in ${unfolded}\\)}\n` +
+      `\\RightLabel{\\(\\mathrm{CB}{\\in}\\text{-E}\\)}\n` +
+      `\\UnaryInfC{${conjunction}}\n` +
+      `\\RightLabel{\\(\\land\\)-E}\n\\UnaryInfC{${hit.originalConclusion}}`;
+  }
   function builderTemplate(hit) {
+    if (hit.rule.mode.startsWith('bounded-')) return boundedBuilderTemplate(hit);
     const {witness, term, instance} = hit.builder;
     const mode = hit.rule.mode;
     const definition = hit.rule.definitionLabel;

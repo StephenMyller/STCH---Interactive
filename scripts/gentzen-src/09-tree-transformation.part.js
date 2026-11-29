@@ -281,9 +281,9 @@ ${equivSecond}
     if (!hit) return null;
     if (hit.type === 'proposition') {
       const substitutions = freshSubstitutions(source, hit);
-      let replacement = instantiateTemplate(
-        hit.variant.template, substitutions, hit.originalConclusion
-      );
+      let replacement = hit.boundedSubclass
+        ? boundedSubclassProof(hit, substitutions)
+        : instantiateTemplate(hit.variant.template, substitutions, hit.originalConclusion);
       replacement = freshenLocalDischarges(source, replacement, hit.variant.locals);
       if (hit.variant.kind === 'theorem') {
         replacement = freshenTheoremLabels(source, replacement);
@@ -369,9 +369,7 @@ ${equivSecond}
       ? hit.rule.templateRight : hit.rule.template;
     if (!chosenTemplate) throw new Error('Missing conjunction-congruence template');
     let replacement = instantiateTemplate(
-      chosenTemplate, substitutions,
-      hit.rule.id === 'rule:nc' && hit.ncNotation
-        ? hit.ncNotation.explicitConclusion : hit.originalConclusion
+      chosenTemplate, substitutions, hit.originalConclusion
     );
     if (hit.rule.kind === 'subproof') {
       if (!hit.dischargeTag || !replacement.includes('@@PE_DISCHARGE@@')) {
@@ -393,11 +391,6 @@ ${equivSecond}
     }
     if (replacement.includes('@@PE_PREMISE_')) {
       throw new Error('Unresolved premise slot in registered proof');
-    }
-    if (hit.rule.id === 'rule:nc' && hit.ncNotation) {
-      // The justified NC instance concludes with explicit negations. A
-      // final dashed abbreviation step restores notin/neq as authored.
-      replacement += `\n\\RightLabel{Def.}\n\\dashedLine\n\\UnaryInfC{${hit.originalConclusion}}`;
     }
     return source.slice(0, hit.start) + replacement + source.slice(hit.end);
   }

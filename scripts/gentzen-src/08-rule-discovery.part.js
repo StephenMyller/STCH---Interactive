@@ -1,74 +1,3 @@
-  // These two rules operate on entire formulas, not individual term symbols.
-  // The ordinary unifier accepts only single-token metavariables; use the
-  // already established biconditional parser and formula equivalence instead.
-  function matchBiconditionalFormulaRule(rule, branches, conclusion) {
-    if (branches.length !== 1) return null;
-    const premise = splitConFormula(branches[0].formula, 'leftrightarrow');
-    const result = splitConFormula(conclusion, 'leftrightarrow');
-    if (!premise || !result) return null;
-    const same = (a, b) => formulaKey(a) === formulaKey(b);
-    let ncNotation = null;
-    if (rule.id === 'rule:iff-sym') {
-      if (!same(premise[0], result[1]) ||
-          !same(premise[1], result[0])) return null;
-    } else if (rule.id === 'rule:nc') {
-      // A conclusion may use an explicit negation or a negative relation
-      // symbol (such as A\\notin V or A\\neq B). The latter is a
-      // definitional abbreviation, not literally the negation theorem's
-      // conclusion, so the expansion must display that notation step.
-      const unnegated = formula => {
-        const source = bareMath(formula).trim();
-        if (/^\\neg(?![A-Za-z])/.test(source)) {
-          const positive = source.slice(4).trim();
-          return positive ? {positive, abbreviated: false} : null;
-        }
-        const tokens = eqvRepUnwrap(eqvRepTokens(source));
-        const pairs = {'(': ')', '{': '}', '[': ']'};
-        const stack = [];
-        let at = -1;
-        let positiveRelation = null;
-        for (let i = 0; i < tokens.length; i++) {
-          const token = tokens[i];
-          if (pairs[token]) stack.push(pairs[token]);
-          else if ([')', '}', ']'].includes(token)) {
-            if (stack.pop() !== token) return null;
-          } else if (!stack.length) {
-            if (token === '\\notin' || token === '\\neq') {
-              if (at !== -1) return null;
-              at = i;
-              positiveRelation = token === '\\notin' ? '\\in' : '=';
-            } else if (['\\land', '\\lor', '\\to', '\\leftrightarrow',
-                        '\\equiv', '\\in', '=', '<', '>'].includes(token)) {
-              // A negative relation must be the main connective, not part
-              // of a larger compound formula.
-              return null;
-            }
-          }
-        }
-        if (stack.length || at <= 0 || at >= tokens.length - 1) return null;
-        const positive = tokens.slice();
-        positive[at] = positiveRelation;
-        return {positive: positive.join(' '), abbreviated: true};
-      };
-      const left = unnegated(result[0]);
-      const right = unnegated(result[1]);
-      if (!left || !right || !same(premise[0], left.positive) ||
-          !same(premise[1], right.positive)) return null;
-      if (left.abbreviated || right.abbreviated) {
-        // Finish the instantiated Gentzen proof with explicit negations,
-        // then show the definitional conversion to the authored conclusion.
-        ncNotation = {
-          explicitConclusion: `\\(\\neg(${premise[0].trim()})\\leftrightarrow\\neg(${premise[1].trim()})\\)`
-        };
-      }
-    } else return null;
-    // Parentheses preserve the scope of any compound formula when the
-    // original Gentzen theorem is instantiated in the full proof tree.
-    return {bindings: {
-      P: `(${premise[0].trim()})`, Q: `(${premise[1].trim()})`
-    }, order: [0], ncNotation};
-  }
-
   function applicationLabel(rule, actual) {
     if (rule.kind === 'unique' && rule.variant === 'atmost-intro') {
       const compact = normalizeRuleLabel(canonicalMathSource(actual));
@@ -79,9 +8,6 @@
     if (rule.kind === 'restricted') return restrictedLabel(rule, actual);
     const expected = normalizeRuleLabel(rule.label);
     const observed = normalizeRuleLabel(actual);
-    // Negation Congruence is printed as \neg-Con, but older proofs also
-    // invoke it by the short name NC. Both denote this same derived rule.
-    if (rule.id === 'rule:nc' && observed === 'NC') return {tag: null};
     if (rule.kind !== 'subproof') return expected === observed ? {tag: null} : null;
     const schematic = expected.match(/^(.*),([A-Za-z0-9]+)$/);
     const concrete = observed.match(/^(.*),([1-9]\d*)$/);
@@ -318,13 +244,10 @@
           if (candidate.premises.length !== arity) continue;
           const candidateLabel = applicationLabel(candidate, label.value);
           if (!candidateLabel) continue;
-          const candidateMatch = (candidate.id === 'rule:nc' ||
-                                  candidate.id === 'rule:iff-sym')
-            ? matchBiconditionalFormulaRule(candidate, branches, arg.content)
-            : candidate.kind === 'and-con'
+          const candidateMatch = candidate.kind === 'and-con'
             ? matchAndConApplication(candidate, branches, arg.content)
             : candidate.kind === 'builder'
-            ? matchBuilderApplication(candidate, branches, arg.content)
+            ? (candidate.mode.startsWith('bounded-') ? matchBoundedBuilderApplication(candidate, branches, arg.content) : matchBuilderApplication(candidate, branches, arg.content))
             : candidate.kind === 'restricted'
               ? matchRestrictedApplication(candidate, branches, arg.content,
                   candidateLabel, source)
@@ -360,7 +283,6 @@
             uniquenessIntro: matched.uniquenessIntro,
             forallStar: matched.forallStar,
             eqvRep: matched.eqvRep,
-            ncNotation: matched.ncNotation,
             originalLabel: label.value,
             start: branches[0].start, end: arg.end,
             labelStart: label.start, labelEnd: label.end,
@@ -419,12 +341,15 @@
         for (const variant of proposition.variants) {
           const schematic = {vars: proposition.vars,
             premises: variant.premises, conclusion: variant.conclusion};
-          const matched = matchClassTermLawInstance(proposition, variant,
+          const matched = matchBoundedSubclassProposition(proposition, variant,
+            branches[0].formula, arg.content) ||
+            matchClassTermLawInstance(proposition, variant,
             branches[0].formula, arg.content) ||
             matchRule(schematic, [branches[0].formula], arg.content);
           if (!matched) continue;
           hits.push({type: 'proposition', proposition, variant,
             rule: {fresh: proposition.fresh}, bindings: matched.bindings,
+            boundedSubclass: matched.boundedSubclass,
             premiseSources: [source.slice(branches[0].start, branches[0].end)],
             start: branches[0].start, end: arg.end,
             labelStart: label.start, labelEnd: label.end,
