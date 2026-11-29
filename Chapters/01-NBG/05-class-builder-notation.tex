@@ -55,7 +55,7 @@ is
 \[
 \Set(y)\land y\notin A.
 \]
-Simply being outside \(A\) is not sufficient for membership in \(T\).
+
 
 \nbgpara{3}{Realizations}
 
@@ -109,7 +109,7 @@ system.
 \label{def:class-builder-identity-principle}
 % Retained as an alias for references in existing chapters and proof metadata.
 \label{prop:class-builder-identity-law}
-Let \(T=\{\xi\mid\varphi\}\) be an admitted class term and \(A\) a
+Let \(\{\xi\mid\varphi\}\) be an admitted class term and \(A\) a
 class-denoting expression (a variable or an admitted class term).
 Whenever the indicated expressions are defined, and \(\zeta\) is
 chosen fresh, we admit the defining equivalence
@@ -134,22 +134,22 @@ system.
 
 \begin{proposition}[Class-Builder Membership Law]
 \label{prop:class-builder-membership-law}
-Let \(T=\{\xi\mid\varphi\}\) be an admitted class term and \(\zeta\)
+Let \(\{\xi\mid\varphi\}\) be an admitted class term and \(\zeta\)
 a variable. Whenever the indicated expressions are defined,
 \[
-\zeta\in T
+\zeta\in \{\xi\mid\varphi\}
 \ \leftrightarrow\
 \bigl(\Set(\zeta)\land\varphi[\zeta/\xi]\bigr).
 \]
 \end{proposition}
 
 \begin{proof}
-By identity reflexivity, \(T=T\). The Class-Builder Identity
+By identity reflexivity, \(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\). The Class-Builder Identity
 Principle therefore gives
 \[
-\forall_S u\bigl(u\in T\leftrightarrow\varphi[u/\xi]\bigr).
+\forall_S u\bigl(u\in \{\xi\mid\varphi\} \leftrightarrow\varphi[u/\xi]\bigr).
 \]
-If \(\zeta\in T\), then \(\zeta\) is a set, and restricted universal
+If \(\zeta\in \{\xi\mid\varphi\}\), then \(\zeta\) is a set, and restricted universal
 elimination gives \(\varphi[\zeta/\xi]\). Conversely, if
 \(\zeta\) is a set satisfying \(\varphi[\zeta/\xi]\), the same
 restricted equivalence gives \(\zeta\in T\).
@@ -220,21 +220,12 @@ restricted equivalence gives \(\zeta\in T\).
 \end{prooftree}
 \end{explorerderivation}
 
-In particular, for a general class-builder expression the Membership Law
-reads
-\[
-\zeta\in\{\xi\mid\varphi\}
-\leftrightarrow
-\bigl(\Set(\zeta)\land\varphi[\zeta/\xi]\bigr).
-\]
-
 \nbgpara{5}{Derived Rules for Class Terms}
 
 The defining Identity Principle and the derived Membership Law each
 provide two implications. From them we obtain four rules for reasoning
 directly with class terms in Gentzen derivations. These are deductions
-within the extended system. In the following rules, let
-\(T=\{\xi\mid\varphi\}\).
+within the extended system.
 
 \begin{derivedrule}[Class-Builder Membership Introduction]
 \label{rule:class-builder-membership-intro}
@@ -289,7 +280,7 @@ Membership Introduction applies when \(\zeta\) is a set satisfying
 the defining condition; by the Membership Law, it belongs to the
 specified class. Membership Elimination works in the other direction,
 recovering the defining condition from membership. No separate sethood
-premise is needed for Elimination, since \(\zeta\in T\) already implies
+premise is needed for Elimination, since \(\zeta\in \{\xi\mid\varphi\}\) already implies
 \(\Set(\zeta)\). Neither rule requires a fresh application of Class
 Formation.
 
@@ -384,13 +375,11 @@ members of \(A\) satisfying \(\varphi\).
 Expanding the bounded term and applying the general Membership Law
 gives
 \[
-\begin{aligned}
-\zeta\in\{\xi\in A\mid\varphi\}
-&\leftrightarrow
-\bigl(\Set(\zeta)\land\zeta\in A\land\varphi[\zeta/\xi]\bigr)\\
-&\leftrightarrow
+\zeta\in\{\xi\in A\mid\varphi\} \
+\leftrightarrow \
+\bigl(\Set(\zeta)\land\zeta\in A\land\varphi[\zeta/\xi]\bigr) \
+\leftrightarrow \
 \bigl(\zeta\in A\land\varphi[\zeta/\xi]\bigr).
-\end{aligned}
 \]
 The explicit sethood conjunct is redundant here because
 \(\zeta\in A\) already entails \(\Set(\zeta)\). This is the
@@ -400,10 +389,10 @@ The corresponding identity condition is just as direct: a class
 \(B\) is identical to the bounded class term precisely when its
 members are exactly those members of \(A\) satisfying \(\varphi\):
 \[
-B=\{\xi\in A\mid\varphi\}
-\leftrightarrow
+B=\{\xi\in A\mid\varphi\} \
+\leftrightarrow \
 \forall_S\zeta\bigl(
-\zeta\in B\leftrightarrow
+\zeta\in B \leftrightarrow
 (\zeta\in A\land\varphi[\zeta/\xi])
 \bigr).
 \]
