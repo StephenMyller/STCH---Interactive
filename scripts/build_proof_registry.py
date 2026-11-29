@@ -898,13 +898,31 @@ def builder_justification(tree: str, mode: str, location: str):
     if mode == 'membership-i' and not (r'\in T' in root['formula'] or r'\in\{' in root['formula']):
         error(f"{location}: membership-I justification must conclude membership in T")
     if mode == 'membership-e' and not any(
-        r'\in T' in cmd['arg'] for cmd in commands(tree)
+        (r'\in T' in cmd['arg'] or r'\in\{' in canon(cmd['arg']))
+        for cmd in commands(tree)
         if cmd['op'] in ('AxiomC', 'UnaryInfC', 'BinaryInfC') and cmd['arg']
     ):
-        error(f"{location}: membership-E justification must use membership in T")
+        error(f"{location}: membership-E justification must use membership in a class term")
     if not any(r'\land' in (label or '') for label in labels):
         error(f"{location}: membership justification needs conjunction inference")
-    return citation('D'), citation('P')
+    # The canonical membership condition is written directly in the main
+    # chapter. In that case the rule cites only the Membership Law; no
+    # fictitious definition step may be required. Older chapters that use
+    # Cond_T still have their genuine D\ref citation and remain supported.
+    definitions = [label for label in labels if re.search(
+        r'^\s*D\s*\\ref\s*\{[^{}]+\}', label or '')]
+    if len(definitions) > 1:
+        error(f"{location}: builder membership proof has multiple D\\ref citations")
+    if not definitions and not any(
+        r'\in\{' in canon(cmd['arg']) and r'\Set' in canon(cmd['arg'])
+        for cmd in commands(tree)
+        if cmd['op'] in ('UnaryInfC', 'BinaryInfC') and cmd['arg']
+    ):
+        # Direct notation has the sethood conjunct in the explicit law.
+        if not any(r'\in\{' in canon(cmd['arg']) for cmd in commands(tree)
+                   if cmd['op'] in ('UnaryInfC', 'BinaryInfC') and cmd['arg']):
+            error(f"{location}: direct builder justification needs an explicit class term")
+    return definitions[0].strip() if definitions else None, citation('P')
 
 
 def restricted_schema(tree: str, mode: str, location: str):
@@ -1682,7 +1700,18 @@ def main():
                 realizationDefinitionLabel=resolve_label(
                     r'D\ref{def:realization-of-class-term}', targets, expansion['location']),
                 conditionDefinitionLabel=resolve_label(
-                    r'D\ref{def:canonical-membership-condition}', targets, expansion['location'])
+                    r'D\ref{def:canonical-membership-condition}', targets, expansion['location']),
+                # Only a genuinely direct defining Identity Principle licenses
+                # one-step expansion to its articulated specification. Older
+                # sections defining A=T via Real_T(A) retain their conversion.
+                directIdentityPrinciple=(
+                    expansion['mode'].startswith('identity-') and
+                    (lambda m: bool(m and r'\Real_T' not in m.group(1)))(re.search(
+                        r'\\begin\s*\{definition\}\[Class-Builder Identity Principle\]'
+                        r'(.*?)\\end\s*\{definition\}',
+                        (ROOT / expansion['location'].split(':', 1)[0]).read_text(encoding='utf-8'),
+                        re.S))
+                )
             )
             continue
         if expansion["kind"] == "unique":

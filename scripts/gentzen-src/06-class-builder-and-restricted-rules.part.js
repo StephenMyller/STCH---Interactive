@@ -622,7 +622,23 @@
     const law = hit.rule.lawLabel;
     const realizationDef = hit.rule.realizationDefinitionLabel;
     const conditionDef = hit.rule.conditionDefinitionLabel;
-    if (!law?.startsWith('D')) throw new Error('Missing Class-Builder Identity Principle citation');
+    // Current main chapter uses a defining Identity Principle (D), rather
+    // than a separately proved Identity Law (P). If the specification is
+    // articulated, expand it directly, without introducing Real_T/Cond_T.
+    if (specification.kind === 'articulated' && hit.rule.directIdentityPrinciple && law?.startsWith('D')) {
+      const builder = parseGeneralBuilder(builderTokens(term));
+      if (!builder) throw new Error('Direct Identity Principle needs a concrete class builder');
+      const instance = instantiateBuilderBody(builder.body, builder.binder, specification.binder);
+      if (instance === null) throw new Error('Unsafe substitution in the Identity Principle');
+      const quantified = `\\forall_S ${specification.binder} (${specification.binder}\\in ${witness}\\leftrightarrow ${instance})`;
+      const identity = `${witness}=${term}`;
+      const principle = cbUnary(cbAxiom(), law, `${identity}\\leftrightarrow ${quantified}`);
+      return cbBinary(principle, '@@PE_PREMISE_0@@', cbLabel.iffE,
+        bareMath(hit.originalConclusion));
+    }
+    if (!law || !(law.startsWith('P') || law.startsWith('D'))) {
+      throw new Error('Missing Identity Law/Principle citation');
+    }
     if (specification.kind !== 'real' && !realizationDef?.startsWith('D')) {
       throw new Error('Missing realization definition citation');
     }
@@ -691,13 +707,36 @@
     if (mode === 'identity-i' || mode === 'identity-e') {
       return builderIdentityTemplate(hit);
     }
-    if (!definition?.startsWith('D') || !law?.startsWith('P')) {
-      throw new Error('Class-builder rule has missing numbered justification citations');
+    if (!law?.startsWith('P')) {
+      throw new Error('Class-builder membership rule needs its Membership Law citation');
+    }
+    const membership = `${witness}\\in ${term}`;
+    const conjunction = `\\(\\Set(${witness})\\land (${instance})\\)`;
+    // In the main chapter the law already states a direct conjunction.
+    // Preserve the old Cond_T-mediated expansion when the author supplied
+    // an actual definition step (used by legacy proofs and the appendix).
+    if (!definition) {
+      const equivalence = `\\(${membership}\\leftrightarrow(\\Set(${witness})\\land (${instance}))\\)`;
+      if (mode === 'membership-i') {
+        return `@@PE_PREMISE_0@@\n@@PE_PREMISE_1@@\n` +
+          `\\RightLabel{\\(\\land\\)-I}\n\\BinaryInfC{${conjunction}}\n` +
+          `\\AxiomC{}\n\\RightLabel{${law}}\n\\UnaryInfC{${equivalence}}\n` +
+          `\\RightLabel{\\(\\leftrightarrow\\)-E}\n` +
+          `\\BinaryInfC{${hit.originalConclusion}}`;
+      }
+      if (mode === 'membership-e') {
+        return `\\AxiomC{}\n\\RightLabel{${law}}\n\\UnaryInfC{${equivalence}}\n` +
+          `@@PE_PREMISE_0@@\n\\RightLabel{\\(\\leftrightarrow\\)-E}\n` +
+          `\\BinaryInfC{${conjunction}}\n\\RightLabel{\\(\\land\\)-E}\n` +
+          `\\UnaryInfC{${hit.originalConclusion}}`;
+      }
+      throw new Error('Unsupported direct class-builder expansion mode');
+    }
+    if (!definition.startsWith('D')) {
+      throw new Error('Invalid canonical membership definition citation');
     }
     const condition = `\\Cond_{${term}}(${witness})`;
-    const membership = `${witness}\\in ${term}`;
     const equivalence = `\\(${membership}\\leftrightarrow ${condition}\\)`;
-    const conjunction = `\\(\\Set(${witness})\\land (${instance})\\)`;
     const canonical = `\\(${condition}\\)`;
     if (mode === 'membership-i') {
       return `@@PE_PREMISE_0@@\n@@PE_PREMISE_1@@\n` +
