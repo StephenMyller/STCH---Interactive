@@ -457,8 +457,82 @@ For bounded class terms, the membership rules take the following forms.
 
 General and bounded class terms obey the same governing principles. These additional bounded membership rules merely abbreviate applications of the general rules.
 
-\nbgpara{7}{}
-Class-builder notation can also be nested: a class term may occur within the defining condition of another class term, provided the resulting condition remains predicative.
 
-\nbgpara{8}{}
+\nbgpara{7}{Subclasshood of Bounded Class Terms} 
+
+Bounded class-builder notation selects members from an existing class according to a given condition. Such a restriction can exclude members, but it cannot introduce new ones. This gives us the following general property.
+
+\begin{proposition}[Subclasshood of Bounded Class Terms]
+\label{prop:bounded-class-builder-subclass}
+Let \(A\) be a class, and let
+\(\{\xi\in A\mid\varphi\}\) be an admitted
+bounded class term. Then, for any class \(B\),
+\[
+B=\{\xi\in A\mid\varphi\}
+\to B\subseteq A.
+\]
+\end{proposition}
+
+\begin{proof}
+Suppose that \(B=\{\xi\in A\mid\varphi\}\),
+and let \(a\in B\).
+Expanding the bounded class-builder notation gives
+\[
+a\in\{\xi\mid(\xi\in A\land\varphi)\}.
+\]
+Thus, by Class-Builder Membership Elimination,
+\[
+a\in A\land\varphi[a/\xi],
+\]
+and hence \(a\in A\). Therefore \(B\subseteq A\).
+\end{proof}
+
+% proof-explorer-proposition: prop:bounded-class-builder-subclass; vars=A,B; fresh=a
+\begin{formalderivation}[0rem][prop:bounded-class-builder-subclass]
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(B=\{\xi\in A\mid\varphi\}\)}
+%
+    \AxiomC{}
+    \RightLabel{\(2\)}
+    \UnaryInfC{\(a\in B\)}
+    \RightLabel{\(=\)-E}
+    \BinaryInfC{\(a\in\{\xi\in A\mid\varphi\}\)}
+    \RightLabel{D\ref{def:bounded-class-builder-notation}}
+    \dashedLine
+    \UnaryInfC{\(a\in\{\xi\mid(\xi\in A\land\varphi)\}\)}
+    \RightLabel{\(\mathrm{CB}{\in}\text{-E}\)}
+    \UnaryInfC{\(a\in A\land\varphi[a/\xi]\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(a\in A\)}
+    \RightLabel{\(\subseteq\)-I, \(2\)}
+    \UnaryInfC{\(B\subseteq A\)}
+    \RightLabel{\(\to\)-I, \(1\)}
+    \UnaryInfC{\(B=\{\xi\in A\mid\varphi\}\to B\subseteq A\)}
+\end{prooftree}
+\end{formalderivation}
+
+\nbgpara{8}{Nested Class Terms}
+
+Class-builder notation can also be nested: a class term may occur
+within the defining condition of another class term, provided the
+resulting condition remains predicative.
+
+For example, consider
+\[
+\{x\mid x\in\{y\mid y\notin A\}\land x\in B\}.
+\]
+The inner class term collects all sets that do not belong to \(A\).
+The outer term then selects from these precisely those that also
+belong to \(B\). By the Membership Law, the expression is therefore
+equivalent to
+\[
+\{x\in B\mid x\notin A\}.
+\]
+Thus, nesting class terms introduces no fundamentally new
+operation: the resulting membership conditions can be reduced
+to those of previously admitted terms.
+
+\nbgpara{9}{}
 Although class terms behave like ordinary terms in mathematical expressions, they do not belong to the primitive language of \(\mathsf{NBG}\), whose only terms are variables. Having admitted the Class-Builder Identity Principle, we may now use the rules established above in ordinary proofs without translating class terms into the primitive language at every step.

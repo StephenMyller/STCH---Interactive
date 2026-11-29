@@ -349,7 +349,7 @@ necessarily a set, as every member of a class must be.
 
 Hence the statement that \(V\) contains exactly
 the sets and the statement that every class is a
-subclass of \(V\) entail one another.
+subclass of \(V\) entail one another. \bookvspace{0.5cm}
 
 \begin{comment}
 \nbgpara{1.4}{} Universal subclasshood also has consequences that do not themselves
@@ -698,7 +698,7 @@ for every class \(A\).
 \nbgpara{2.2}{} Notice, however, that we have not established that
 \(\varnothing\) is a set. Class Formation guarantees its existence as a
 class, but does not establish that it belongs to any class. Its sethood
-will require further axioms.
+will require further axioms. \bookvspace{0.5cm}
 
 \nbgpara{3}{The Class of Self-Membered Sets}
 
@@ -753,7 +753,7 @@ a condition from defining a class. A more delicate
 question arises when we consider whether a class can
 itself be a set satisfying its defining condition.
 
-This becomes clearer when we turn to the opposite condition.
+This becomes clearer when we turn to the opposite condition. \bookvspace{0.5cm}
 
 
 \nbgpara{4}{The Russell Class}
@@ -814,6 +814,7 @@ Suppose that \(R\in R\). By the Membership Law, membership in
 contradicting our assumption. Therefore \(R\notin R\).
 \end{proof}
 
+% proof-explorer-proposition: prop:russell-not-self-membered; vars=a
 \begin{formalderivation}[0rem][prop:russell-not-self-membered]
 \begin{prooftree}
     \AxiomC{}
@@ -823,7 +824,10 @@ contradicting our assumption. Therefore \(R\notin R\).
     \AxiomC{}
     \RightLabel{\(1\)}
     \UnaryInfC{\(R\in R\)}
-    \RightLabel{CB\(\in\)-E}
+    \RightLabel{D\ref{def:russell-class}}
+    \dashedLine
+    \UnaryInfC{\(R\in\{x\mid x\notin x\}\)}
+    \RightLabel{\(\mathrm{CB}{\in}\text{-E}\)}
     \UnaryInfC{\(R\notin R\)}
 %
     \RightLabel{\(\neg\)-E}
@@ -833,26 +837,7 @@ contradicting our assumption. Therefore \(R\notin R\).
 \end{prooftree}
 \end{formalderivation}
 
-% R is a fixed class term, NOT a schematic metavariable; a is unused.
-% proof-explorer-proposition: prop:russell-not-self-membered; vars=a
-\begin{explorerderivation}{prop:russell-not-self-membered}
-\begin{prooftree}
-    \AxiomC{}
-    \RightLabel{\(1\)}
-    \UnaryInfC{\(R\in R\)}
-%
-    \AxiomC{}
-    \RightLabel{\(1\)}
-    \UnaryInfC{\(R\in R\)}
-    \RightLabel{CB\(\in\)-E}
-    \UnaryInfC{\(R\notin R\)}
-%
-    \RightLabel{\(\neg\)-E}
-    \BinaryInfC{\(\bot\)}
-    \RightLabel{\(\neg\)-I, \(1\)}
-    \UnaryInfC{\(R\notin R\)}
-\end{prooftree}
-\end{explorerderivation}
+
 
 At first glance, the result might seem puzzling. The defining
 condition of \(R\) is failure of self-membership, and we have just
@@ -941,7 +926,7 @@ it is therefore a proper class.
 \end{prooftree}
 \end{explorerderivation}
 
-We have therefore established that proper classes exist.
+We have therefore established that at least one proper class exists.
 
 Russell's argument does not prevent the class specified by
 \(x\notin x\) from existing. Its existence is guaranteed by
@@ -954,20 +939,15 @@ contradiction.
 The distinction between sets and proper classes is therefore not
 merely terminological. Both are classes, but only sets can occur as
 members of classes. The Russell class gives us our first example
-of a class that must be proper.
+of a class that must be proper. \bookvspace{0.5cm}
 
 \nbgpara{5}{The Missing Subclass}
 
-Russell's argument concerns the class of all sets that do not belong to themselves. We can now ask whether the same construction yields a more general result.
-
-Let \(A\) be an arbitrary class. Using bounded class-builder notation, form
-\[
-B=\{x\in A\mid x\notin x\}.
-\]
-
-The class \(B\) contains precisely those members of \(A\) that are not members of themselves. By construction, \(B\subseteq A\).
-
-But can \(B\) itself belong to \(A\)?
+Russell's argument can be carried out within any class, not only
+within the universe. Given a class \(A\), we select precisely those
+members of \(A\) that do not belong to themselves. The resulting
+class is a subclass of \(A\), but the diagonal condition prevents it
+from being a member of \(A\).
 
 \begin{proposition}[The Missing Subclass]
 \label{prop:missing-subclass}
@@ -981,13 +961,10 @@ B\subseteq A
 \qquad\text{and}\qquad
 B\notin A.
 \]
-
 Consequently,
 \[
 \forall A\exists B
-\bigl(
-B\subseteq A\land B\notin A
-\bigr).
+\bigl(B\subseteq A\land B\notin A\bigr).
 \]
 \end{proposition}
 
@@ -996,36 +973,47 @@ Let \(A\) be arbitrary and put
 \[
 B=\{x\in A\mid x\notin x\}.
 \]
+By Proposition~\ref{prop:bounded-class-builder-subclass},
+\(B\subseteq A\).
 
-The Membership Law gives
+We show next that \(B\notin B\). If \(B\in B\), then, by the
+definition of bounded class-builder notation,
 \[
-x\in B
-\leftrightarrow
-(x\in A\land x\notin x).
+B\in\{x\mid(x\in A\land x\notin x)\}.
 \]
-In particular, every member of \(B\) belongs to \(A\), so \(B\subseteq A\).
+Class-Builder Membership Elimination gives
+\(B\in A\land B\notin B\), contradicting \(B\in B\).
+Thus \(B\notin B\).
 
-We next show that \(B\notin B\). If \(B\in B\), the Membership Law would imply \(B\notin B\), a contradiction.
-
-Now suppose that \(B\in A\). Since \(B\notin B\), we would have
+Finally, suppose that \(B\in A\). This implies that \(B\) is a set.
+Together with \(B\notin B\), we therefore have the two requirements
+for Class-Builder Membership Introduction, yielding
 \[
-B\in A\land B\notin B.
+B\in\{x\mid(x\in A\land x\notin x)\}.
 \]
-But this is precisely the membership condition for \(B\). The Membership Law would therefore give \(B\in B\), again a contradiction.
+By the definition of bounded notation, this says \(B\in B\),
+contrary to what we just established. Hence \(B\notin A\).
 
-Hence \(B\notin A\). Since \(A\) was arbitrary, every class has a subclass that is not one of its members.
+Since \(A\) was arbitrary, every class has a subclass that is
+not one of its members.
 \end{proof}
 
-The two steps of the diagonal argument can be displayed explicitly.
-
-First, \(B\) cannot belong to itself:
-
 \begin{formalderivation}
+\begin{derivationnote}
+The diagonal argument has two steps. First, the class selected by
+the condition cannot belong to itself.
+\end{derivationnote}
 \begin{prooftree}
     \AxiomC{}
     \RightLabel{\(1\)}
     \UnaryInfC{\(B\in B\)}
-    \RightLabel{\(\mathrm{CB}{\in}\text{-E}\)}
+    \AxiomC{\(B=\{x\in A\mid x\notin x\}\)}
+    \RightLabel{\(=\)-E}
+    \BinaryInfC{\(B\in\{x\in A\mid x\notin x\}\)}
+    \RightLabel{D\ref{def:bounded-class-builder-notation}}
+    \dashedLine
+    \UnaryInfC{\(B\in\{x\mid(x\in A\land x\notin x)\}\)}
+    \RightLabel{CB\(\in\)-E}
     \UnaryInfC{\(B\in A\land B\notin B\)}
     \RightLabel{\(\land\)-E}
     \UnaryInfC{\(B\notin B\)}
@@ -1033,46 +1021,198 @@ First, \(B\) cannot belong to itself:
     \AxiomC{}
     \RightLabel{\(1\)}
     \UnaryInfC{\(B\in B\)}
-%
     \RightLabel{\(\neg\)-E}
     \BinaryInfC{\(\bot\)}
     \RightLabel{\(\neg\)-I, \(1\)}
     \UnaryInfC{\(B\notin B\)}
 \end{prooftree}
-\end{formalderivation}
 
-Using this result, membership of \(B\) in \(A\) would force membership of \(B\) in itself:
-
-\begin{formalderivation}
+\begin{derivationnote}
+Second, if \(B\) belonged to \(A\), its defining condition
+would force it to belong to itself.
+\end{derivationnote}
 \begin{prooftree}
     \AxiomC{}
     \RightLabel{\(2\)}
     \UnaryInfC{\(B\in A\)}
+    \RightLabel{Set-I}
+    \UnaryInfC{\(\Set(B)\)}
 %
+    \AxiomC{}
+    \RightLabel{\(2\)}
+    \UnaryInfC{\(B\in A\)}
     \AxiomC{\(B\notin B\)}
-%
     \RightLabel{\(\land\)-I}
     \BinaryInfC{\(B\in A\land B\notin B\)}
-    \RightLabel{\(\mathrm{CB}{\in}\text{-I}\)}
-    \UnaryInfC{\(B\in B\)}
+    \RightLabel{CB\(\in\)-I}
+    \BinaryInfC{\(B\in\{x\mid(x\in A\land x\notin x)\}\)}
+    \RightLabel{D\ref{def:bounded-class-builder-notation}}
+    \dashedLine
+    \UnaryInfC{\(B\in\{x\in A\mid x\notin x\}\)}
+    \AxiomC{\(B=\{x\in A\mid x\notin x\}\)}
+    \RightLabel{\(=\)-E}
+    \BinaryInfC{\(B\in B\)}
 %
     \AxiomC{\(B\notin B\)}
-%
     \RightLabel{\(\neg\)-E}
     \BinaryInfC{\(\bot\)}
     \RightLabel{\(\neg\)-I, \(2\)}
     \UnaryInfC{\(B\notin A\)}
 \end{prooftree}
+
+\begin{derivationnote}
+Finally, the earlier Subclasshood Proposition gives
+\(B\subseteq A\). Together with \(B\notin A\), this
+establishes the required properties of \(B\).
+Since the class-builder term provides such a class
+for every \(A\), we obtain the general result.
+\end{derivationnote}
+
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(=\)-I}
+    \UnaryInfC{
+        \(\{x\in A\mid x\notin x\}
+        =\{x\in A\mid x\notin x\}\)}
+    \RightLabel{\(\exists\)-I}
+    \UnaryInfC{
+        \(\exists B(B=\{x\in A\mid x\notin x\})\)}
+%
+    \AxiomC{}
+    \RightLabel{\(3\)}
+    \UnaryInfC{\(B=\{x\in A\mid x\notin x\}\)}
+    \AxiomC{}
+    \RightLabel{P\ref{prop:bounded-class-builder-subclass}}
+    \UnaryInfC{
+        \(B=\{x\in A\mid x\notin x\}
+        \to B\subseteq A\)}
+    \RightLabel{\(\to\)-E}
+    \BinaryInfC{\(B\subseteq A\)}
+%
+    \AxiomC{\(B\notin A\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(B\subseteq A\land B\notin A\)}
+    \RightLabel{\(\exists\)-I}
+    \UnaryInfC{
+        \(\exists C(C\subseteq A\land C\notin A)\)}
+%
+    \RightLabel{\(\exists\)-E, \(3\)}
+    \BinaryInfC{
+        \(\exists C(C\subseteq A\land C\notin A)\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{
+        \(\forall A\exists C
+        (C\subseteq A\land C\notin A)\)}
+\end{prooftree}
 \end{formalderivation}
 
-The Missing Subclass theorem is a generalization of Russell's argument. It tells us that \emph{no class contains all its subclasses as members}. Given any class \(A\), we can construct a particular subclass of \(A\) that is not a member of \(A\).
+% proof-explorer-proposition: prop:missing-subclass; vars=Z
+\begin{explorerderivation}{prop:missing-subclass}
+\begin{prooftree}
+\AxiomC{}
+\RightLabel{\(=\)-I}
+\UnaryInfC{\(\{x\in A\mid x\notin x\}=\{x\in A\mid x\notin x\}\)}
+\RightLabel{\(\exists\)-I}
+\UnaryInfC{\(\exists B(B=\{x\in A\mid x\notin x\})\)}
+%
+\AxiomC{}
+\RightLabel{P\ref{prop:bounded-class-builder-subclass}}
+\UnaryInfC{\(B=\{x\in A\mid x\notin x\}\to B\subseteq A\)}
+%
+\AxiomC{}
+\RightLabel{\(1\)}
+\UnaryInfC{\(B=\{x\in A\mid x\notin x\}\)}
+\RightLabel{\(\to\)-E}
+\BinaryInfC{\(B\subseteq A\)}
+%
+\AxiomC{}
+\RightLabel{\(2\)}
+\UnaryInfC{\(B\in B\)}
+%
+\AxiomC{}
+\RightLabel{\(2\)}
+\UnaryInfC{\(B\in B\)}
+%
+\AxiomC{}
+\RightLabel{\(1\)}
+\UnaryInfC{\(B=\{x\in A\mid x\notin x\}\)}
+\RightLabel{\(=\)-E}
+\BinaryInfC{\(B\in\{x\in A\mid x\notin x\}\)}
+\dashedLine
+\RightLabel{D\ref{def:bounded-class-builder-notation}}
+\UnaryInfC{\(B\in\{x\mid(x\in A\land x\notin x)\}\)}
+\RightLabel{CB\(\in\)-E}
+\UnaryInfC{\(B\in A\land B\notin B\)}
+\RightLabel{\(\land\)-E}
+\UnaryInfC{\(B\notin B\)}
+\RightLabel{\(\neg\)-E}
+\BinaryInfC{\(\bot\)}
+\RightLabel{\(\neg\)-I, \(2\)}
+\UnaryInfC{\(B\notin B\)}
+%
+\AxiomC{}
+\RightLabel{\(4\)}
+\UnaryInfC{\(B\in A\)}
+\RightLabel{Set-I}
+\UnaryInfC{\(\Set(B)\)}
+%
+\AxiomC{}
+\RightLabel{\(4\)}
+\UnaryInfC{\(B\in A\)}
+%
+\AxiomC{}
+\RightLabel{\(3\)}
+\UnaryInfC{\(B\notin B\)}
+\RightLabel{\(\land\)-I}
+\BinaryInfC{\(B\in A\land B\notin B\)}
+\RightLabel{CB\(\in\)-I}
+\BinaryInfC{\(B\in\{x\mid(x\in A\land x\notin x)\}\)}
+\dashedLine
+\RightLabel{D\ref{def:bounded-class-builder-notation}}
+\UnaryInfC{\(B\in\{x\in A\mid x\notin x\}\)}
+%
+\AxiomC{}
+\RightLabel{\(1\)}
+\UnaryInfC{\(B=\{x\in A\mid x\notin x\}\)}
+\RightLabel{\(=\)-E}
+\BinaryInfC{\(B\in B\)}
+%
+\AxiomC{}
+\RightLabel{\(3\)}
+\UnaryInfC{\(B\notin B\)}
+\RightLabel{\(\neg\)-E}
+\BinaryInfC{\(\bot\)}
+\RightLabel{\(\neg\)-I, \(4\)}
+\UnaryInfC{\(B\notin A\)}
+\RightLabel{\(\to\)-I, \(3\)}
+\UnaryInfC{\(B\notin B\to B\notin A\)}
+\RightLabel{\(\to\)-E}
+\BinaryInfC{\(B\notin A\)}
+\RightLabel{\(\land\)-I}
+\BinaryInfC{\(B\subseteq A\land B\notin A\)}
+\RightLabel{\(\exists\)-I}
+\UnaryInfC{\(\exists B(B\subseteq A\land B\notin A)\)}
+\RightLabel{\(\exists\)-E, \(1\)}
+\BinaryInfC{\(\exists B(B\subseteq A\land B\notin A)\)}
+\RightLabel{\(\forall\)-I}
+\UnaryInfC{\(\forall A\exists B(B\subseteq A\land B\notin A)\)}
+\end{prooftree}
+\end{explorerderivation}
 
-The result is not limited to enormous collections such as the universe. It applies to every class, regardless of whether that class is itself a set or a proper class.
+The Missing Subclass theorem generalizes Russell's argument:
+\emph{no class contains all its subclasses as members}. Given any
+class \(A\), the diagonal construction produces a particular
+subclass of \(A\) that is not a member of \(A\).
 
-Notice also what it does \emph{not} say. The missing subclass \(B\) need not be a proper class. The theorem tells us that \(B\notin A\), not that \(B\) belongs to no class whatsoever.
+This applies to sets and proper classes alike. It does not,
+however, show that the missing subclass is itself a proper class.
+We have proved \(B\notin A\), not that \(B\) belongs to no class.
 
 \nbgpara{5.1}{}
-Taking \(A=V\) recovers Russell's class. Indeed, since \(x\in V\) is equivalent to \(\Set(x)\), we have
+Taking \(A=V\) in the Missing Subclass construction
+recovers Russell's class. Indeed, since \(x\in V\)
+is equivalent to \(\Set(x)\), and class-builder
+notation selects only sets, we have
 \[
 \{x\in V\mid x\notin x\}
 =
@@ -1081,24 +1221,65 @@ Taking \(A=V\) recovers Russell's class. Indeed, since \(x\in V\) is equivalent 
 R.
 \]
 
-The Missing Subclass theorem therefore tells us that
-\[
-R\notin V,
-\]
-which is exactly the assertion that \(R\) is a proper class.
+The diagonal argument now tells us that \(R\notin V\).
+If \(R\) belonged to the universe, it would be a set.
+But we already know that \(R\notin R\), so it would
+satisfy its own defining condition and consequently
+belong to itself after all.
 
-Russell's paradox is thus not an isolated difficulty associated with a single exceptional collection. It reveals a general limitation: however a class is constituted, there is always some subclass that it fails to contain as a member.
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(R\in V\)}
+    \RightLabel{Set-I}
+    \UnaryInfC{\(\Set(R)\)}
+%
+    \AxiomC{}
+    \RightLabel{P\ref{prop:russell-not-self-membered}}
+    \UnaryInfC{\(R\notin R\)}
+    \RightLabel{\(\mathrm{CB}{\in}\text{-I}\)}
+    \BinaryInfC{\(R\in\{x\mid x\notin x\}\)}
+    \RightLabel{D\ref{def:russell-class}}
+    \dashedLine
+    \UnaryInfC{\(R\in R\)}
+%
+    \AxiomC{}
+    \RightLabel{P\ref{prop:russell-not-self-membered}}
+    \UnaryInfC{\(R\notin R\)}
+    \RightLabel{\(\neg\)-E}
+    \BinaryInfC{\(\bot\)}
+    \RightLabel{\(\neg\)-I, \(1\)}
+    \UnaryInfC{\(R\notin V\)}
+\end{prooftree}
+\end{formalderivation}
+
+Thus, the Missing Subclass construction reproduces
+the result that Russell's class is a proper class.
+
+Russell's paradox is therefore not an isolated
+difficulty associated with a single exceptional
+collection. It reveals a general limitation:
+no class can contain all its subclasses as members.
+Given any class, the same diagonal construction
+produces a subclass that does not belong to it.
+
 
 \nbgpara{6}{A First Survey}
 
-Our investigation has followed a systematic pattern. Among parameter-free, quantifier-free formulas of the primitive language in which \(x\) is the only variable, there are just two atomic formulas:
+Our investigation has followed a systematic pattern.
+Consider the parameter-free, quantifier-free formulas
+of the primitive language in which \(x\) is the
+only variable. There are just two atomic formulas:
 \[
 x=x
 \qquad\text{and}\qquad
 x\in x.
 \]
 
-Since \(x=x\) is always true, every formula constructed from these two atomic formulas using logical connectives is equivalent to one of four basic conditions:
+Since \(x=x\) is always true, every formula constructed
+from these two atomic formulas using logical connectives
+is equivalent to one of four basic conditions:
 \[
 x=x,\qquad
 x\neq x,\qquad
@@ -1106,12 +1287,33 @@ x\in x,\qquad
 x\notin x.
 \]
 
-These conditions give rise, respectively, to the universe, the empty class, the class of self-membered sets, and the Russell class.
+These conditions give rise, respectively, to the universe,
+the empty class, the class of self-membered sets, and
+the Russell class.
 
-The first two are completely determined by the logical properties of identity. The latter two involve self-membership, and therefore raise questions that logic alone does not settle in the same way. In particular, the condition \(x\notin x\) allows the resulting class to be tested against its own defining condition, leading to Russell's argument and the Missing Subclass theorem.
+The first two classes have membership conditions
+determined entirely by the logical properties of
+identity. The latter two involve self-membership.
+We have not established whether any self-membered
+sets exist, but we have shown that the class of
+non-self-membered sets cannot itself be a set.
+The Missing Subclass theorem extends the same
+diagonal argument to arbitrary classes.
 
-Adding further logical connectives to these parameter-free conditions produces no essentially new cases. Introducing parameters or quantifiers, however, allows us to specify many additional classes.
+Adding further logical connectives to these
+parameter-free conditions produces no essentially
+new cases. Allowing parameters or quantifiers,
+however, makes it possible to specify many
+additional classes.
 
-Class Formation guarantees that these classes exist, but it does not generally determine whether they have members, whether they are sets or proper classes, or what further properties they possess. Such conclusions require additional mathematical arguments and, in many cases, further set-theoretic axioms.
+Class Formation guarantees the existence of a class
+for every admitted predicative condition. But existence
+alone does not generally tell us whether the class
+has members, whether it is a set or a proper class,
+or what further properties it possesses. Such questions
+require additional mathematical arguments, often
+drawing on further set-theoretic axioms.
 
-We have therefore reached a natural stopping point in our study of the immediate consequences of Class Formation. The axiom provides a general method of specifying classes; the results established here show both its elementary constructive power and the fundamental limits imposed by the distinction between sets and proper classes.
+Class Formation thus provides a general method
+of constructing classes. Determining the properties
+of those classes is the mathematical task that follows.
