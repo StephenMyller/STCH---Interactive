@@ -155,68 +155,68 @@ elimination gives \(\varphi[\zeta/\xi]\). Conversely, if
 restricted equivalence gives \(\zeta\in T\).
 \end{proof}
 
-% proof-explorer-proposition: prop:class-builder-membership-law; vars=a,T; fresh=u
+% proof-explorer-proposition: prop:class-builder-membership-law; vars=a; fresh=u
 \begin{explorerderivation}{prop:class-builder-membership-law}
 \begin{prooftree}
     \AxiomC{}
     \RightLabel{\(1\)}
-    \UnaryInfC{\(\forall_S u(u\in T\leftrightarrow\varphi[u/\xi])\)}
+    \UnaryInfC{\(\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\)}
     \AxiomC{}
     \RightLabel{\(2\)}
-    \UnaryInfC{\(a\in T\)}
+    \UnaryInfC{\(a\in\{\xi\mid\varphi\}\)}
     \RightLabel{Set-I}
     \UnaryInfC{\(\Set(a)\)}
     \RightLabel{\(\forall_S\)-E}
-    \BinaryInfC{\(a\in T\leftrightarrow\varphi[a/\xi]\)}
+    \BinaryInfC{\(a\in\{\xi\mid\varphi\}\leftrightarrow\varphi[a/\xi]\)}
     \AxiomC{}
     \RightLabel{\(2\)}
-    \UnaryInfC{\(a\in T\)}
+    \UnaryInfC{\(a\in\{\xi\mid\varphi\}\)}
     \RightLabel{\(\leftrightarrow\)-E}
     \BinaryInfC{\(\varphi[a/\xi]\)}
     \AxiomC{}
     \RightLabel{\(2\)}
-    \UnaryInfC{\(a\in T\)}
+    \UnaryInfC{\(a\in\{\xi\mid\varphi\}\)}
     \RightLabel{Set-I}
     \UnaryInfC{\(\Set(a)\)}
     \RightLabel{\(\land\)-I}
     \BinaryInfC{\(\Set(a)\land\varphi[a/\xi]\)}
     \RightLabel{\(\to\)-I, \(2\)}
-    \UnaryInfC{\(a\in T\to(\Set(a)\land\varphi[a/\xi])\)}
+    \UnaryInfC{\(a\in\{\xi\mid\varphi\}\to(\Set(a)\land\varphi[a/\xi])\)}
 %
     \AxiomC{}
     \RightLabel{\(1\)}
-    \UnaryInfC{\(\forall_S u(u\in T\leftrightarrow\varphi[u/\xi])\)}
+    \UnaryInfC{\(\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\)}
     \AxiomC{}
     \RightLabel{\(3\)}
     \UnaryInfC{\(\Set(a)\land\varphi[a/\xi]\)}
     \RightLabel{\(\land\)-E}
     \UnaryInfC{\(\Set(a)\)}
     \RightLabel{\(\forall_S\)-E}
-    \BinaryInfC{\(a\in T\leftrightarrow\varphi[a/\xi]\)}
+    \BinaryInfC{\(a\in\{\xi\mid\varphi\}\leftrightarrow\varphi[a/\xi]\)}
     \AxiomC{}
     \RightLabel{\(3\)}
     \UnaryInfC{\(\Set(a)\land\varphi[a/\xi]\)}
     \RightLabel{\(\land\)-E}
     \UnaryInfC{\(\varphi[a/\xi]\)}
     \RightLabel{\(\leftrightarrow\)-E}
-    \BinaryInfC{\(a\in T\)}
+    \BinaryInfC{\(a\in\{\xi\mid\varphi\}\)}
     \RightLabel{\(\to\)-I, \(3\)}
-    \UnaryInfC{\((\Set(a)\land\varphi[a/\xi])\to a\in T\)}
+    \UnaryInfC{\((\Set(a)\land\varphi[a/\xi])\to a\in\{\xi\mid\varphi\}\)}
     \RightLabel{\(\leftrightarrow\)-I}
-    \BinaryInfC{\(a\in T\leftrightarrow(\Set(a)\land\varphi[a/\xi])\)}
+    \BinaryInfC{\(a\in\{\xi\mid\varphi\}\leftrightarrow(\Set(a)\land\varphi[a/\xi])\)}
     \RightLabel{\(\to\)-I, \(1\)}
-    \UnaryInfC{\(\forall_S u(u\in T\leftrightarrow\varphi[u/\xi])\to(a\in T\leftrightarrow(\Set(a)\land\varphi[a/\xi]))\)}
+    \UnaryInfC{\(\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\to(a\in\{\xi\mid\varphi\}\leftrightarrow(\Set(a)\land\varphi[a/\xi]))\)}
 %
     \AxiomC{}
     \RightLabel{\(=\)-I}
-    \UnaryInfC{\(T=T\)}
+    \UnaryInfC{\(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\)}
     \AxiomC{}
     \RightLabel{D\ref{def:class-builder-identity-principle}}
-    \UnaryInfC{\(T=T\leftrightarrow\forall_S u(u\in T\leftrightarrow\varphi[u/\xi])\)}
+    \UnaryInfC{\(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\leftrightarrow\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\)}
     \RightLabel{\(\leftrightarrow\)-E}
-    \BinaryInfC{\(\forall_S u(u\in T\leftrightarrow\varphi[u/\xi])\)}
+    \BinaryInfC{\(\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\)}
     \RightLabel{\(\to\)-E}
-    \BinaryInfC{\(a\in T\leftrightarrow(\Set(a)\land\varphi[a/\xi])\)}
+    \BinaryInfC{\(a\in\{\xi\mid\varphi\}\leftrightarrow(\Set(a)\land\varphi[a/\xi])\)}
 \end{prooftree}
 \end{explorerderivation}
 
@@ -404,6 +404,7 @@ For bounded class terms, the membership rules take the following
 forms.
 
 \begin{derivedrule}[Bounded Class-Builder Membership Introduction]
+\label{rule:bounded-class-builder-membership-intro}
 \begin{prooftree}
     \AxiomC{\(\zeta\in A\)}
     \AxiomC{\(\varphi[\zeta/\xi]\)}
@@ -411,6 +412,7 @@ forms.
     \BinaryInfC{\(\zeta\in\{\xi\in A\mid\varphi\}\)}
 \end{prooftree}
 \end{derivedrule}
+% proof-explorer-expansion: rule:bounded-class-builder-membership-intro; kind=builder; mode=bounded-i
 
 \begin{formalderivation}
 \begin{prooftree}
@@ -432,12 +434,14 @@ forms.
 \end{formalderivation}
 
 \begin{derivedrule}[Bounded Class-Builder Membership Elimination 1]
+\label{rule:bounded-class-builder-membership-elim1}
 \begin{prooftree}
     \AxiomC{\(\zeta\in\{\xi\in A\mid\varphi\}\)}
     \RightLabel{\(\mathrm{BCB}{\in}\text{-E}_1\)}
     \UnaryInfC{\(\zeta\in A\)}
 \end{prooftree}
 \end{derivedrule}
+% proof-explorer-expansion: rule:bounded-class-builder-membership-elim1; kind=builder; mode=bounded-e1
 
 \begin{formalderivation}
 \begin{prooftree}
@@ -453,12 +457,14 @@ forms.
 \end{formalderivation}
 
 \begin{derivedrule}[Bounded Class-Builder Membership Elimination 2]
+\label{rule:bounded-class-builder-membership-elim2}
 \begin{prooftree}
     \AxiomC{\(\zeta\in\{\xi\in A\mid\varphi\}\)}
     \RightLabel{\(\mathrm{BCB}{\in}\text{-E}_2\)}
     \UnaryInfC{\(\varphi[\zeta/\xi]\)}
 \end{prooftree}
 \end{derivedrule}
+% proof-explorer-expansion: rule:bounded-class-builder-membership-elim2; kind=builder; mode=bounded-e2
 
 \begin{formalderivation}
 \begin{prooftree}
