@@ -1,0 +1,686 @@
+\subsection{Axiom of Containment}
+\label{sec:axiom-of-containment}
+
+We have already seen that membership in a class entails sethood: if
+\(x\in y\), then \(x\) is a set. There is another natural way for
+one class to lie below another, namely subclasshood. Until now,
+however, we have had no corresponding principle ensuring that a
+subclass of a set is itself a set.
+
+The next axiom establishes precisely this connection. It will allow
+us to transfer sethood from a class to any of its subclasses, while
+leaving open whether an arbitrary class is a set.
+
+\nbgpara{1}{The Axiom and Its Rule}
+
+\begin{axiom}[\hspace{-0.12cm}\textbf{Containment}]
+\label{ax:containment}
+Every subclass of a set is a set:
+\[
+\forall x\forall y
+\bigl((x\subseteq y\land\Set(y))\to\Set(x)\bigr).
+\]
+\end{axiom}
+
+The conclusion concerns the subclass \(x\), not its membership in
+\(y\). In particular, Containment does not assert that every
+subclass of a set belongs to that set. It asserts only its sethood.
+
+For repeated use, we extract the following rule.
+
+\begin{derivedrule}[Containment]
+\label{rule:containment}
+\begin{prooftree}
+    \AxiomC{\(a\subseteq b\)}
+    \AxiomC{\(\Set(b)\)}
+    \RightLabel{Cont}
+    \BinaryInfC{\(\Set(a)\)}
+\end{prooftree}
+\end{derivedrule}
+
+% proof-explorer-expansion: rule:containment; vars=a,b
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(A_3\)}
+    \UnaryInfC{\(\forall x\forall y((x\subseteq y\land\Set(y))\to\Set(x))\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(\forall y((a\subseteq y\land\Set(y))\to\Set(a))\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\((a\subseteq b\land\Set(b))\to\Set(a)\)}
+%
+    \AxiomC{\(a\subseteq b\)}
+    \AxiomC{\(\Set(b)\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(a\subseteq b\land\Set(b)\)}
+    \RightLabel{\(\to\)-E}
+    \BinaryInfC{\(\Set(a)\)}
+\end{prooftree}
+\end{formalderivation}
+
+The rule \(\mathrm{Cont}\) abbreviates two universal eliminations,
+conjunction introduction, and implication elimination. It is not a
+further axiom.
+
+\nbgpara{2}{Two Downward Properties of Classes}
+
+Membership and subclasshood thus suggest two distinct closure
+properties. Both describe what happens when we begin with a member
+of a class and pass to something below it, but the relations involved
+are different.
+
+\nbgpara{2.1}{Transitivity}
+
+\begin{definition}[Transitive Class]
+\label{def:transitive-class}
+A class \(A\) is \emph{transitive} iff every member of \(A\) is a
+subclass of \(A\):
+\[
+\operatorname{Trans}(A)
+\defequiv
+\forall y(y\in A\to y\subseteq A).
+\]
+\end{definition}
+
+Equivalently, if \(y\in A\) and \(z\in y\), then \(z\in A\).
+Passing from a member of a transitive class to one of that member's
+members cannot lead outside the class. Transitivity is a property of
+membership; its definition does not use the Axiom of Containment.
+
+The following rules give an introduction criterion and a convenient
+way of using transitivity.
+
+\begin{derivedrule}[Transitivity Introduction]
+\label{rule:transitivity-intro}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(n\)}
+    \UnaryInfC{\(z\in y\)}
+    \AxiomC{}
+    \RightLabel{\(m\)}
+    \UnaryInfC{\(y\in A\)}
+    \noLine
+    \BinaryInfC{\(\vdots\)}
+    \noLine
+    \UnaryInfC{\(z\in A\)}
+    \RightLabel{Trans-I, \(n,m\)}
+    \UnaryInfC{\(\operatorname{Trans}(A)\)}
+\end{prooftree}
+\end{derivedrule}
+
+Here \(y\) and \(z\) must be chosen fresh enough for the underlying
+applications of Subclass Introduction and Universal Introduction:
+after the marked assumptions are discharged, neither variable may
+occur free in any remaining undischarged assumption.
+
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(n\)}
+    \UnaryInfC{\(z\in y\)}
+    \AxiomC{}
+    \RightLabel{\(m\)}
+    \UnaryInfC{\(y\in A\)}
+    \noLine
+    \BinaryInfC{\(\vdots\)}
+    \noLine
+    \UnaryInfC{\(z\in A\)}
+    \RightLabel{\(\subseteq\)-I, \(n\)}
+    \UnaryInfC{\(y\subseteq A\)}
+    \RightLabel{\(\to\)-I, \(m\)}
+    \UnaryInfC{\(y\in A\to y\subseteq A\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall y(y\in A\to y\subseteq A)\)}
+    \RightLabel{D\ref{def:transitive-class}}
+    \dashedLine
+    \UnaryInfC{\(\operatorname{Trans}(A)\)}
+\end{prooftree}
+\end{formalderivation}
+
+\begin{derivedrule}[Transitivity Elimination]
+\label{rule:transitivity-elim}
+\begin{prooftree}
+    \AxiomC{\(\operatorname{Trans}(A)\)}
+    \AxiomC{\(z\in y\)}
+    \AxiomC{\(y\in A\)}
+    \RightLabel{Trans-E}
+    \TrinaryInfC{\(z\in A\)}
+\end{prooftree}
+\end{derivedrule}
+
+% proof-explorer-expansion: rule:transitivity-elim; vars=A,y,z
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{\(\operatorname{Trans}(A)\)}
+    \RightLabel{D\ref{def:transitive-class}}
+    \dashedLine
+    \UnaryInfC{\(\forall x(x\in A\to x\subseteq A)\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(y\in A\to y\subseteq A\)}
+%
+    \AxiomC{\(y\in A\)}
+    \RightLabel{\(\to\)-E}
+    \BinaryInfC{\(y\subseteq A\)}
+%
+    \AxiomC{\(z\in y\)}
+    \RightLabel{\(\subseteq\)-E}
+    \BinaryInfC{\(z\in A\)}
+\end{prooftree}
+\end{formalderivation}
+
+\nbgpara{2.2}{Downward Closure under Subclasshood}
+
+\begin{definition}[Downward Closed Class]
+\label{def:downward-closed-class}
+A class \(A\) is \emph{downward closed} iff every subclass of a member
+of \(A\) is itself a member of \(A\):
+\[
+\operatorname{Down}(A)
+\defequiv
+\forall x\forall y
+\bigl((x\subseteq y\land y\in A)\to x\in A\bigr).
+\]
+\end{definition}
+
+The distinction from transitivity is important. Transitivity
+concerns members of members; downward closure concerns arbitrary
+subclasses of members. A subclass \(x\subseteq y\) need not be a
+member of \(y\), so the two properties cannot be identified.
+
+As with transitivity, there is a useful introduction criterion and
+an elimination rule.
+
+\begin{derivedrule}[Downward Closure Introduction]
+\label{rule:downward-closure-intro}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(n\)}
+    \UnaryInfC{\(x\subseteq y\land y\in A\)}
+    \noLine
+    \UnaryInfC{\(\vdots\)}
+    \noLine
+    \UnaryInfC{\(x\in A\)}
+    \RightLabel{Down-I, \(n\)}
+    \UnaryInfC{\(\operatorname{Down}(A)\)}
+\end{prooftree}
+\end{derivedrule}
+
+The variables \(x\) and \(y\) must be fresh for the remaining
+undischarged assumptions, so that both universal introductions are
+legitimate. Here the conjunctive assumption is discharged as a
+single assumption by implication introduction.
+
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(n\)}
+    \UnaryInfC{\(x\subseteq y\land y\in A\)}
+    \noLine
+    \UnaryInfC{\(\vdots\)}
+    \noLine
+    \UnaryInfC{\(x\in A\)}
+    \RightLabel{\(\to\)-I, \(n\)}
+    \UnaryInfC{\((x\subseteq y\land y\in A)\to x\in A\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall y((x\subseteq y\land y\in A)\to x\in A)\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall x\forall y((x\subseteq y\land y\in A)\to x\in A)\)}
+    \RightLabel{D\ref{def:downward-closed-class}}
+    \dashedLine
+    \UnaryInfC{\(\operatorname{Down}(A)\)}
+\end{prooftree}
+\end{formalderivation}
+
+\begin{derivedrule}[Downward Closure Elimination]
+\label{rule:downward-closure-elim}
+\begin{prooftree}
+    \AxiomC{\(\operatorname{Down}(A)\)}
+    \AxiomC{\(x\subseteq y\)}
+    \AxiomC{\(y\in A\)}
+    \RightLabel{Down-E}
+    \TrinaryInfC{\(x\in A\)}
+\end{prooftree}
+\end{derivedrule}
+
+% proof-explorer-expansion: rule:downward-closure-elim; vars=A,x,y
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{\(\operatorname{Down}(A)\)}
+    \RightLabel{D\ref{def:downward-closed-class}}
+    \dashedLine
+    \UnaryInfC{\(\forall u\forall v((u\subseteq v\land v\in A)\to u\in A)\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(\forall v((x\subseteq v\land v\in A)\to x\in A)\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\((x\subseteq y\land y\in A)\to x\in A\)}
+%
+    \AxiomC{\(x\subseteq y\)}
+    \AxiomC{\(y\in A\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(x\subseteq y\land y\in A\)}
+    \RightLabel{\(\to\)-E}
+    \BinaryInfC{\(x\in A\)}
+\end{prooftree}
+\end{formalderivation}
+
+\nbgpara{3}{The Universe under the Two Relations}
+
+We can now ask whether the universe \(V\) possesses either closure
+property. The two answers have different logical grounds.
+
+\nbgpara{3.1}{Transitivity of the Universe}
+
+Every class is a subclass of \(V\), as we established before
+introducing Containment. In particular, every member of \(V\) is a
+subclass of \(V\). This gives transitivity immediately.
+
+\begin{proposition}[Transitivity of the Universe]
+\label{prop:V-transitive}
+\[
+\operatorname{Trans}(V).
+\]
+\end{proposition}
+
+\begin{proof}
+By Proposition~\ref{prop:every-class-subclass-of-V}, every class
+is a subclass of \(V\). Therefore each member of \(V\) is a
+subclass of \(V\), which is exactly its transitivity.
+\end{proof}
+
+% proof-explorer-proposition: prop:V-transitive; vars=y
+\begin{formalderivation}[0rem][prop:V-transitive]
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{P\ref{prop:every-class-subclass-of-V}}
+    \UnaryInfC{\(\forall B(B\subseteq V)\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(y\subseteq V\)}
+    \RightLabel{\(\to\)-I}
+    \UnaryInfC{\(y\in V\to y\subseteq V\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall y(y\in V\to y\subseteq V)\)}
+    \RightLabel{D\ref{def:transitive-class}}
+    \dashedLine
+    \UnaryInfC{\(\operatorname{Trans}(V)\)}
+\end{prooftree}
+\end{formalderivation}
+
+The proof uses only the universal subclasshood of \(V\); it does not
+use Containment. Transitivity of \(V\) is therefore already a result
+of the preceding theory, even though we have introduced the general
+notion only now.
+
+\nbgpara{3.2}{Downward Closure of the Universe}
+
+Downward closure makes a stronger assertion. Given \(b\in V\),
+we know that \(b\) is a set. If \(a\subseteq b\), Containment
+then makes \(a\) a set, and hence a member of \(V\).
+
+\begin{proposition}[Downward Closure of the Universe]
+\label{prop:V-downward-closed}
+\[
+\operatorname{Down}(V).
+\]
+\end{proposition}
+
+\begin{proof}
+Let \(a\subseteq b\) and \(b\in V\). By Set-I, \(b\) is a set.
+By Containment, \(a\) is also a set, and Universe Membership
+Introduction gives \(a\in V\). Thus \(V\) is downward closed.
+\end{proof}
+
+% proof-explorer-proposition: prop:V-downward-closed; vars=a,b
+\begin{formalderivation}[0rem][prop:V-downward-closed]
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(a\subseteq b\land b\in V\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(a\subseteq b\)}
+%
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(a\subseteq b\land b\in V\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(b\in V\)}
+    \RightLabel{Set-I}
+    \UnaryInfC{\(\Set(b)\)}
+    \RightLabel{Cont}
+    \BinaryInfC{\(\Set(a)\)}
+    \RightLabel{\(V\)-I}
+    \UnaryInfC{\(a\in V\)}
+    \RightLabel{\(\to\)-I, \(1\)}
+    \UnaryInfC{\((a\subseteq b\land b\in V)\to a\in V\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall b((a\subseteq b\land b\in V)\to a\in V)\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall a\forall b((a\subseteq b\land b\in V)\to a\in V)\)}
+    \RightLabel{D\ref{def:downward-closed-class}}
+    \dashedLine
+    \UnaryInfC{\(\operatorname{Down}(V)\)}
+\end{prooftree}
+\end{formalderivation}
+
+\nbgpara{4}{Equivalent Formulations of Containment}
+
+The characterization of sethood by membership in \(V\) shows that
+Downward Closure is not merely a consequence of Containment. In the
+previous theory, the two statements express exactly the same
+restriction.
+
+\begin{proposition}[Characterization of Containment]
+\label{prop:characterization-of-containment}
+Over the theory developed prior to the Axiom of Containment, the
+following statements are equivalent:
+\[
+\bigl[\forall x\forall y
+((x\subseteq y\land\Set(y))\to\Set(x))\bigr]
+\leftrightarrow
+\operatorname{Down}(V).
+\]
+Consequently, either may be taken as an axiom in place of the other.
+\end{proposition}
+
+\begin{proof}
+The forward implication follows by the argument used to prove
+Proposition~\ref{prop:V-downward-closed}: each application of
+Containment can instead be made from the displayed containment
+formula as an assumption.
+
+Conversely, suppose \(\operatorname{Down}(V)\) and let
+\(a\subseteq b\) with \(\Set(b)\). Then \(b\in V\). By downward
+closure, \(a\in V\), so \(a\) is a set. Generalizing over \(a\)
+and \(b\) recovers the Axiom of Containment.
+\end{proof}
+
+\begin{formalderivation}[0rem][prop:characterization-of-containment]
+\begin{derivationnote}
+We display both directions as deductions from assumptions. In the
+first direction, the containment sentence is assumed rather than
+invoked as an axiom.
+\end{derivationnote}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(\forall x\forall y((x\subseteq y\land\Set(y))\to\Set(x))\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(\forall y((a\subseteq y\land\Set(y))\to\Set(a))\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\((a\subseteq b\land\Set(b))\to\Set(a)\)}
+%
+    \AxiomC{}
+    \RightLabel{\(2\)}
+    \UnaryInfC{\(a\subseteq b\land b\in V\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(a\subseteq b\)}
+%
+    \AxiomC{}
+    \RightLabel{\(2\)}
+    \UnaryInfC{\(a\subseteq b\land b\in V\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(b\in V\)}
+    \RightLabel{Set-I}
+    \UnaryInfC{\(\Set(b)\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(a\subseteq b\land\Set(b)\)}
+    \RightLabel{\(\to\)-E}
+    \BinaryInfC{\(\Set(a)\)}
+    \RightLabel{\(V\)-I}
+    \UnaryInfC{\(a\in V\)}
+    \RightLabel{\(\to\)-I, \(2\)}
+    \UnaryInfC{\((a\subseteq b\land b\in V)\to a\in V\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall b((a\subseteq b\land b\in V)\to a\in V)\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall a\forall b((a\subseteq b\land b\in V)\to a\in V)\)}
+    \RightLabel{D\ref{def:downward-closed-class}}
+    \dashedLine
+    \UnaryInfC{\(\operatorname{Down}(V)\)}
+    \RightLabel{\(\to\)-I, \(1\)}
+    \UnaryInfC{\(\forall x\forall y((x\subseteq y\land\Set(y))\to\Set(x))\to\operatorname{Down}(V)\)}
+\end{prooftree}
+
+\begin{derivationnote}
+In the converse direction we first use \(V\)-I to replace the
+sethood of \(b\) by membership in \(V\), and then apply downward
+closure.
+\end{derivationnote}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(\operatorname{Down}(V)\)}
+    \RightLabel{D\ref{def:downward-closed-class}}
+    \dashedLine
+    \UnaryInfC{\(\forall x\forall y((x\subseteq y\land y\in V)\to x\in V)\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(\forall y((a\subseteq y\land y\in V)\to a\in V)\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\((a\subseteq b\land b\in V)\to a\in V\)}
+%
+    \AxiomC{}
+    \RightLabel{\(2\)}
+    \UnaryInfC{\(a\subseteq b\land\Set(b)\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(a\subseteq b\)}
+%
+    \AxiomC{}
+    \RightLabel{\(2\)}
+    \UnaryInfC{\(a\subseteq b\land\Set(b)\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(\Set(b)\)}
+    \RightLabel{\(V\)-I}
+    \UnaryInfC{\(b\in V\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(a\subseteq b\land b\in V\)}
+    \RightLabel{\(\to\)-E}
+    \BinaryInfC{\(a\in V\)}
+    \RightLabel{Set-I}
+    \UnaryInfC{\(\Set(a)\)}
+    \RightLabel{\(\to\)-I, \(2\)}
+    \UnaryInfC{\((a\subseteq b\land\Set(b))\to\Set(a)\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall y((a\subseteq y\land\Set(y))\to\Set(a))\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall x\forall y((x\subseteq y\land\Set(y))\to\Set(x))\)}
+    \RightLabel{\(\to\)-I, \(1\)}
+    \UnaryInfC{\(\operatorname{Down}(V)\to\forall x\forall y((x\subseteq y\land\Set(y))\to\Set(x))\)}
+\end{prooftree}
+\end{formalderivation}
+
+% The two sidebar trees above are the two branches of this fully connected proof.
+% proof-explorer-proposition: prop:characterization-of-containment; vars=a,b
+\begin{explorerderivation}{prop:characterization-of-containment}
+\begin{prooftree}
+\AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(\forall x\forall y((x\subseteq y\land\Set(y))\to\Set(x))\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(\forall y((a\subseteq y\land\Set(y))\to\Set(a))\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\((a\subseteq b\land\Set(b))\to\Set(a)\)}
+%
+    \AxiomC{}
+    \RightLabel{\(2\)}
+    \UnaryInfC{\(a\subseteq b\land b\in V\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(a\subseteq b\)}
+%
+    \AxiomC{}
+    \RightLabel{\(2\)}
+    \UnaryInfC{\(a\subseteq b\land b\in V\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(b\in V\)}
+    \RightLabel{Set-I}
+    \UnaryInfC{\(\Set(b)\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(a\subseteq b\land\Set(b)\)}
+    \RightLabel{\(\to\)-E}
+    \BinaryInfC{\(\Set(a)\)}
+    \RightLabel{\(V\)-I}
+    \UnaryInfC{\(a\in V\)}
+    \RightLabel{\(\to\)-I, \(2\)}
+    \UnaryInfC{\((a\subseteq b\land b\in V)\to a\in V\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall b((a\subseteq b\land b\in V)\to a\in V)\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall a\forall b((a\subseteq b\land b\in V)\to a\in V)\)}
+    \RightLabel{D\ref{def:downward-closed-class}}
+    \dashedLine
+    \UnaryInfC{\(\operatorname{Down}(V)\)}
+    \RightLabel{\(\to\)-I, \(1\)}
+    \UnaryInfC{\(\forall x\forall y((x\subseteq y\land\Set(y))\to\Set(x))\to\operatorname{Down}(V)\)}
+%
+\AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(\operatorname{Down}(V)\)}
+    \RightLabel{D\ref{def:downward-closed-class}}
+    \dashedLine
+    \UnaryInfC{\(\forall x\forall y((x\subseteq y\land y\in V)\to x\in V)\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(\forall y((a\subseteq y\land y\in V)\to a\in V)\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\((a\subseteq b\land b\in V)\to a\in V\)}
+%
+    \AxiomC{}
+    \RightLabel{\(2\)}
+    \UnaryInfC{\(a\subseteq b\land\Set(b)\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(a\subseteq b\)}
+%
+    \AxiomC{}
+    \RightLabel{\(2\)}
+    \UnaryInfC{\(a\subseteq b\land\Set(b)\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(\Set(b)\)}
+    \RightLabel{\(V\)-I}
+    \UnaryInfC{\(b\in V\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(a\subseteq b\land b\in V\)}
+    \RightLabel{\(\to\)-E}
+    \BinaryInfC{\(a\in V\)}
+    \RightLabel{Set-I}
+    \UnaryInfC{\(\Set(a)\)}
+    \RightLabel{\(\to\)-I, \(2\)}
+    \UnaryInfC{\((a\subseteq b\land\Set(b))\to\Set(a)\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall y((a\subseteq y\land\Set(y))\to\Set(a))\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall x\forall y((x\subseteq y\land\Set(y))\to\Set(x))\)}
+    \RightLabel{\(\to\)-I, \(1\)}
+    \UnaryInfC{\(\operatorname{Down}(V)\to\forall x\forall y((x\subseteq y\land\Set(y))\to\Set(x))\)}
+    \RightLabel{\(\leftrightarrow\)-I}
+    \BinaryInfC{\(\bigl[\forall x\forall y((x\subseteq y\land\Set(y))\to\Set(x))\bigr]\leftrightarrow\operatorname{Down}(V)\)}
+\end{prooftree}
+\end{explorerderivation}
+
+
+\nbgpara{4.1}{Downward Completeness}
+
+The universe is now known to be transitive and downward closed.
+These two properties can be expressed together.
+
+\begin{definition}[Downward Complete Class]
+\label{def:downward-complete-class}
+A class \(A\) is \emph{downward complete} iff it is both transitive
+and downward closed:
+\[
+\operatorname{DC}(A)
+\defequiv
+\operatorname{Trans}(A)\land\operatorname{Down}(A).
+\]
+\end{definition}
+
+The term \emph{downward complete} is used here specifically for
+closure under these two relations; it is not intended as a general
+order-theoretic notion of completeness.
+
+\begin{proposition}[Downward Completeness of the Universe]
+\label{prop:V-downward-complete}
+\[
+\operatorname{DC}(V).
+\]
+\end{proposition}
+
+\begin{proof}
+Proposition~\ref{prop:V-transitive} establishes
+\(\operatorname{Trans}(V)\), independently of Containment.
+Proposition~\ref{prop:V-downward-closed} gives
+\(\operatorname{Down}(V)\). Their conjunction is exactly
+\(\operatorname{DC}(V)\).
+\end{proof}
+
+% proof-explorer-proposition: prop:V-downward-complete; vars=a
+\begin{formalderivation}[0rem][prop:V-downward-complete]
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{P\ref{prop:V-transitive}}
+    \UnaryInfC{\(\operatorname{Trans}(V)\)}
+    \AxiomC{}
+    \RightLabel{P\ref{prop:V-downward-closed}}
+    \UnaryInfC{\(\operatorname{Down}(V)\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(\operatorname{Trans}(V)\land\operatorname{Down}(V)\)}
+    \RightLabel{D\ref{def:downward-complete-class}}
+    \dashedLine
+    \UnaryInfC{\(\operatorname{DC}(V)\)}
+\end{prooftree}
+\end{formalderivation}
+
+Since transitivity of \(V\) was already provable before the
+Axiom of Containment, the conjunction also provides an equivalent
+formulation of the axiom over the preceding theory.
+
+\begin{proposition}[Containment and Downward Completeness]
+\label{prop:characterization-of-containment-via-DC}
+Over the theory developed prior to Containment,
+\[
+\operatorname{Down}(V)\leftrightarrow\operatorname{DC}(V).
+\]
+Consequently, the Axiom of Containment may equivalently be replaced
+by \(\operatorname{DC}(V)\).
+\end{proposition}
+
+\begin{proof}
+If \(V\) is downward closed, its already established transitivity
+gives both conjuncts of downward completeness. Conversely,
+downward completeness includes downward closure by definition.
+Proposition~\ref{prop:characterization-of-containment} supplies the
+claimed equivalence with the Axiom of Containment.
+\end{proof}
+
+% proof-explorer-proposition: prop:characterization-of-containment-via-DC; vars=a
+\begin{formalderivation}[0rem][prop:characterization-of-containment-via-DC]
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{P\ref{prop:V-transitive}}
+    \UnaryInfC{\(\operatorname{Trans}(V)\)}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(\operatorname{Down}(V)\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(\operatorname{Trans}(V)\land\operatorname{Down}(V)\)}
+    \RightLabel{D\ref{def:downward-complete-class}}
+    \dashedLine
+    \UnaryInfC{\(\operatorname{DC}(V)\)}
+    \RightLabel{\(\to\)-I, \(1\)}
+    \UnaryInfC{\(\operatorname{Down}(V)\to\operatorname{DC}(V)\)}
+%
+    \AxiomC{}
+    \RightLabel{\(2\)}
+    \UnaryInfC{\(\operatorname{DC}(V)\)}
+    \RightLabel{D\ref{def:downward-complete-class}}
+    \dashedLine
+    \UnaryInfC{\(\operatorname{Trans}(V)\land\operatorname{Down}(V)\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(\operatorname{Down}(V)\)}
+    \RightLabel{\(\to\)-I, \(2\)}
+    \UnaryInfC{\(\operatorname{DC}(V)\to\operatorname{Down}(V)\)}
+    \RightLabel{\(\leftrightarrow\)-I}
+    \BinaryInfC{\(\operatorname{Down}(V)\leftrightarrow\operatorname{DC}(V)\)}
+\end{prooftree}
+\end{formalderivation}
+
+The point of the combined notion is thus structural: \(V\) is
+closed both under taking members of its members and under taking
+subclasses of its members. Only the second form of closure requires
+the Axiom of Containment.
