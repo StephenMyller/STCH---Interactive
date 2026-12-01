@@ -2,7 +2,7 @@
 \label{sec:class-builder-notation}
 
 \nbgpara{1}{}
-We have established that every predicative membership condition determines exactly one class. We can therefore introduce notation that refers to this class directly, without having to describe it each time by an existential statement.
+Class Formation establishes that every predicative membership condition is satisfied by some class; Extensionality establishes that no two classes can satisfy the same membership condition. Thus each such condition determines exactly one class. We can therefore introduce notation that refers to this class directly, without having to describe it each time by an existential statement.
 
 \begin{definition}[Class-Builder Notation]
 \label{def:class-builder-notation}
@@ -96,41 +96,213 @@ Thus we distinguish two questions: what it takes for an object to be a
 \emph{member} of a specified class, and what it takes for a class to be
 \emph{identical} to that class.
 
-\nbgpara{4}{Fundamental Laws}
+\nbgpara{4}{Class-Builder Identity Principles}
 
-We introduced a class term as a name for the class determined by its
-membership specification. We now make this meaning explicit by adopting
-the following principle as part of the extended system. It is a
-\emph{defining principle} of class-builder notation, rather than a
-proposition to be proved from the other principles of the extended
-system.
+The justification for class-builder notation has two distinct parts.
+Class Formation guarantees that a class satisfying a predicative
+membership specification exists. Extensionality guarantees that two
+classes satisfying the same specification are identical. Together,
+these facts justify treating a class-builder expression as a term
+naming a uniquely determined class.
 
-\begin{definition}[Class-Builder Identity Principle]
-\label{def:class-builder-identity-principle}
-% Retained as an alias for references in existing chapters and proof metadata.
-\label{prop:class-builder-identity-law}
-Let \(\{\xi\mid\varphi\}\) be an admitted class term and \(A\) a
-class-denoting expression (a variable or an admitted class term).
-Whenever the indicated expressions are defined, and \(\zeta\) is
-chosen fresh, we admit the defining equivalence
+These contributions are reflected as two directions of a defining
+class-builder identity equivalence. We admit them separately as
+\emph{defining principles} of \(\mathsf{NBG}_{\mathrm{CB}}\), rather
+than propositions proved from other principles of the extended system.
+Throughout, let \(\{\xi\mid\varphi\}\) be an admitted class term,
+let \(A\) be a class-denoting expression (a variable or another
+admitted class term), and choose \(\zeta\) fresh so that the indicated
+substitutions are defined.
+
+\begin{definition}[Class-Builder Specification Principle]
+\label{def:class-builder-specification-principle}
+We admit the following defining implication:
 \[
 A=\{\xi\mid\varphi\}
-\ \leftrightarrow\
+\ \to\ 
 \forall_S\zeta\bigl(
 \zeta\in A\leftrightarrow\varphi[\zeta/\xi]
 \bigr).
 \]
 \end{definition}
 
-Thus, a class is identical to the class denoted by a term exactly when
-it satisfies that term's membership specification. The right-hand side
-uses a restricted quantifier, so no additional sethood conjunct is
-required. The technical appendix justifies admitting the defining
-principle; we do not need a fresh application of Class Formation or
-Extensionality whenever it is used in the extended system.
+The \emph{Specification Principle} says that a class named by the
+class-builder expression has exactly the prescribed members. Its
+primitive justification draws on Class Formation, which provides a
+class satisfying the specification. We may choose such a class as the
+referent of the new term; establishing its membership condition does
+not require Extensionality.
 
-The corresponding law for membership is a proposition of the extended
-system.
+There is a converse connection as well. Within the extended language,
+identity reflexivity yields
+\[
+\{\xi\mid\varphi\}=\{\xi\mid\varphi\}.
+\]
+The Specification Principle consequently gives
+\[
+\forall_S\zeta\bigl(
+\zeta\in\{\xi\mid\varphi\}
+\leftrightarrow\varphi[\zeta/\xi]
+\bigr).
+\]
+By existential introduction, using the admitted class term as a
+witness and choosing \(C\) fresh for the defining condition, we obtain
+\[
+\exists C\,\forall_S\zeta\bigl(
+\zeta\in C\leftrightarrow\varphi[\zeta/\xi]
+\bigr),
+\]
+the corresponding instance of Class Formation. Thus the Specification
+Principle expresses precisely the existence-and-membership aspect of
+introducing the notation. The use of a class term in existential
+introduction, like its use in other ordinary logical rules, is
+justified in Appendix E.
+
+\begin{definition}[Class-Builder Identification Principle]
+\label{def:class-builder-identification-principle}
+We admit the following defining implication:
+\[
+\forall_S\zeta\bigl(
+\zeta\in A\leftrightarrow\varphi[\zeta/\xi]
+\bigr)
+\ \to\ 
+A=\{\xi\mid\varphi\}.
+\]
+\end{definition}
+
+The \emph{Identification Principle} says something further: any
+class satisfying the specification is identical to the class denoted
+by the term. Once Class Formation has supplied a realization, the
+Specification Principle tells us what its members are. If another
+class has exactly those members, Extensionality identifies the two.
+The Identification Principle therefore expresses the further
+uniqueness contribution of Extensionality, given the existence
+already used to introduce the term.
+
+This relationship can also be seen in the other direction. Suppose
+\(A\) and \(B\) have the same members, so that
+\[
+\forall_S x\bigl(x\in A\leftrightarrow x\in B\bigr).
+\]
+Consider the admitted class term \(\{x\mid x\in A\}\). The class
+\(A\) trivially satisfies its membership specification:
+\[
+\forall_S x\bigl(x\in A\leftrightarrow x\in A\bigr).
+\]
+Our assumption says that \(B\) satisfies that same specification:
+\[
+\forall_S x\bigl(x\in B\leftrightarrow x\in A\bigr).
+\]
+Applying the Identification Principle to each class gives
+\[
+A=\{x\mid x\in A\}
+\qquad\text{and}\qquad
+B=\{x\mid x\in A\}.
+\]
+Ordinary identity reasoning now yields \(A=B\). Thus, in the
+extended system, the Identification Principle entails
+Extensionality. Importantly, the argument uses the identification
+direction alone; it does not appeal to the Specification Principle.
+
+\begin{proposition}[Class-Builder Identity Law]
+% Compatibility label for earlier references to the combined principle.
+\label{def:class-builder-identity-principle}
+\label{prop:class-builder-identity-law}
+For every admitted class term \(\{\xi\mid\varphi\}\) and
+class-denoting expression \(A\), whenever the indicated formulas
+are defined and \(\zeta\) is chosen fresh,
+\[
+A=\{\xi\mid\varphi\}
+\ \leftrightarrow\ 
+\forall_S\zeta\bigl(
+\zeta\in A\leftrightarrow\varphi[\zeta/\xi]
+\bigr).
+\]
+\end{proposition}
+
+\begin{proof}
+The left-to-right implication is the Specification Principle, and
+the right-to-left implication is the Identification Principle.
+\end{proof}
+
+The technical appendix justifies both principles and their use with
+the ordinary logical rules. Their distinct primitive foundations
+are reflected in the reconstruction of proofs: to use the
+Specification Principle we work with a realization furnished by
+Class Formation; to use the Identification Principle to infer a new
+identity from the specification, we also invoke Extensionality.
+Within the extended system, neither application is itself a fresh
+application of an original NBG axiom. When translating a particular
+proof back to primitive NBG, a realization or an identity already
+available in the deduction can be reused rather than established
+anew. Appendix E makes these distinctions precise.
+
+The two principles yield corresponding rules for class identity.
+Identity Elimination extracts a specification from an established
+identity; Identity Introduction infers an identity from a
+specification. These rules are derived within the extended system.
+
+\begin{derivedrule}[Class-Builder Identity Introduction]
+\label{rule:class-builder-identity-intro}
+\begin{prooftree}
+    \AxiomC{\(\forall_S\zeta
+        (\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
+    \RightLabel{\(\mathrm{CB}{=}\text{-I}\)}
+    \UnaryInfC{\(A=\{\xi\mid\varphi\}\)}
+\end{prooftree}
+\end{derivedrule}
+
+% proof-explorer-expansion: rule:class-builder-identity-intro; kind=builder; mode=identity-i
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{D\ref{def:class-builder-identification-principle}}
+    \UnaryInfC{\(\forall_S\zeta(\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\to A=\{\xi\mid\varphi\}\)}
+    \AxiomC{\(\forall_S\zeta(\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
+    \RightLabel{\(\to\)-E}
+    \BinaryInfC{\(A=\{\xi\mid\varphi\}\)}
+\end{prooftree}
+\end{formalderivation}
+
+\begin{derivedrule}[Class-Builder Identity Elimination]
+\label{rule:class-builder-identity-elim}
+\begin{prooftree}
+    \AxiomC{\(A=\{\xi\mid\varphi\}\)}
+    \RightLabel{\(\mathrm{CB}{=}\text{-E}\)}
+    \UnaryInfC{\(\forall_S\zeta
+        (\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
+\end{prooftree}
+\end{derivedrule}
+
+% proof-explorer-expansion: rule:class-builder-identity-elim; kind=builder; mode=identity-e
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{D\ref{def:class-builder-specification-principle}}
+    \UnaryInfC{\(A=\{\xi\mid\varphi\}\to\forall_S\zeta(\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
+    \AxiomC{\(A=\{\xi\mid\varphi\}\)}
+    \RightLabel{\(\to\)-E}
+    \BinaryInfC{\(\forall_S\zeta(\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
+\end{prooftree}
+\end{formalderivation}
+
+Identity Introduction applies the Identification Principle: once a
+class has the stipulated members, it is identical to the class named
+by the builder. Identity Elimination applies the Specification
+Principle in the opposite direction. Their expandable derivations
+refer to the two principles separately, so the distinction remains
+visible in the proof trees.
+
+For both rules the class-builder term must be admitted, the indicated
+substitutions must be legitimate, and bound variables may be renamed
+to avoid capture.
+
+\nbgpara{5}{Class-Builder Membership Law and Rules}
+
+We can also determine membership in a class-builder term without
+using the Identification Principle. Indeed, the Specification
+Principle alone yields the following law as a proposition of the
+extended system.
 
 \begin{proposition}[Class-Builder Membership Law]
 \label{prop:class-builder-membership-law}
@@ -144,15 +316,16 @@ a variable. Whenever the indicated expressions are defined,
 \end{proposition}
 
 \begin{proof}
-By identity reflexivity, \(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\). The Class-Builder Identity
-Principle therefore gives
+By identity reflexivity, \(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\). The specification
+clause of the Class-Builder Identity Principle therefore gives
 \[
 \forall_S u\bigl(u\in \{\xi\mid\varphi\} \leftrightarrow\varphi[u/\xi]\bigr).
 \]
 If \(\zeta\in \{\xi\mid\varphi\}\), then \(\zeta\) is a set, and restricted universal
 elimination gives \(\varphi[\zeta/\xi]\). Conversely, if
 \(\zeta\) is a set satisfying \(\varphi[\zeta/\xi]\), the same
-restricted equivalence gives \(\zeta\in T\).
+restricted equivalence gives \(\zeta\in\{\xi\mid\varphi\}\). Thus the
+Membership Law follows from the specification clause alone.
 \end{proof}
 
 % proof-explorer-proposition: prop:class-builder-membership-law; vars=a; fresh=u
@@ -211,21 +384,19 @@ restricted equivalence gives \(\zeta\in T\).
     \RightLabel{\(=\)-I}
     \UnaryInfC{\(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\)}
     \AxiomC{}
-    \RightLabel{D\ref{def:class-builder-identity-principle}}
-    \UnaryInfC{\(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\leftrightarrow\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\)}
-    \RightLabel{\(\leftrightarrow\)-E}
+    \RightLabel{D\ref{def:class-builder-specification-principle}}
+    \UnaryInfC{\(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\to\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\)}
+    \RightLabel{\(\to\)-E}
     \BinaryInfC{\(\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\)}
     \RightLabel{\(\to\)-E}
     \BinaryInfC{\(a\in\{\xi\mid\varphi\}\leftrightarrow(\Set(a)\land\varphi[a/\xi])\)}
 \end{prooftree}
 \end{explorerderivation}
 
-\nbgpara{5}{Derived Rules for Class Terms}
-
-The defining Identity Principle and the derived Membership Law each
-provide two implications. From them we obtain four rules for reasoning
-directly with class terms in Gentzen derivations. These are deductions
-within the extended system.
+The Membership Law immediately supplies two rules for reasoning
+with the members of class-builder terms. Their derivations use the
+Membership Law, whose fully expanded proof above invokes only the
+Specification Principle.
 
 \begin{derivedrule}[Class-Builder Membership Introduction]
 \label{rule:class-builder-membership-intro}
@@ -280,71 +451,23 @@ Membership Introduction applies when \(\zeta\) is a set satisfying
 the defining condition; by the Membership Law, it belongs to the
 specified class. Membership Elimination works in the other direction,
 recovering the defining condition from membership. No separate sethood
-premise is needed for Elimination, since \(\zeta\in \{\xi\mid\varphi\}\) already implies
-\(\Set(\zeta)\). Neither rule requires a fresh application of Class
-Formation.
+premise is needed for Elimination, since
+\(\zeta\in\{\xi\mid\varphi\}\) already implies \(\Set(\zeta)\).
 
-The defining Identity Principle similarly licenses two rules.
-Because its membership specification uses a restricted universal
-quantifier, the explicit sethood conjunct is unnecessary.
+Thus the two membership rules are consequences of the Specification
+Principle alone, while the two identity rules directly follow from
+their respective defining principles. In the standard primitive
+reconstruction, the class-builder reasoning used by the membership
+rules is supported by Class Formation; reconstructing an application
+of the Identification Principle that establishes a new identity
+additionally uses Extensionality. These are the foundational
+justifications of the rules, not a requirement to repeat the same
+axiom whenever a rule is used. A particular reconstruction reuses
+whatever realizations and identities its preceding deductions have
+already established.
 
-\begin{derivedrule}[Class-Builder Identity Introduction]
-\label{rule:class-builder-identity-intro}
-\begin{prooftree}
-    \AxiomC{\(\forall_S\zeta
-        (\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
-    \RightLabel{\(\mathrm{CB}{=}\text{-I}\)}
-    \UnaryInfC{\(A=\{\xi\mid\varphi\}\)}
-\end{prooftree}
-\end{derivedrule}
-
-% proof-explorer-expansion: rule:class-builder-identity-intro; kind=builder; mode=identity-i
-\begin{formalderivation}
-\begin{prooftree}
-    \AxiomC{}
-    \RightLabel{D\ref{def:class-builder-identity-principle}}
-    \UnaryInfC{\(A=\{\xi\mid\varphi\}\leftrightarrow\forall_S\zeta(\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
-    \AxiomC{\(\forall_S\zeta(\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
-    \RightLabel{\(\leftrightarrow\)-E}
-    \BinaryInfC{\(A=\{\xi\mid\varphi\}\)}
-\end{prooftree}
-\end{formalderivation}
-
-\begin{derivedrule}[Class-Builder Identity Elimination]
-\label{rule:class-builder-identity-elim}
-\begin{prooftree}
-    \AxiomC{\(A=\{\xi\mid\varphi\}\)}
-    \RightLabel{\(\mathrm{CB}{=}\text{-E}\)}
-    \UnaryInfC{\(\forall_S\zeta
-        (\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
-\end{prooftree}
-\end{derivedrule}
-
-% proof-explorer-expansion: rule:class-builder-identity-elim; kind=builder; mode=identity-e
-\begin{formalderivation}
-\begin{prooftree}
-    \AxiomC{}
-    \RightLabel{D\ref{def:class-builder-identity-principle}}
-    \UnaryInfC{\(A=\{\xi\mid\varphi\}\leftrightarrow\forall_S\zeta(\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
-    \AxiomC{\(A=\{\xi\mid\varphi\}\)}
-    \RightLabel{\(\leftrightarrow\)-E}
-    \BinaryInfC{\(\forall_S\zeta(\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
-\end{prooftree}
-\end{formalderivation}
-
-Identity Introduction says that if \(A\) has exactly the sets specified
-by the class-builder expression as members, then \(A\) is the class
-denoted by that expression. Identity Elimination reads the same fact in
-the other direction.
-
-In these rules the class-builder term must be admitted, and the relevant
-substitutions must be defined. Bound variables may be renamed where
-necessary to avoid conflicts in substitution.
-
-All four rules follow from the defining Identity Principle, the derived
-Membership Law, and elementary logical inferences. Within the extended
-system their applications introduce no further set-theoretic
-principles. The conservativity justification is given in
+All four rules are deductions of the extended system, and their
+primitive justification is given in
 \hyperref[{sec:class-term-extension}]{Appendix E}.
 
 \nbgpara{6}{Bounded Class-Builder Notation}
@@ -545,9 +668,11 @@ For example, consider
 \]
 The inner class term collects all sets that do not belong to \(A\).
 The outer term then selects from these precisely those that also
-belong to \(B\). By the Membership Law, the expression is therefore
-equivalent to
+belong to \(B\). By the Membership Law, the two expressions have
+exactly the same members. The identification clause therefore gives
 \[
+\{x\mid x\in\{y\mid y\notin A\}\land x\in B\}
+=
 \{x\in B\mid x\notin A\}.
 \]
 Thus, nesting class terms introduces no fundamentally new
@@ -555,4 +680,4 @@ operation: the resulting membership conditions can be reduced
 to those of previously admitted terms.
 
 \nbgpara{9}{}
-Although class terms behave like ordinary terms in mathematical expressions, they do not belong to the primitive language of \(\mathsf{NBG}\), whose only terms are variables. Having admitted the Class-Builder Identity Principle, we may now use the rules established above in ordinary proofs without translating class terms into the primitive language at every step.
+Although class terms behave like ordinary terms in mathematical expressions, they do not belong to the primitive language of \(\mathsf{NBG}\), whose only terms are variables. Having admitted the Specification and Identification Principles, we may now use the rules established above in ordinary proofs without translating class terms into the primitive language at every step.
