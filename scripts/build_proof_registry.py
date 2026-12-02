@@ -886,9 +886,9 @@ def builder_justification(tree: str, mode: str, location: str):
     """Extract exact numbered citations from the authored justification.
 
     Membership needs the membership law and definition of Cond_T.
-    Identity cites the Class-Builder Identity Principle (a defining law of
-    the extended system); fully articulated applications also use the
-    definitions of realization and canonical membership.
+    Identity introduction and elimination cite the separate defining
+    Identification and Specification Principles. Membership justifications
+    still cite the biconditional Membership Law.
     """
     root, _ = parse_tree(tree, location)
     labels = [cmd['arg'] for cmd in commands(tree) if cmd['op'] in ('RightLabel', 'RL')]
@@ -899,8 +899,15 @@ def builder_justification(tree: str, mode: str, location: str):
         if not any(needed in (label or '') for label in labels):
             error(f'{location}: bounded rule must invoke a general CB rule')
         return None, None
-    if not any(r'\leftrightarrow' in (label or '') and '-E' in label for label in labels):
-        error(f"{location}: builder justification must use biconditional elimination")
+    # Identity introduction and elimination now follow defining implications.
+    # Membership introduction/elimination still follow a biconditional law.
+    if mode.startswith('identity-'):
+        if not any(r'\to' in label_key(label) and '-E' in label_key(label)
+                   for label in labels):
+            error(f"{location}: builder identity justification must use implication elimination")
+    elif not any(r'\leftrightarrow' in label_key(label) and '-E' in label_key(label)
+                 for label in labels):
+        error(f"{location}: builder membership justification must use biconditional elimination")
 
     def citation(prefix):
         matches = [label for label in labels if re.search(
@@ -917,8 +924,12 @@ def builder_justification(tree: str, mode: str, location: str):
                                        conclusion.startswith(r'\forall_S')):
             error(f"{location}: identity elimination justification has wrong conclusion")
         principle = citation('D')
-        if r'\ref{def:class-builder-identity-principle}' not in principle:
-            error(f"{location}: identity rule must cite the Class-Builder Identity Principle")
+        required = {
+            'identity-i': 'def:class-builder-identification-principle',
+            'identity-e': 'def:class-builder-specification-principle',
+        }[mode]
+        if r'\ref{' + required + '}' not in principle:
+            error(f"{location}: identity rule must cite {required}")
         return None, principle
 
     if mode == 'membership-i' and not (r'\in T' in root['formula'] or r'\in\{' in root['formula']):
@@ -1180,6 +1191,8 @@ def get_proposition_proofs(path: Path, content: str, targets):
 # node here records only uses of its defining principle in the extended theory.
 CB_EXTENSION_ID = 'extension:class-builder'
 CB_IDENTITY_PRINCIPLE = 'def:class-builder-identity-principle'
+CB_SPECIFICATION_PRINCIPLE = 'def:class-builder-specification-principle'
+CB_IDENTIFICATION_PRINCIPLE = 'def:class-builder-identification-principle'
 CB_LEGACY_IDENTITY_ALIAS = 'prop:class-builder-identity-law'
 
 
@@ -1192,7 +1205,9 @@ def _reference_dependency(label: str, *, inference: bool):
     """
     if label == CB_LEGACY_IDENTITY_ALIAS:
         return CB_EXTENSION_ID
-    if label == CB_IDENTITY_PRINCIPLE and inference:
+    if inference and label in (CB_IDENTITY_PRINCIPLE,
+                              CB_SPECIFICATION_PRINCIPLE,
+                              CB_IDENTIFICATION_PRINCIPLE):
         return CB_EXTENSION_ID
     if label.startswith(('ax:', 'axiom:', 'prop:', 'th:', 'thm:', 'lem:',
                          'lemma:', 'cor:', 'meta:')):
@@ -1394,33 +1409,51 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
     """
     results, axioms, rule_nodes, rule_labels = {}, {}, {}, {}
     documents = [(path, path.read_text(encoding='utf-8')) for path in tex_paths]
-    # The only extra terminal is a *declared defining law*, not every definition
-    # encountered in a proof. This must not be mixed into the NBG axiom list.
-    principle_sources = [(path, source) for path, source in documents
-                         if r'\label{' + CB_IDENTITY_PRINCIPLE + '}' in source]
-    if len(principle_sources) > 1:
-        error('Multiple declarations of ' + CB_IDENTITY_PRINCIPLE)
-    if principle_sources:
-        path, source = principle_sources[0]
+    # The CB extension has two defining implications in the current text.
+    # Retain support for the older single biconditional definition.
+    principle_ids = (CB_SPECIFICATION_PRINCIPLE, CB_IDENTIFICATION_PRINCIPLE)
+    principle_declarations = {
+        label: [(path, source) for path, source in documents
+                if re.search(r'\\label\s*\{' + re.escape(label) + r'\}', source)]
+        for label in (*principle_ids, CB_IDENTITY_PRINCIPLE)
+    }
+    for label, occurrences in principle_declarations.items():
+        if len(occurrences) > 1:
+            error('Multiple declarations of ' + label)
+    modern = any(principle_declarations[label] for label in principle_ids)
+    if modern:
+        if not all(principle_declarations[label] for label in principle_ids):
+            error('Both CB Specification and Identification Principles must be declared')
+        for label, title in ((CB_SPECIFICATION_PRINCIPLE, 'Class-Builder Specification Principle'),
+                             (CB_IDENTIFICATION_PRINCIPLE, 'Class-Builder Identification Principle')):
+            path, source = principle_declarations[label][0]
+            if not re.search(r'\\begin\s*\{definition\}\[' + re.escape(title) + r'\]', source):
+                error(label + ': must be a named defining principle')
+            if label not in targets:
+                error(label + ': missing reference-index entry')
+        anchor = CB_SPECIFICATION_PRINCIPLE
+    elif principle_declarations[CB_IDENTITY_PRINCIPLE]:
+        path, source = principle_declarations[CB_IDENTITY_PRINCIPLE][0]
         if not re.search(r'\\begin\s*\{definition\}\[Class-Builder Identity Principle\]', source):
             error(CB_IDENTITY_PRINCIPLE + ': must be a named defining principle')
         if CB_IDENTITY_PRINCIPLE not in targets:
             error(CB_IDENTITY_PRINCIPLE + ': missing reference-index entry')
-        _number, filename = targets[CB_IDENTITY_PRINCIPLE]
-        # The appendix heading is labeled in the authored LaTeX, and the
-        # resolved reference index supplies both its current letter and URL.
-        # Do not guess Lwarp page names or hard-code the appendix letter.
+        anchor = CB_IDENTITY_PRINCIPLE
+    else:
+        anchor = None
+    if anchor:
+        _number, filename = targets[anchor]
         appendix_label = 'sec:class-term-extension'
         appendix_number, appendix_filename = appendix_section_reference(
             appendix_label, 'Class Term Extension', targets)
         results[CB_EXTENSION_ID] = {
             'id': CB_EXTENSION_ID, 'kind': 'extension',
             'title': 'Class-Builder Extension', 'reference': '',
-            'url': f'{filename}#{CB_IDENTITY_PRINCIPLE}',
+            'url': f'{filename}#{anchor}',
             'appendixUrl': f'{appendix_filename}#{appendix_label}',
             'appendixLabel': f'Appendix {appendix_number}',
             'requires': [], 'issues': [],
-            'description': ('Defining principle of NBG_CB. Its legitimacy and '
+            'description': ('Defining principles of NBG_CB. Their legitimacy and '
                             'conservativity are proved in the technical appendix.'),
         }
     # A metatheoretical justification is an explicit authoring choice tied to
@@ -1610,8 +1643,10 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
     # consults this map instead of treating every definition as a premise.
     extension_references = (
         {CB_IDENTITY_PRINCIPLE: CB_EXTENSION_ID,
+         CB_SPECIFICATION_PRINCIPLE: CB_EXTENSION_ID,
+         CB_IDENTIFICATION_PRINCIPLE: CB_EXTENSION_ID,
          CB_LEGACY_IDENTITY_ALIAS: CB_EXTENSION_ID}
-        if principle_sources else {}
+        if anchor else {}
     )
     return {'results': results, 'axioms': axioms, 'rules': rule_nodes,
             'ruleLabels': {key: sorted(ids) for key, ids in rule_labels.items()},
@@ -1724,7 +1759,12 @@ def main():
                     r'D\ref{def:bounded-class-builder-notation}',targets,expansion['location'])
                     if expansion['mode'].startswith('bounded-') else
                     (resolve_label(definition, targets, expansion['location']) if definition else None)),
-                lawLabel=(resolve_label(law, targets, expansion['location']) if law else None),
+                lawLabel=(resolve_label(
+                    r'P\ref{prop:class-builder-identity-law}', targets, expansion['location'])
+                    if expansion['mode'].startswith('identity-') else
+                    (resolve_label(law, targets, expansion['location']) if law else None)),
+                principleLabel=(resolve_label(law, targets, expansion['location'])
+                                if expansion['mode'].startswith('identity-') else None),
                 realizationDefinitionLabel=resolve_label(
                     r'D\ref{def:realization-of-class-term}', targets, expansion['location']),
                 conditionDefinitionLabel=resolve_label(
@@ -1734,11 +1774,13 @@ def main():
                 # sections defining A=T via Real_T(A) retain their conversion.
                 directIdentityPrinciple=(
                     expansion['mode'].startswith('identity-') and
-                    (lambda m: bool(m and r'\Real_T' not in m.group(1)))(re.search(
-                        r'\\begin\s*\{definition\}\[Class-Builder Identity Principle\]'
-                        r'(.*?)\\end\s*\{definition\}',
-                        (ROOT / expansion['location'].split(':', 1)[0]).read_text(encoding='utf-8'),
-                        re.S))
+                    (lambda source: bool(
+                        re.search(r'\\begin\s*\{definition\}\[Class-Builder Specification Principle\]', source)
+                        and re.search(r'\\begin\s*\{definition\}\[Class-Builder Identification Principle\]', source)
+                        or (lambda m: bool(m and r'\Real_T' not in m.group(1)))(re.search(
+                            r'\\begin\s*\{definition\}\[Class-Builder Identity Principle\]'
+                            r'(.*?)\\end\s*\{definition\}', source, re.S))
+                    ))((ROOT / expansion['location'].split(':', 1)[0]).read_text(encoding='utf-8'))
                 )
             )
             continue
