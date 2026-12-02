@@ -722,19 +722,83 @@
     const law = hit.rule.lawLabel;
     const realizationDef = hit.rule.realizationDefinitionLabel;
     const conditionDef = hit.rule.conditionDefinitionLabel;
-    // Current main chapter uses a defining Identity Principle (D), rather
-    // than a separately proved Identity Law (P). If the specification is
-    // articulated, expand it directly, without introducing Real_T/Cond_T.
-    if (specification.kind === 'articulated' && hit.rule.directIdentityPrinciple && law?.startsWith('D')) {
+    // The current chapter has *two directional* defining implications:
+    // Identification (specification -> identity) and Specification
+    // (identity -> specification). Never fabricate a biconditional from D.
+    // Retain the conversion routes for Real_T and Cond_T applications.
+    if (hit.rule.directIdentityPrinciple && law?.startsWith('D')) {
       const builder = parseGeneralBuilder(builderTokens(term));
-      if (!builder) throw new Error('Direct Identity Principle needs a concrete class builder');
-      const instance = instantiateBuilderBody(builder.body, builder.binder, specification.binder);
-      if (instance === null) throw new Error('Unsafe substitution in the Identity Principle');
-      const quantified = `\\forall_S ${specification.binder} (${specification.binder}\\in ${witness}\\leftrightarrow ${instance})`;
+      if (!builder) throw new Error('Directional identity principle needs a concrete class-builder term');
+      const original = bareMath(hit.originalConclusion);
       const identity = `${witness}=${term}`;
-      const principle = cbUnary(cbAxiom(), law, `${identity}\\leftrightarrow ${quantified}`);
-      return cbBinary(principle, '@@PE_PREMISE_0@@', cbLabel.iffE,
-        bareMath(hit.originalConclusion));
+      const variable = specification.kind === 'real'
+        ? cbFreshVariable(hit.premiseSources[0], `${term} ${witness}`)
+        : specification.kind === 'cond' && intro
+          ? cbFreshVariable(hit.premiseSources[0], `${term} ${witness}`)
+          : specification.binder;
+      if (!variable) throw new Error('No safe variable for identity principle');
+      const instance = instantiateBuilderBody(builder.body, builder.binder, variable);
+      if (instance === null) throw new Error('Unsafe substitution in identity principle');
+      const quantified = `\\forall_S ${variable} (${variable}\\in ${witness}\\leftrightarrow ${instance})`;
+      const implication = intro
+        ? `${quantified}\\to ${identity}`
+        : `${identity}\\to ${quantified}`;
+      const principle = cbUnary(cbAxiom(), law, implication);
+      if (specification.kind === 'articulated') {
+        return cbBinary(principle, '@@PE_PREMISE_0@@', cbLabel.impE, original);
+      }
+      if (specification.kind === 'real') {
+        if (!realizationDef?.startsWith('D')) {
+          throw new Error('Missing realization definition citation');
+        }
+        if (intro) {
+          const expanded = cbUnary('@@PE_PREMISE_0@@', realizationDef,
+            quantified, true);
+          return cbBinary(principle, expanded, cbLabel.impE, original);
+        }
+        const expanded = cbBinary(principle, '@@PE_PREMISE_0@@',
+          cbLabel.impE, quantified);
+        return cbUnary(expanded, realizationDef, original, true);
+      }
+      if (specification.kind === 'cond') {
+        if (!conditionDef?.startsWith('D')) {
+          throw new Error('Missing canonical membership definition citation');
+        }
+        if (intro) {
+          // Cond_T -> the actual defining condition, under a fresh
+          // restricted-quantifier witness and a discharged set assumption.
+          const evidence = cbConditionEquivalence(hit.builder, variable,
+            false, conditionDef);
+          const matrix = cbBinary('@@PE_PREMISE_0@@',
+            cbAssume(`\\Set(${variable})`, 'cb_set'),
+            cbLabel.forallE, evidence.before);
+          const converted = cbBinary(matrix, evidence.theorem,
+            cbLabel.impE, evidence.after);
+          const specified = cbUnary(converted, cbForallIntro('cb_set'),
+            quantified);
+          return cbBinary(principle, specified, cbLabel.impE, original);
+        }
+        // First derive a conditional from a *temporary* identity
+        // assumption. This protects forall_S introduction even when the
+        // authored identity proof has additional open assumptions.
+        const assumedIdentity = cbAssume(identity, 'cb_identity');
+        const specified = cbBinary(principle, assumedIdentity,
+          cbLabel.impE, quantified);
+        const evidence = cbConditionEquivalence(hit.builder, variable,
+          true, conditionDef);
+        const matrix = cbBinary(specified,
+          cbAssume(`\\Set(${variable})`, 'cb_set'),
+          cbLabel.forallE, evidence.before);
+        const converted = cbBinary(matrix, evidence.theorem,
+          cbLabel.impE, evidence.after);
+        const condQuant = cbUnary(converted, cbForallIntro('cb_set'),
+          original);
+        const conditional = cbUnary(condQuant, cbIntro('cb_identity'),
+          `(${identity})\\to (${original})`);
+        return cbBinary(conditional, '@@PE_PREMISE_0@@',
+          cbLabel.impE, original);
+      }
+      throw new Error('Unsupported identity specification presentation');
     }
     if (!law || !(law.startsWith('P') || law.startsWith('D'))) {
       throw new Error('Missing Identity Law/Principle citation');
