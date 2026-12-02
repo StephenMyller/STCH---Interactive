@@ -1743,10 +1743,10 @@ def main():
                     r'D\ref{def:bounded-class-builder-notation}',targets,expansion['location'])
                     if expansion['mode'].startswith('bounded-') else
                     (resolve_label(definition, targets, expansion['location']) if definition else None)),
-                lawLabel=(resolve_label(
-                    r'P\ref{prop:class-builder-identity-law}', targets, expansion['location'])
-                    if expansion['mode'].startswith('identity-') else
-                    (resolve_label(law, targets, expansion['location']) if law else None)),
+                # Identity rules cite their actual directional defining
+                # principle, not the obsolete combined Identity Law label.
+                lawLabel=(resolve_label(law, targets, expansion['location'])
+                          if law else None),
                 principleLabel=(resolve_label(law, targets, expansion['location'])
                                 if expansion['mode'].startswith('identity-') else None),
                 realizationDefinitionLabel=resolve_label(
