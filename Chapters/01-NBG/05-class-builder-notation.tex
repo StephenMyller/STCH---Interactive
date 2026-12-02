@@ -302,10 +302,48 @@ to avoid capture.
 
 \nbgpara{5}{Class-Builder Membership Law and Rules}
 
-We can also determine membership in a class-builder term without
-using the Identification Principle. Indeed, the Specification
-Principle alone yields the following law as a proposition of the
-extended system.
+The Specification Principle first yields a restricted characterization
+of membership in a class-builder term.
+
+\begin{proposition}[Restricted Class-Builder Membership Specification]
+\label{prop:class-builder-restricted-membership-specification}
+Let \(\{\xi\mid\varphi\}\) be an admitted class term, and let \(u\) be
+fresh for the term and its defining condition. Whenever the indicated
+substitutions are defined,
+\[
+\forall_S u\bigl(
+    u\in\{\xi\mid\varphi\}
+    \leftrightarrow\varphi[u/\xi]
+\bigr).
+\]
+\end{proposition}
+
+\begin{proof}
+By identity reflexivity,
+\(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\).
+The Specification Principle, applied with the class term itself as
+the class-denoting expression, gives the displayed restricted
+membership specification by implication elimination.
+\end{proof}
+
+% proof-explorer-proposition: prop:class-builder-restricted-membership-specification; vars=u
+\begin{explorerderivation}{prop:class-builder-restricted-membership-specification}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(=\)-I}
+    \UnaryInfC{\(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\)}
+    \AxiomC{}
+    \RightLabel{D\ref{def:class-builder-specification-principle}}
+    \UnaryInfC{\(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\to\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\)}
+    \RightLabel{\(\to\)-E}
+    \BinaryInfC{\(\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\)}
+\end{prooftree}
+\end{explorerderivation}
+
+The restricted specification concerns only set arguments. For an
+arbitrary class, membership in the specified class must additionally
+entail sethood. The following unrestricted law makes that condition
+explicit.
 
 \begin{proposition}[Class-Builder Membership Law]
 \label{prop:class-builder-membership-law}
@@ -319,87 +357,44 @@ a variable. Whenever the indicated expressions are defined,
 \end{proposition}
 
 \begin{proof}
-By identity reflexivity, \(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\). The specification
-clause of the Class-Builder Identity Principle therefore gives
+The Restricted Class-Builder Membership Specification gives
 \[
-\forall_S u\bigl(u\in \{\xi\mid\varphi\} \leftrightarrow\varphi[u/\xi]\bigr).
+\forall_S u\bigl(u\in\{\xi\mid\varphi\}
+\leftrightarrow\varphi[u/\xi]\bigr).
 \]
-If \(\zeta\in \{\xi\mid\varphi\}\), then \(\zeta\) is a set, and restricted universal
-elimination gives \(\varphi[\zeta/\xi]\). Conversely, if
-\(\zeta\) is a set satisfying \(\varphi[\zeta/\xi]\), the same
-restricted equivalence gives \(\zeta\in\{\xi\mid\varphi\}\). Thus the
-Membership Law follows from the specification clause alone.
+By Metatheorem~\ref{meta:restricted-unrestricted-class-formulation},
+this is equivalent to
+\[
+\forall u\bigl(u\in\{\xi\mid\varphi\}
+\leftrightarrow(\Set(u)\land\varphi[u/\xi])\bigr).
+\]
+We use the metatheorem with the admitted class term in place of its
+class variable, as licensed by extended-term substitution in
+\hyperref[{sec:class-term-extension}]{Appendix E}.
+Unrestricted universal elimination at \(\zeta\) yields the claim.
 \end{proof}
 
 % proof-explorer-proposition: prop:class-builder-membership-law; vars=a; fresh=u
 \begin{explorerderivation}{prop:class-builder-membership-law}
 \begin{prooftree}
     \AxiomC{}
-    \RightLabel{\(1\)}
+    \RightLabel{P\ref{prop:class-builder-restricted-membership-specification}}
     \UnaryInfC{\(\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\)}
     \AxiomC{}
-    \RightLabel{\(2\)}
-    \UnaryInfC{\(a\in\{\xi\mid\varphi\}\)}
-    \RightLabel{Set-I}
-    \UnaryInfC{\(\Set(a)\)}
-    \RightLabel{\(\forall_S\)-E}
-    \BinaryInfC{\(a\in\{\xi\mid\varphi\}\leftrightarrow\varphi[a/\xi]\)}
-    \AxiomC{}
-    \RightLabel{\(2\)}
-    \UnaryInfC{\(a\in\{\xi\mid\varphi\}\)}
+    \RightLabel{M\ref{meta:restricted-unrestricted-class-formulation}}
+    \UnaryInfC{\(\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\leftrightarrow\forall u(u\in\{\xi\mid\varphi\}\leftrightarrow(\Set(u)\land\varphi[u/\xi]))\)}
     \RightLabel{\(\leftrightarrow\)-E}
-    \BinaryInfC{\(\varphi[a/\xi]\)}
-    \AxiomC{}
-    \RightLabel{\(2\)}
-    \UnaryInfC{\(a\in\{\xi\mid\varphi\}\)}
-    \RightLabel{Set-I}
-    \UnaryInfC{\(\Set(a)\)}
-    \RightLabel{\(\land\)-I}
-    \BinaryInfC{\(\Set(a)\land\varphi[a/\xi]\)}
-    \RightLabel{\(\to\)-I, \(2\)}
-    \UnaryInfC{\(a\in\{\xi\mid\varphi\}\to(\Set(a)\land\varphi[a/\xi])\)}
-%
-    \AxiomC{}
-    \RightLabel{\(1\)}
-    \UnaryInfC{\(\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\)}
-    \AxiomC{}
-    \RightLabel{\(3\)}
-    \UnaryInfC{\(\Set(a)\land\varphi[a/\xi]\)}
-    \RightLabel{\(\land\)-E}
-    \UnaryInfC{\(\Set(a)\)}
-    \RightLabel{\(\forall_S\)-E}
-    \BinaryInfC{\(a\in\{\xi\mid\varphi\}\leftrightarrow\varphi[a/\xi]\)}
-    \AxiomC{}
-    \RightLabel{\(3\)}
-    \UnaryInfC{\(\Set(a)\land\varphi[a/\xi]\)}
-    \RightLabel{\(\land\)-E}
-    \UnaryInfC{\(\varphi[a/\xi]\)}
-    \RightLabel{\(\leftrightarrow\)-E}
-    \BinaryInfC{\(a\in\{\xi\mid\varphi\}\)}
-    \RightLabel{\(\to\)-I, \(3\)}
-    \UnaryInfC{\((\Set(a)\land\varphi[a/\xi])\to a\in\{\xi\mid\varphi\}\)}
-    \RightLabel{\(\leftrightarrow\)-I}
-    \BinaryInfC{\(a\in\{\xi\mid\varphi\}\leftrightarrow(\Set(a)\land\varphi[a/\xi])\)}
-    \RightLabel{\(\to\)-I, \(1\)}
-    \UnaryInfC{\(\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\to(a\in\{\xi\mid\varphi\}\leftrightarrow(\Set(a)\land\varphi[a/\xi]))\)}
-%
-    \AxiomC{}
-    \RightLabel{\(=\)-I}
-    \UnaryInfC{\(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\)}
-    \AxiomC{}
-    \RightLabel{D\ref{def:class-builder-specification-principle}}
-    \UnaryInfC{\(\{\xi\mid\varphi\}=\{\xi\mid\varphi\}\to\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\)}
-    \RightLabel{\(\to\)-E}
-    \BinaryInfC{\(\forall_S u(u\in\{\xi\mid\varphi\}\leftrightarrow\varphi[u/\xi])\)}
-    \RightLabel{\(\to\)-E}
-    \BinaryInfC{\(a\in\{\xi\mid\varphi\}\leftrightarrow(\Set(a)\land\varphi[a/\xi])\)}
+    \BinaryInfC{\(\forall u(u\in\{\xi\mid\varphi\}\leftrightarrow(\Set(u)\land\varphi[u/\xi]))\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(a\in\{\xi\mid\varphi\}\leftrightarrow(\Set(a)\land\varphi[a/\xi])\)}
 \end{prooftree}
 \end{explorerderivation}
 
 The Membership Law immediately supplies two rules for reasoning
 with the members of class-builder terms. Their derivations use the
-Membership Law, whose fully expanded proof above invokes only the
-Specification Principle.
+Membership Law, which follows from the Restricted Membership
+Specification and the earlier logical equivalence of membership
+specifications. Thus neither rule requires the Identification Principle.
 
 \begin{derivedrule}[Class-Builder Membership Introduction]
 \label{rule:class-builder-membership-intro}
