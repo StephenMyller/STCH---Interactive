@@ -69,12 +69,20 @@
     return {binder: tokens[1], container, body: tokens.slice(mid + 1, -1),
       term: builderJoin(tokens)};
   }
+  // Every free class-term position may contain a general or bounded builder.
+  // In contrast, the bound variables and eigenvariables remain atomic.
+  function builderClassArgument(tokens) {
+    const data = builderStripGrouping(tokens);
+    if (data.length === 1 && BINDER_VAR.test(data[0])) return data[0];
+    const term = parseGeneralBuilder(data) || parseBoundedBuilder(data);
+    return term ? term.term : null;
+  }
   function parseBoundedMembership(formula) {
-    const tokens = builderStripGrouping(builderTokens(formula));
-    if (tokens.length < 6 || !BINDER_VAR.test(tokens[0]) ||
-        tokens[1] !== '\\in') return null;
-    const builder = parseBoundedBuilder(tokens.slice(2));
-    return builder && {witness: tokens[0], ...builder};
+    const pair = builderSplitBinary(builderTokens(formula), '\\in');
+    if (!pair) return null;
+    const witness = builderClassArgument(pair[0]);
+    const builder = parseBoundedBuilder(pair[1]);
+    return witness && builder ? {witness, ...builder} : null;
   }
   // Recognize a top-level operator while respecting braces and parentheses.
   function builderSplitBinary(tokens, op) {
@@ -96,6 +104,21 @@
     return [builderStripGrouping(data.slice(0,position)),
             builderStripGrouping(data.slice(position+1))];
   }
+  // Conjunction/negation congruence and biconditional symmetry operate on
+  // whole formulas. Their earlier connective splitter recognized parentheses
+  // and ordinary braces but not the escaped TeX braces of class-builder
+  // terms. A connective *inside* {x | phi} is not a top-level connective.
+  // Preserve the established parser when no builder is present.
+  const splitConFormulaWithoutBuilders = splitConFormula;
+  splitConFormula = function splitConFormulaWithBuilders(formula, connective) {
+    const tokens = builderTokens(formula);
+    if (!tokens.includes('\\{')) {
+      return splitConFormulaWithoutBuilders(formula, connective);
+    }
+    const parts = builderSplitBinary(tokens, '\\' + connective);
+    return parts ? parts.map(builderJoin) : null;
+  };
+
   function matchBoundedBuilderApplication(rule, branches, conclusion) {
     const mode = rule.mode;
     if (!['bounded-i', 'bounded-e1', 'bounded-e2'].includes(mode)) return null;
@@ -129,12 +152,15 @@
     if (!implication) return null;
     const identity = builderSplitBinary(implication[0], '=');
     const subset = builderSplitBinary(implication[1], '\\subseteq');
-    if (!identity || !subset || identity[0].length !== 1 || subset[0].length !== 1 ||
-        !BINDER_VAR.test(identity[0][0]) || identity[0][0] !== subset[0][0]) return null;
+    if (!identity || !subset) return null;
+    const subject = builderClassArgument(identity[0]);
+    const otherSubject = builderClassArgument(subset[0]);
+    if (!subject || !otherSubject ||
+        builderFormulaKey(subject) !== builderFormulaKey(otherSubject)) return null;
     const builder = parseBoundedBuilder(identity[1]);
     if (!builder || builderFormulaKey(builder.container) !== builderFormulaKey(builderJoin(subset[1]))) return null;
     return {bindings:{},order:[0],
-      boundedSubclass:{subject:identity[0][0],...builder}};
+      boundedSubclass:{subject,...builder}};
   }
   function boundedSubclassProof(hit, fresh) {
     const {subject,container,term} = hit.boundedSubclass;
@@ -149,68 +175,116 @@
       `\\RightLabel{\\(\\to\\)-I, \\(1\\)}\n\\UnaryInfC{${hit.originalConclusion}}`;
   }
   function parseBuilderMembership(formula) {
-    const tokens = builderStripGrouping(builderTokens(formula));
-    let depth = 0, inIndex = -1;
-    for (let i = 0; i < tokens.length; ++i) {
-      const t = tokens[i];
-      if (['(', '[', '{', '\\{'].includes(t)) depth++;
-      else if ([')', ']', '}', '\\}'].includes(t)) depth--;
-      else if (depth === 0 && t === '\\in') {
-        if (inIndex !== -1) return null;
-        inIndex = i;
+    const pair = builderSplitBinary(builderTokens(formula), '\\in');
+    if (!pair) return null;
+    const witness = builderClassArgument(pair[0]);
+    const builder = parseGeneralBuilder(pair[1]);
+    return witness && builder ? {witness, ...builder} : null;
+  }
+  // Ordinary schemata and proposition instances use the SAME matcher.
+  // The original one-token unifier is retained as the first, preferred path.
+  // A second, narrowly structured path lets free class metavariables denote
+  // whole general or bounded class-builder terms, including nested builders.
+  // This repairs Set-I, subclass rules and ordinary proposition instances at
+  // their common source rather than adding one exception per inference rule.
+  const matchRuleWithoutClassTerms = matchRule;
+
+  function classTermAtoms(formula) {
+    const tokens = builderTokens(formula);
+    const atoms = [];
+    for (let i = 0; i < tokens.length;) {
+      if (tokens[i] !== '\\{') {
+        atoms.push({text: tokens[i], builder: false});
+        i++;
+        continue;
       }
-      if (depth < 0) return null;
+      let depth = 0, end = -1;
+      for (let j = i; j < tokens.length; j++) {
+        if (tokens[j] === '\\{') depth++;
+        else if (tokens[j] === '\\}' && --depth === 0) {
+          end = j;
+          break;
+        }
+      }
+      if (end < 0) return null;
+      const entire = tokens.slice(i, end + 1);
+      if (!parseGeneralBuilder(entire) && !parseBoundedBuilder(entire)) {
+        // Do not mistake a brace-delimited arbitrary formula for a class term.
+        return null;
+      }
+      atoms.push({text: builderJoin(entire), builder: true});
+      i = end + 1;
     }
-    if (depth !== 0 || inIndex !== 1 || !BINDER_VAR.test(tokens[0])) return null;
-    const builder = parseGeneralBuilder(tokens.slice(inIndex + 1));
-    return builder && {witness: tokens[0], ...builder};
+    return atoms;
   }
 
-  // Ordinary rule schemata bind their metavariables to one symbol each.
-  // Set-I is also legitimate when the containing class is a whole builder
-  // term: a in {x | phi} therefore implies Set(a). Match that narrow form
-  // without changing how other rule schemata (or formula variables) unify.
-  // matchRule is defined in the preceding source section and shared across
-  // the concatenated Gentzen bundle. Retain its unchanged behavior first.
-  const matchRuleWithoutBuilderSetI = matchRule;
-  matchRule = function matchRuleAllowingBuilderSetI(rule, premises, conclusion) {
-    const ordinary = matchRuleWithoutBuilderSetI(rule, premises, conclusion);
-    if (ordinary || !rule || rule.id !== 'rule:set-I' || premises.length !== 1) {
-      return ordinary;
+  function classTermBindingKey(value) {
+    return builderFormulaKey(value);
+  }
+
+  function unifyWithClassTerms(schematic, actual, metavariables, bindings) {
+    const left = classTermAtoms(schematic);
+    const right = classTermAtoms(actual);
+    if (!left || !right || left.length !== right.length) return false;
+    for (let i = 0; i < left.length; i++) {
+      const expected = left[i], value = right[i];
+      if (!expected.builder && metavariables.includes(expected.text)) {
+        // Quantifier and uniqueness binders must still be variables. Only
+        // FREE term occurrences can be instantiated with builder expressions.
+        const previous = i ? left[i - 1].text : '';
+        const binderPosition = ['\\forall', '\\exists', '\\forall_S',
+          '\\exists_S', '\\Unique'].includes(previous) ||
+          (previous === '!' && i > 1 && left[i - 2].text === '\\exists');
+        if (binderPosition && (value.builder || !SIMPLE_VAR.test(value.text))) {
+          return false;
+        }
+        if (!value.builder && !SIMPLE_VAR.test(value.text)) return false;
+        const assigned = bindings[expected.text];
+        if (assigned !== undefined &&
+            classTermBindingKey(assigned) !== classTermBindingKey(value.text)) return false;
+        bindings[expected.text] = value.text;
+      } else if (expected.builder || value.builder) {
+        if (!expected.builder || !value.builder ||
+            classTermBindingKey(expected.text) !== classTermBindingKey(value.text)) return false;
+      } else if (expected.text !== value.text) {
+        return false;
+      }
     }
+    return true;
+  }
 
-    // Confirm the registered rule itself has the expected Set-I schema;
-    // do not infer a different rule from its human-readable label alone.
-    const lhs = builderStripGrouping(builderTokens(rule.premises[0] || ''));
-    const rhs = builderStripGrouping(builderTokens(rule.conclusion || ''));
-    if (lhs.length !== 3 || lhs[1] !== '\\in' ||
-        rhs.length !== 4 || rhs[0] !== '\\Set' || rhs[1] !== '(' ||
-        rhs[2] !== lhs[0] || rhs[3] !== ')' ||
-        lhs[0] === lhs[2] || !rule.vars?.includes(lhs[0]) ||
-        !rule.vars?.includes(lhs[2])) return null;
-
-    const membership = parseBuilderMembership(premises[0]) ||
-      parseBoundedMembership(premises[0]);
-    if (!membership || builderFormulaKey(conclusion) !==
-          builderFormulaKey(`\\Set(${membership.witness})`)) return null;
-
-    // The usual template machinery can substitute a complete builder term
-    // for the class metavariable. The conclusion variable remains atomic.
-    return {bindings: {
-      [lhs[0]]: membership.witness,
-      [lhs[2]]: membership.term
-    }, order: [0]};
+  matchRule = function matchRuleAllowingClassTerms(rule, premises, conclusion) {
+    const ordinary = matchRuleWithoutClassTerms(rule, premises, conclusion);
+    if (ordinary || !rule || !Array.isArray(rule.premises) ||
+        premises.length !== rule.premises.length || !Array.isArray(rule.vars) ||
+        !rule.vars.length) return ordinary;
+    // These rules have formula-valued metavariables and dedicated structural
+    // matchers; their correct substitutions are not class terms in isolation.
+    if (['rule:nc', 'rule:iff-sym', 'rule:and-con'].includes(rule.id)) return null;
+    const orders = [premises.map((_, i) => i)];
+    if (premises.length === 2) orders.push([1, 0]);
+    for (const order of orders) {
+      const bindings = Object.create(null);
+      const matchedPremises = rule.premises.every((schema, i) =>
+        unifyWithClassTerms(schema, premises[order[i]], rule.vars, bindings));
+      if (matchedPremises &&
+          unifyWithClassTerms(rule.conclusion, conclusion, rule.vars, bindings)) {
+        return {bindings, order};
+      }
+    }
+    return null;
   };
 
   function instantiateBuilderBody(body, binder, witness) {
     // Quantifiers are binders too. Reject potential shadowing/capture until
     // the full binder-aware formula parser is implemented. These checks must
     // not confuse the binder of an *inner class builder* with a quantifier.
+    const witnessSymbols = new Set(builderTokens(witness));
     for (let i = 0; i < body.length; ++i) {
       if (['\\forall', '\\exists', '\\forall_S', '\\exists_S', '\\Unique'].includes(body[i])) {
         let j = i + 1;
         if (body[i] === '\\exists' && body[j] === '!') j++;
-        if (body[j] === binder || body[j] === witness) return null;
+        if (body[j] === binder || witnessSymbols.has(body[j])) return null;
       }
     }
     function rewrite(tokens) {
@@ -240,7 +314,7 @@
         if (nested.binder === binder) {
           out.push(...tokens.slice(i, end + 1)); // binder shadows outer binder
         } else {
-          if (nested.binder === witness && nested.body.includes(binder)) return null;
+          if (witnessSymbols.has(nested.binder) && nested.body.includes(binder)) return null;
           const inner = rewrite(nested.body);
           if (!inner) return null;
           out.push('\\{', nested.binder, '\\mid', ...inner, '\\}');
@@ -257,16 +331,29 @@
   // builder) forall_S u(u in A <-> its defining formula at u).
   // These are NOT interchangeable strings: the expansion supplies the
   // necessary definition and logical inferences for each presentation.
+  // The bounded notation is an abbreviation for an ordinary class builder.
+  // Its realized condition is (x in B and phi), with the original bounded
+  // term retained as the name in the displayed Identity/Specification law.
+  function definingBuilder(term) {
+    const tokens = builderTokens(term);
+    const ordinary = parseGeneralBuilder(tokens);
+    if (ordinary) return ordinary;
+    const bounded = parseBoundedBuilder(tokens);
+    if (!bounded) return null;
+    const matrix = `(${bounded.binder}\\in ${bounded.container}\\land (${builderJoin(bounded.body)}))`;
+    return {...bounded, body: builderTokens(matrix)};
+  }
   function identityTerm(tokens) {
     if (tokens.length === 1 && tokens[0] === 'T') return 'T';
-    const builder = parseGeneralBuilder(tokens);
+    const builder = parseGeneralBuilder(tokens) || parseBoundedBuilder(tokens);
     return builder ? builder.term : null;
   }
   function parseBuilderIdentity(formula) {
-    const tokens = builderStripGrouping(builderTokens(formula));
-    if (tokens.length < 3 || !BINDER_VAR.test(tokens[0]) || tokens[1] !== '=') return null;
-    const term = identityTerm(tokens.slice(2));
-    return term && {witness: tokens[0], term};
+    const pair = builderSplitBinary(builderTokens(formula), '=');
+    if (!pair) return null;
+    const witness = builderClassArgument(pair[0]);
+    const term = identityTerm(pair[1]);
+    return witness && term ? {witness, term} : null;
   }
   function parseBuilderIndexedPredicate(formula, operator) {
     const tokens = builderStripGrouping(builderTokens(formula));
@@ -284,15 +371,16 @@
       subscript = [tokens[i++]];
     }
     const term = identityTerm(subscript);
-    if (!term || tokens[i] !== '(' || !BINDER_VAR.test(tokens[i+1] || '') ||
-        tokens[i+2] !== ')' || tokens.length !== i+3) return null;
-    return {witness: tokens[i+1], term};
+    if (!term || tokens[i] !== '(' ||
+        !builderEncloses(tokens.slice(i), '(', ')')) return null;
+    const witness = builderClassArgument(tokens.slice(i + 1, -1));
+    return witness ? {witness, term} : null;
   }
   function parseBuilderRealization(formula) {
     return parseBuilderIndexedPredicate(formula, '\\Real');
   }
   function sameBuilderIdentityData(left, right) {
-    return !!left && !!right && left.witness === right.witness &&
+    return !!left && !!right && builderFormulaKey(left.witness) === builderFormulaKey(right.witness) &&
       builderFormulaKey(left.term) === builderFormulaKey(right.term);
   }
   function builderSplitBiconditional(tokens) {
@@ -321,17 +409,21 @@
       tokens[0] === '\\forall' && tokens[1] === '_' && tokens[2] === 'S' ? 3 : 0;
     if (!prefix || !BINDER_VAR.test(tokens[prefix] || '')) return null;
     const binder = tokens[prefix];
-    if (binder === identity.witness || builderTokens(identity.term).includes(binder)) return null;
+    if (builderTokens(identity.witness).includes(binder) ||
+        builderTokens(identity.term).includes(binder)) return null;
     const pair = builderSplitBiconditional(tokens.slice(prefix + 1));
-    if (!pair || pair[0].length !== 3 || pair[0][0] !== binder ||
-        pair[0][1] !== '\\in' || pair[0][2] !== identity.witness) return null;
+    const membership = pair && builderSplitBinary(pair[0], '\\in');
+    if (!membership || membership[0].length !== 1 ||
+        membership[0][0] !== binder ||
+        builderFormulaKey(builderJoin(membership[1])) !==
+          builderFormulaKey(identity.witness)) return null;
     const rhs = builderJoin(pair[1]);
     const cond = parseBuilderIndexedPredicate(rhs, '\\Cond');
     if (cond && cond.witness === binder &&
         builderFormulaKey(cond.term) === builderFormulaKey(identity.term)) {
       return {kind: 'cond', binder};
     }
-    const builder = parseGeneralBuilder(builderTokens(identity.term));
+    const builder = definingBuilder(identity.term);
     if (!builder) return null;  // A schematic T has no visible defining formula.
     const instance = instantiateBuilderBody(builder.body, builder.binder, binder);
     if (instance === null || builderFormulaKey(rhs) !== builderFormulaKey(instance)) return null;
@@ -385,12 +477,13 @@
         ? {op: '=', condition: 'Real', variable: 'A'} : null;
     if (!kind) return null;
     function atomic(termFormula) {
-      const tokens = builderStripGrouping(builderTokens(termFormula));
-      if (tokens.length < 3 || !BINDER_VAR.test(tokens[0]) || tokens[1] !== kind.op) return null;
-      const termTokens = tokens.slice(2);
+      const pair = builderSplitBinary(builderTokens(termFormula), kind.op);
+      if (!pair) return null;
+      const witness = builderClassArgument(pair[0]);
+      const termTokens = pair[1];
       if (!((termTokens.length === 1 && BINDER_VAR.test(termTokens[0])) ||
-            parseGeneralBuilder(termTokens))) return null;
-      return {witness: tokens[0], term: builderJoin(termTokens)};
+            parseGeneralBuilder(termTokens) || parseBoundedBuilder(termTokens))) return null;
+      return witness ? {witness, term: builderJoin(termTokens)} : null;
     }
     function condition(data) {
       return `\\${kind.condition}_{${data.term}}(${data.witness})`;
@@ -540,6 +633,34 @@
     return false;
   }
 
+  function setClassTerm(formula) {
+    const tokens = builderTokens(formula);
+    if (tokens[0] !== '\\Set' || tokens[1] !== '(' ||
+        !builderEncloses(tokens.slice(1), '(', ')')) return null;
+    return builderClassArgument(tokens.slice(2, -1));
+  }
+  const instantiatedMatrixForVariables = instantiatedMatrix;
+  instantiatedMatrix = function instantiatedMatrixWithClassTerms(body, binder, witness) {
+    if (SIMPLE_VAR.test(witness)) return instantiatedMatrixForVariables(body, binder, witness);
+    const tokens = builderTokens(witness);
+    if (!parseGeneralBuilder(tokens) && !parseBoundedBuilder(tokens)) return null;
+    // Reject even potential capture under nested quantifiers and builders.
+    // This is conservative, rather than altering the author's proof.
+    const bodyTokens = builderTokens(body);
+    const symbols = new Set(tokens);
+    for (let i = 0; i < bodyTokens.length; i++) {
+      if (['\\forall', '\\exists', '\\forall_S', '\\exists_S', '\\Unique'].includes(bodyTokens[i])) {
+        let j = i + 1;
+        if (bodyTokens[i] === '\\exists' && bodyTokens[j] === '!') j++;
+        if (bodyTokens[j] === binder || symbols.has(bodyTokens[j])) return null;
+      }
+      if (bodyTokens[i] === '\\{' && BINDER_VAR.test(bodyTokens[i+1] || '') &&
+          (bodyTokens[i+1] === binder || symbols.has(bodyTokens[i+1]))) return null;
+    }
+    try { return substituteFormula(body, {[binder]: witness}); }
+    catch { return null; }
+  };
+
   function matchRestrictedApplication(rule, branches, conclusion, labelInfo, source) {
     const mode = rule.mode;
     const arity = mode === 'forall-i' ? 1 : 2;
@@ -557,7 +678,7 @@
       const first = branches[order[0]], second = branches[order[1]];
       if (mode === 'forall-e') {
         const q = restrictedQuantifier(first.formula, 'forall');
-        const witness = second && setVariable(second.formula);
+        const witness = second && setClassTerm(second.formula);
         if (!q || !witness) continue;
         const instance = restrictedUniversalInstance(q.body, q.binder, witness, conclusion);
         if (instance === null) continue;
@@ -565,7 +686,7 @@
       }
       if (mode === 'exists-i') {
         const q = restrictedQuantifier(conclusion, 'exists');
-        const witness = setVariable(first.formula);
+        const witness = setClassTerm(first.formula);
         if (!q || !witness || !second) continue;
         const instance = instantiatedMatrix(q.body, q.binder, witness);
         if (instance === null || formulaKey(instance) !== formulaKey(second.formula)) continue;
@@ -712,7 +833,7 @@
   // once; this avoids duplicating the reader's original proof subtree.
   function cbConditionEquivalence(data, variable, toCanonical, conditionLabel) {
     const {witness, term} = data;
-    const builder = parseGeneralBuilder(builderTokens(term));
+    const builder = definingBuilder(term);
     if (!builder) throw new Error('Articulated identity needs a concrete class-builder term');
     const phi = instantiateBuilderBody(builder.body, builder.binder, variable);
     if (phi === null) throw new Error('Unsafe substitution in articulated identity');
@@ -764,7 +885,7 @@
     // (identity -> specification). Never fabricate a biconditional from D.
     // Retain the conversion routes for Real_T and Cond_T applications.
     if (hit.rule.directIdentityPrinciple && law?.startsWith('D')) {
-      const builder = parseGeneralBuilder(builderTokens(term));
+      const builder = definingBuilder(term);
       if (!builder) throw new Error('Directional identity principle needs a concrete class-builder term');
       const original = bareMath(hit.originalConclusion);
       const identity = `${witness}=${term}`;
