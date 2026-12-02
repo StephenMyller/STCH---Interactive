@@ -1190,23 +1190,18 @@ def get_proposition_proofs(path: Path, content: str, targets):
 # The CB extension's *admissibility* is justified in the appendix. Its terminal
 # node here records only uses of its defining principle in the extended theory.
 CB_EXTENSION_ID = 'extension:class-builder'
-CB_IDENTITY_PRINCIPLE = 'def:class-builder-identity-principle'
 CB_SPECIFICATION_PRINCIPLE = 'def:class-builder-specification-principle'
 CB_IDENTIFICATION_PRINCIPLE = 'def:class-builder-identification-principle'
-CB_LEGACY_IDENTITY_ALIAS = 'prop:class-builder-identity-law'
 
 
 def _reference_dependency(label: str, *, inference: bool):
     """Map cited results to dependencies; ordinary definitions stay transparent.
 
-    The historical identity-law proposition label is an alias for the defining
-    principle. In prose we do not count bare references to a definition as a
-    deductive use; only inference-label citations trigger that dependency.
+    The Identity Law is a derived proposition, not a defining principle.
+    Citations to the two defining principles count as extension dependencies
+    only when used as inferences.
     """
-    if label == CB_LEGACY_IDENTITY_ALIAS:
-        return CB_EXTENSION_ID
-    if inference and label in (CB_IDENTITY_PRINCIPLE,
-                              CB_SPECIFICATION_PRINCIPLE,
+    if inference and label in (CB_SPECIFICATION_PRINCIPLE,
                               CB_IDENTIFICATION_PRINCIPLE):
         return CB_EXTENSION_ID
     if label.startswith(('ax:', 'axiom:', 'prop:', 'th:', 'thm:', 'lem:',
@@ -1409,20 +1404,19 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
     """
     results, axioms, rule_nodes, rule_labels = {}, {}, {}, {}
     documents = [(path, path.read_text(encoding='utf-8')) for path in tex_paths]
-    # The CB extension has two defining implications in the current text.
-    # Retain support for the older single biconditional definition.
+    # The extension has precisely two defining implications. No legacy
+    # biconditional definition or compatibility alias is registered.
     principle_ids = (CB_SPECIFICATION_PRINCIPLE, CB_IDENTIFICATION_PRINCIPLE)
     principle_declarations = {
         label: [(path, source) for path, source in documents
                 if re.search(r'\\label\s*\{' + re.escape(label) + r'\}', source)]
-        for label in (*principle_ids, CB_IDENTITY_PRINCIPLE)
+        for label in principle_ids
     }
     for label, occurrences in principle_declarations.items():
         if len(occurrences) > 1:
             error('Multiple declarations of ' + label)
-    modern = any(principle_declarations[label] for label in principle_ids)
-    if modern:
-        if not all(principle_declarations[label] for label in principle_ids):
+    if any(principle_declarations.values()):
+        if not all(principle_declarations.values()):
             error('Both CB Specification and Identification Principles must be declared')
         for label, title in ((CB_SPECIFICATION_PRINCIPLE, 'Class-Builder Specification Principle'),
                              (CB_IDENTIFICATION_PRINCIPLE, 'Class-Builder Identification Principle')):
@@ -1432,13 +1426,6 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
             if label not in targets:
                 error(label + ': missing reference-index entry')
         anchor = CB_SPECIFICATION_PRINCIPLE
-    elif principle_declarations[CB_IDENTITY_PRINCIPLE]:
-        path, source = principle_declarations[CB_IDENTITY_PRINCIPLE][0]
-        if not re.search(r'\\begin\s*\{definition\}\[Class-Builder Identity Principle\]', source):
-            error(CB_IDENTITY_PRINCIPLE + ': must be a named defining principle')
-        if CB_IDENTITY_PRINCIPLE not in targets:
-            error(CB_IDENTITY_PRINCIPLE + ': missing reference-index entry')
-        anchor = CB_IDENTITY_PRINCIPLE
     else:
         anchor = None
     if anchor:
@@ -1638,14 +1625,11 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
                               'shortName': catalog['shortName'],
                               'title': catalog['title'], 'url': None,
                               'requires': [], 'issues': []}
-    # Map only declared extension principles (and their legacy reference
-    # aliases) to terminal extension nodes. Browser dependency extraction
-    # consults this map instead of treating every definition as a premise.
+    # Map only the two actual defining principles to the extension node.
+    # The Identity Law remains an ordinary derived proposition.
     extension_references = (
-        {CB_IDENTITY_PRINCIPLE: CB_EXTENSION_ID,
-         CB_SPECIFICATION_PRINCIPLE: CB_EXTENSION_ID,
-         CB_IDENTIFICATION_PRINCIPLE: CB_EXTENSION_ID,
-         CB_LEGACY_IDENTITY_ALIAS: CB_EXTENSION_ID}
+        {CB_SPECIFICATION_PRINCIPLE: CB_EXTENSION_ID,
+         CB_IDENTIFICATION_PRINCIPLE: CB_EXTENSION_ID}
         if anchor else {}
     )
     return {'results': results, 'axioms': axioms, 'rules': rule_nodes,
