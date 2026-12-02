@@ -165,6 +165,43 @@
     const builder = parseGeneralBuilder(tokens.slice(inIndex + 1));
     return builder && {witness: tokens[0], ...builder};
   }
+
+  // Ordinary rule schemata bind their metavariables to one symbol each.
+  // Set-I is also legitimate when the containing class is a whole builder
+  // term: a in {x | phi} therefore implies Set(a). Match that narrow form
+  // without changing how other rule schemata (or formula variables) unify.
+  // matchRule is defined in the preceding source section and shared across
+  // the concatenated Gentzen bundle. Retain its unchanged behavior first.
+  const matchRuleWithoutBuilderSetI = matchRule;
+  matchRule = function matchRuleAllowingBuilderSetI(rule, premises, conclusion) {
+    const ordinary = matchRuleWithoutBuilderSetI(rule, premises, conclusion);
+    if (ordinary || !rule || rule.id !== 'rule:set-I' || premises.length !== 1) {
+      return ordinary;
+    }
+
+    // Confirm the registered rule itself has the expected Set-I schema;
+    // do not infer a different rule from its human-readable label alone.
+    const lhs = builderStripGrouping(builderTokens(rule.premises[0] || ''));
+    const rhs = builderStripGrouping(builderTokens(rule.conclusion || ''));
+    if (lhs.length !== 3 || lhs[1] !== '\\in' ||
+        rhs.length !== 4 || rhs[0] !== '\\Set' || rhs[1] !== '(' ||
+        rhs[2] !== lhs[0] || rhs[3] !== ')' ||
+        lhs[0] === lhs[2] || !rule.vars?.includes(lhs[0]) ||
+        !rule.vars?.includes(lhs[2])) return null;
+
+    const membership = parseBuilderMembership(premises[0]) ||
+      parseBoundedMembership(premises[0]);
+    if (!membership || builderFormulaKey(conclusion) !==
+          builderFormulaKey(`\\Set(${membership.witness})`)) return null;
+
+    // The usual template machinery can substitute a complete builder term
+    // for the class metavariable. The conclusion variable remains atomic.
+    return {bindings: {
+      [lhs[0]]: membership.witness,
+      [lhs[2]]: membership.term
+    }, order: [0]};
+  };
+
   function instantiateBuilderBody(body, binder, witness) {
     // Quantifiers are binders too. Reject potential shadowing/capture until
     // the full binder-aware formula parser is implemented. These checks must
