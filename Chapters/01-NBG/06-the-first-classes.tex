@@ -808,206 +808,182 @@ contradiction, because only sets can occur as members of classes.
 \nbgpara{5}{The Missing Subclass}
 
 Russell's argument is not confined to the particular class \(R\).
-For any class \(A\), we can select those members of \(A\) that do
-not belong to themselves. The decisive fact is that the class so
-obtained cannot itself belong to \(A\).
+For any class \(A\), we can select its \textit{Russell subclass}, $R_A$, which contains exactly those members of \(A\) that do
+not belong to themselves.
+
+\begin{definition}[Russell Subclass]\label{def:russell-subclass}
+Let $A$ be an arbitrary class. Then,
+\[R_A \quad \defequiv \quad \{x \in A \mid x \notin x\}.\]
+\end{definition}
+
+The decisive fact is that the class so
+obtained cannot itself belong to \(A\). First, we show that, for any class $A$, \(R_A \notin R_A\).
+
+\begin{proposition}[Russell Subclasses Are Not Self-Membered]\label{prop:russell-subclasses-not-self-membered}
+Let $A$ be an arbitrary class. Then,
+\[R_A \notin R_A.\]
+\end{proposition}
+
+\begin{proof} Let \(A\) be any class, and let \(R_A\) be the Russell subclass of \(A\), consisting of precisely those sets in \(A\) that are not members of themselves.
+
+If \(R_A\in R_A\), then, by the definition of \(R_A\), we must have \(R_A\notin R_A\), which is a contradiction. Thus \(R_A\) cannot belong to itself.
+
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(R_A\in R_A\)}
+%
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(R_A\in R_A\)}
+    \RightLabel{D\ref{def:russell-subclass}}
+    \dashedLine
+    \UnaryInfC{\(R_A\in\{x\in A\mid x\notin x\}\)}
+    \RightLabel{BCB\(\in\)-E}
+    \UnaryInfC{\(R_A\in A\land R_A\notin R_A\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(R_A\notin R_A\)}
+%
+    \RightLabel{\(\neg\)-E}
+    \BinaryInfC{\(\bot\)}
+    \RightLabel{\(\neg\)-I, \(1\)}
+    \UnaryInfC{\(R_A\notin R_A\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall A(R_A\notin R_A)\)}
+\end{prooftree}
+\end{formalderivation}
+\end{proof}
+
+% proof-explorer-proposition: prop:russell-subclasses-not-self-membered; vars=A
+\begin{explorerderivation}{prop:russell-subclasses-not-self-membered}
+\begin{prooftree}
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(R_A\in R_A\)}
+%
+    \AxiomC{}
+    \RightLabel{\(1\)}
+    \UnaryInfC{\(R_A\in R_A\)}
+    \RightLabel{D\ref{def:russell-subclass}}
+    \dashedLine
+    \UnaryInfC{\(R_A\in\{x\in A\mid x\notin x\}\)}
+    \RightLabel{BCB\(\in\)-E}
+    \UnaryInfC{\(R_A\in A\land R_A\notin R_A\)}
+    \RightLabel{\(\land\)-E}
+    \UnaryInfC{\(R_A\notin R_A\)}
+%
+    \RightLabel{\(\neg\)-E}
+    \BinaryInfC{\(\bot\)}
+    \RightLabel{\(\neg\)-I, \(1\)}
+    \UnaryInfC{\(R_A\notin R_A\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall A(R_A\notin R_A)\)}
+\end{prooftree}
+\end{explorerderivation}
+
+Next, we show that a Russell class $R_A$ can never belong to its parent class $A$.
 
 \begin{proposition}[Diagonal Exclusion]
 \label{prop:diagonal-exclusion}
 For every class \(A\),
 \[
-\{x\in A\mid x\notin x\}\notin A.
+R_A \notin A.
 \]
 \end{proposition}
 
 \begin{proof}
-Let \(A\) be arbitrary and put
-\[
-B=\{x\in A\mid x\notin x\}.
-\]
-First suppose that \(B\in B\). Expanding the bounded class-builder
-notation and applying Class-Builder Membership Elimination gives
-\[
-B\in A\land B\notin B,
-\]
-a contradiction. Hence \(B\notin B\).
 
-Now suppose that \(B\in A\). Then \(B\) is a set. Together with
-\(B\in A\) and \(B\notin B\), this satisfies the requirements
-for Class-Builder Membership Introduction, yielding
-\[
-B\in\{x\mid(x\in A\land x\notin x)\}.
-\]
-By the definition of \(B\), this says \(B\in B\), which contradicts \(B\notin B\). Therefore \(B\notin A\).
-Since \(A\) was arbitrary, the proposition follows.
-\end{proof}
+Suppose that \(R_A\in A\). Then, \(R_A\) is a set. Since \(R_A \notin R_A\) by P\ref{prop:russell-subclasses-not-self-membered}, it satisfies both conditions for membership in \(R_A\): it belongs to \(A\), but not to itself. Consequently, \(R_A\in R_A\), a contradiction.
 
-\begin{formalderivation}[0rem][prop:diagonal-exclusion]
-\begin{derivationnote}
-Write \(B=\{x\in A\mid x\notin x\}\). First, the class selected
-by the diagonal condition cannot belong to itself.
-\end{derivationnote}
+We conclude that our original supposition was impossible, so \(R_A\notin A\). Since \(A\) was arbitrary, this holds for every class \(A\).
+
+\begin{formalderivation}
 \begin{prooftree}
     \AxiomC{}
     \RightLabel{\(1\)}
-    \UnaryInfC{\(B\in B\)}
-    \AxiomC{\(B=\{x\in A\mid x\notin x\}\)}
-    \RightLabel{\(=\)-E}
-    \BinaryInfC{\(B\in\{x\in A\mid x\notin x\}\)}
-    \RightLabel{D\ref{def:bounded-class-builder-notation}}
-    \dashedLine
-    \UnaryInfC{\(B\in\{x\mid(x\in A\land x\notin x)\}\)}
-    \RightLabel{CB\(\in\)-E}
-    \UnaryInfC{\(B\in A\land B\notin B\)}
-    \RightLabel{\(\land\)-E}
-    \UnaryInfC{\(B\notin B\)}
+    \UnaryInfC{\(R_A\in A\)}
+    \RightLabel{Set-I}
+    \UnaryInfC{\(\Set(R_A)\)}
 %
     \AxiomC{}
     \RightLabel{\(1\)}
-    \UnaryInfC{\(B\in B\)}
+    \UnaryInfC{\(R_A\in A\)}
+%
+    \AxiomC{}
+    \RightLabel{P\ref{prop:russell-subclasses-not-self-membered}}
+    \UnaryInfC{\(R_A\notin R_A\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(R_A\in A\land R_A\notin R_A\)}
+    \RightLabel{BCB\(\in\)-I}
+    \BinaryInfC{\(R_A\in\{x\in A\mid x\notin x\}\)}
+    \RightLabel{D\ref{def:russell-subclass}}
+    \dashedLine
+    \UnaryInfC{\(R_A\in R_A\)}
+%
+    \AxiomC{}
+    \RightLabel{P\ref{prop:russell-subclasses-not-self-membered}}
+    \UnaryInfC{\(R_A\notin R_A\)}
     \RightLabel{\(\neg\)-E}
     \BinaryInfC{\(\bot\)}
     \RightLabel{\(\neg\)-I, \(1\)}
-    \UnaryInfC{\(B\notin B\)}
+    \UnaryInfC{\(R_A\notin A\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall A(R_A\notin A)\)}
 \end{prooftree}
-
-\begin{derivationnote}
-Second, if \(B\) belonged to \(A\), it would be a set and would
-satisfy its own defining condition, forcing \(B\in B\).
-\end{derivationnote}
-\begin{prooftree}
-    \AxiomC{}
-    \RightLabel{\(2\)}
-    \UnaryInfC{\(B\in A\)}
-    \RightLabel{Set-I}
-    \UnaryInfC{\(\Set(B)\)}
-%
-    \AxiomC{}
-    \RightLabel{\(2\)}
-    \UnaryInfC{\(B\in A\)}
-    \AxiomC{\(B\notin B\)}
-    \RightLabel{\(\land\)-I}
-    \BinaryInfC{\(B\in A\land B\notin B\)}
-    \RightLabel{CB\(\in\)-I}
-    \BinaryInfC{\(B\in\{x\mid(x\in A\land x\notin x)\}\)}
-    \RightLabel{D\ref{def:bounded-class-builder-notation}}
-    \dashedLine
-    \UnaryInfC{\(B\in\{x\in A\mid x\notin x\}\)}
-    \AxiomC{\(B=\{x\in A\mid x\notin x\}\)}
-    \RightLabel{\(=\)-E}
-    \BinaryInfC{\(B\in B\)}
-%
-    \AxiomC{\(B\notin B\)}
-    \RightLabel{\(\neg\)-E}
-    \BinaryInfC{\(\bot\)}
-    \RightLabel{\(\neg\)-I, \(2\)}
-    \UnaryInfC{\(B\notin A\)}
-\end{prooftree}
-\begin{derivationnote}
-Since \(B\) is the class defined by the bounded term and \(A\)
-was arbitrary, these two steps establish Diagonal Exclusion.
-\end{derivationnote}
 \end{formalderivation}
+\end{proof}
 
-% The sidebar separates the two ideas. The Explorer proof connects them,
-% discharges the defining equality, and includes the universal introduction.
-% proof-explorer-proposition: prop:diagonal-exclusion; vars=Z
+% proof-explorer-proposition: prop:diagonal-exclusion; vars=A
 \begin{explorerderivation}{prop:diagonal-exclusion}
 \begin{prooftree}
     \AxiomC{}
-    \RightLabel{\(=\)-I}
-    \UnaryInfC{\(\{x\in A\mid x\notin x\}=\{x\in A\mid x\notin x\}\)}
-    \RightLabel{\(\exists\)-I}
-    \UnaryInfC{\(\exists B(B=\{x\in A\mid x\notin x\})\)}
-%
-    \AxiomC{}
-    \RightLabel{\(2\)}
-    \UnaryInfC{\(B\in B\)}
-%
-    \AxiomC{}
-    \RightLabel{\(2\)}
-    \UnaryInfC{\(B\in B\)}
-    \AxiomC{}
     \RightLabel{\(1\)}
-    \UnaryInfC{\(B=\{x\in A\mid x\notin x\}\)}
-    \RightLabel{\(=\)-E}
-    \BinaryInfC{\(B\in\{x\in A\mid x\notin x\}\)}
-    \RightLabel{D\ref{def:bounded-class-builder-notation}}
-    \dashedLine
-    \UnaryInfC{\(B\in\{x\mid(x\in A\land x\notin x)\}\)}
-    \RightLabel{CB\(\in\)-E}
-    \UnaryInfC{\(B\in A\land B\notin B\)}
-    \RightLabel{\(\land\)-E}
-    \UnaryInfC{\(B\notin B\)}
-    \RightLabel{\(\neg\)-E}
-    \BinaryInfC{\(\bot\)}
-    \RightLabel{\(\neg\)-I, \(2\)}
-    \UnaryInfC{\(B\notin B\)}
-%
-    \AxiomC{}
-    \RightLabel{\(4\)}
-    \UnaryInfC{\(B\in A\)}
+    \UnaryInfC{\(R_A\in A\)}
     \RightLabel{Set-I}
-    \UnaryInfC{\(\Set(B)\)}
+    \UnaryInfC{\(\Set(R_A)\)}
 %
-    \AxiomC{}
-    \RightLabel{\(4\)}
-    \UnaryInfC{\(B\in A\)}
-    \AxiomC{}
-    \RightLabel{\(3\)}
-    \UnaryInfC{\(B\notin B\)}
-    \RightLabel{\(\land\)-I}
-    \BinaryInfC{\(B\in A\land B\notin B\)}
-    \RightLabel{CB\(\in\)-I}
-    \BinaryInfC{\(B\in\{x\mid(x\in A\land x\notin x)\}\)}
-    \RightLabel{D\ref{def:bounded-class-builder-notation}}
-    \dashedLine
-    \UnaryInfC{\(B\in\{x\in A\mid x\notin x\}\)}
     \AxiomC{}
     \RightLabel{\(1\)}
-    \UnaryInfC{\(B=\{x\in A\mid x\notin x\}\)}
-    \RightLabel{\(=\)-E}
-    \BinaryInfC{\(B\in B\)}
+    \UnaryInfC{\(R_A\in A\)}
+    \AxiomC{}
+    \RightLabel{P\ref{prop:russell-subclasses-not-self-membered}}
+    \UnaryInfC{\(\forall A(R_A\notin R_A)\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(R_A\notin R_A\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(R_A\in A\land R_A\notin R_A\)}
+    \RightLabel{BCB\(\in\)-I}
+    \BinaryInfC{\(R_A\in\{x\in A\mid x\notin x\}\)}
+    \RightLabel{D\ref{def:russell-subclass}}
+    \dashedLine
+    \UnaryInfC{\(R_A\in R_A\)}
 %
     \AxiomC{}
-    \RightLabel{\(3\)}
-    \UnaryInfC{\(B\notin B\)}
+    \RightLabel{P\ref{prop:russell-subclasses-not-self-membered}}
+    \UnaryInfC{\(\forall A(R_A\notin R_A)\)}
+    \RightLabel{\(\forall\)-E}
+    \UnaryInfC{\(R_A\notin R_A\)}
     \RightLabel{\(\neg\)-E}
     \BinaryInfC{\(\bot\)}
-    \RightLabel{\(\neg\)-I, \(4\)}
-    \UnaryInfC{\(B\notin A\)}
-    \RightLabel{\(\to\)-I, \(3\)}
-    \UnaryInfC{\(B\notin B\to B\notin A\)}
-    \RightLabel{\(\to\)-E}
-    \BinaryInfC{\(B\notin A\)}
-%
-    \AxiomC{}
-    \RightLabel{\(1\)}
-    \UnaryInfC{\(B=\{x\in A\mid x\notin x\}\)}
-    \RightLabel{\(=\)-E}
-    \BinaryInfC{\(\{x\in A\mid x\notin x\}\notin A\)}
-    \RightLabel{\(\exists\)-E, \(1\)}
-    \BinaryInfC{\(\{x\in A\mid x\notin x\}\notin A\)}
+    \RightLabel{\(\neg\)-I, \(1\)}
+    \UnaryInfC{\(R_A\notin A\)}
     \RightLabel{\(\forall\)-I}
-    \UnaryInfC{\(\forall A(\{x\in A\mid x\notin x\}\notin A)\)}
+    \UnaryInfC{\(\forall A(R_A\notin A)\)}
 \end{prooftree}
 \end{explorerderivation}
 
 Diagonal Exclusion supplies the essential part of a stronger result.
-The subclasshood itself is already guaranteed by the general
+The subclasshood of \(R_A\) is already guaranteed by the general
 property of bounded class-builder notation.
 
 \begin{proposition}[The Missing Subclass]
 \label{prop:missing-subclass}
-For every class \(A\), the class
+For every class \(A\), its Russell subclass \(R_A\) satisfies
 \[
-B=\{x\in A\mid x\notin x\}
-\]
-satisfies
-\[
-B\subseteq A
+R_A\subseteq A
 \qquad\text{and}\qquad
-B\notin A.
+R_A\notin A.
 \]
 Consequently,
 \[
@@ -1016,95 +992,52 @@ Consequently,
 \end{proposition}
 
 \begin{proof}
-Let \(A\) be arbitrary and put
-\(B=\{x\in A\mid x\notin x\}\).
+Let \(A\) be an arbitrary class.
 By Proposition~\ref{prop:bounded-class-builder-subclass},
-\(B\subseteq A\). By Diagonal Exclusion,
-\(B\notin A\). Thus \(B\) is the required subclass,
-and the existential claim follows since \(A\) was arbitrary.
+\(R_A\subseteq A\). By Diagonal Exclusion,
+\(R_A\notin A\). Thus the Russell subclass of \(A\)
+is a subclass that does not belong to \(A\), establishing
+the existential claim. Since \(A\) was arbitrary,
+the result holds for every class.
 \end{proof}
 
 % proof-explorer-proposition: prop:missing-subclass; vars=Z
 \begin{explorerderivation}{prop:missing-subclass}
 \begin{prooftree}
     \AxiomC{}
-    \RightLabel{\(=\)-I}
-    \UnaryInfC{
-      \(\{x\in A\mid x\notin x\}
-       =\{x\in A\mid x\notin x\}\)}
-    \RightLabel{\(\exists\)-I}
-    \UnaryInfC{
-      \(\exists B(B=\{x\in A\mid x\notin x\})\)}
-%
-    \AxiomC{}
     \RightLabel{P\ref{prop:bounded-class-builder-subclass}}
-    \UnaryInfC{
-      \(B=\{x\in A\mid x\notin x\}\to B\subseteq A\)}
+    \UnaryInfC{\(
+        R_A=\{x\in A\mid x\notin x\}
+        \to R_A\subseteq A
+    \)}
     \AxiomC{}
-    \RightLabel{\(1\)}
-    \UnaryInfC{\(B=\{x\in A\mid x\notin x\}\)}
+    \RightLabel{\(=\)-I}
+    \UnaryInfC{\(R_A=R_A\)}
+    \RightLabel{D\ref{def:russell-subclass}}
+    \dashedLine
+    \UnaryInfC{\(R_A=\{x\in A\mid x\notin x\}\)}
     \RightLabel{\(\to\)-E}
-    \BinaryInfC{\(B\subseteq A\)}
+    \BinaryInfC{\(R_A\subseteq A\)}
 %
     \AxiomC{}
     \RightLabel{P\ref{prop:diagonal-exclusion}}
-    \UnaryInfC{
-      \(\forall A(\{x\in A\mid x\notin x\}\notin A)\)}
+    \UnaryInfC{\(\forall A(R_A\notin A)\)}
     \RightLabel{\(\forall\)-E}
-    \UnaryInfC{\(\{x\in A\mid x\notin x\}\notin A\)}
-    \AxiomC{}
-    \RightLabel{\(1\)}
-    \UnaryInfC{\(B=\{x\in A\mid x\notin x\}\)}
-    \RightLabel{\(=\)-E}
-    \BinaryInfC{\(B\notin A\)}
+    \UnaryInfC{\(R_A\notin A\)}
     \RightLabel{\(\land\)-I}
-    \BinaryInfC{\(B\subseteq A\land B\notin A\)}
+    \BinaryInfC{\(R_A\subseteq A\land R_A\notin A\)}
     \RightLabel{\(\exists\)-I}
     \UnaryInfC{\(\exists B(B\subseteq A\land B\notin A)\)}
-    \RightLabel{\(\exists\)-E, \(1\)}
-    \BinaryInfC{\(\exists B(B\subseteq A\land B\notin A)\)}
     \RightLabel{\(\forall\)-I}
     \UnaryInfC{\(\forall A\exists B(B\subseteq A\land B\notin A)\)}
 \end{prooftree}
 \end{explorerderivation}
 
-The theorem applies to sets and proper classes alike: no class
-contains all its subclasses as members. It does not say that the
-missing subclass is itself proper. We have proved \(B\notin A\),
-not that \(B\) is a member of no class.
-
-\nbgpara{5.1}{}
-Taking \(A=V\) in the diagonal construction recovers the Russell
-class. Since \(x\in V\) is equivalent to \(\Set(x)\), and class-builder
-notation admits only sets as members, the two class terms have
-exactly the same members:
-\[
-\{x\in V\mid x\notin x\}
-=\{x\mid x\notin x\}
-=R.
-\]
-
-Diagonal Exclusion now yields \(R\notin V\), and hence confirms
-that \(R\) is a proper class.
-
-\begin{formalderivation}
-\begin{prooftree}
-    \AxiomC{}
-    \RightLabel{P\ref{prop:diagonal-exclusion}}
-    \UnaryInfC{\(\forall A(\{x\in A\mid x\notin x\}\notin A)\)}
-    \RightLabel{\(\forall\)-E}
-    \UnaryInfC{\(\{x\in V\mid x\notin x\}\notin V\)}
-%
-    \AxiomC{\(\{x\in V\mid x\notin x\}=R\)}
-    \RightLabel{\(=\)-E}
-    \BinaryInfC{\(R\notin V\)}
-\end{prooftree}
-\end{formalderivation}
-
-Russell's argument thus reveals a general limitation, rather than
-an isolated difficulty: every class has a subclass that it fails
-to contain as a member.
-
+The theorem applies to sets and proper classes alike:
+every class has a subclass that is not one of its members.
+This does not mean that the missing subclass \(R_A\)
+must itself be a proper class. We have established only
+that \(R_A\notin A\), not that \(R_A\) belongs to no class.
 
 \nbgpara{6}{A First Survey}
 
