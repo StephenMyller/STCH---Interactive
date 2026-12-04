@@ -224,17 +224,48 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
 \end{prooftree}
 \end{derivedrule}
 
-% proof-explorer-expansion: rule:mutual-inclusion; vars=A,B
+% proof-explorer-expansion: rule:mutual-inclusion; vars=A,B; fresh=a,x; locals=1,2
 \begin{formalderivation}
 \begin{prooftree}
     \AxiomC{\(A\subseteq B\)}
+    %
+    \AxiomC{}
+    \RightLabel{1}
+    \UnaryInfC{\(a\in A\)}
+    %
+    \RightLabel{\(\subseteq\)-E}
+    \BinaryInfC{\(a\in B\)}
+    \RightLabel{\(\to\)-I, 1}
+    \UnaryInfC{\(a\in A\to a\in B\)}
+    %
     \AxiomC{\(B\subseteq A\)}
-    \RightLabel{\(\land\)-I}
-    \BinaryInfC{\(A\subseteq B\land B\subseteq A\)}
-    \RightLabel{P\ref{prop:extensional-equality}}
+    %
+    \AxiomC{}
+    \RightLabel{2}
+    \UnaryInfC{\(a\in B\)}
+    %
+    \RightLabel{\(\subseteq\)-E}
+    \BinaryInfC{\(a\in A\)}
+    \RightLabel{\(\to\)-I, 2}
+    \UnaryInfC{\(a\in B\to a\in A\)}
+    %
+    \RightLabel{\(\leftrightarrow\)-I}
+    \BinaryInfC{\(a\in A\leftrightarrow a\in B\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall x(x\in A\leftrightarrow x\in B)\)}
+    \RightLabel{\(\mathrm{Ext}\)}
     \UnaryInfC{\(A=B\)}
 \end{prooftree}
 \end{formalderivation}
+
+\begin{explorerderivation}{mutual-inclusion}
+\begin{prooftree}
+    \AxiomC{\(A\subseteq B\)}
+    \AxiomC{\(B\subseteq A\)}
+    \RightLabel{\(\mathrm{MI}\)}
+    \BinaryInfC{\(A=B\)}
+\end{prooftree}
+\end{explorerderivation}
 
 Unlike the derived subclass rules introduced earlier, Mutual Inclusion (\(\mathrm{MI}\)) depends on a non-logical axiom: Extensionality.
 
