@@ -275,17 +275,25 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
 
 \begin{explorercommentary}[guide]{mutual-inclusion}
     \begin{explorerstep}[expand]{mi-root}{Mutual Inclusion}
-        The Proof Explorer allows you to inspect the justification
-        of an inference. Try clicking on the highlighted
-        \(\oplus\) beside MI (Mutual Inclusion).
+        Mutual inclusion is a familiar proof strategy in set theory:
+        to establish that two sets are identical, one shows that each
+        is a subset of the other. The argument naturally falls into
+        two parts.
+
+        Click the highlighted \(\oplus\) beside MI to inspect its
+        justification in the Proof Explorer.
     \end{explorerstep}
 
     \begin{explorerstep}[expand]{mi-subclass-left}{Further expansion}
-        The labels beside the inference lines indicate the rules
-        employed. The two inferences labelled \(\subseteq\)-E
-        are applications of Subclass Elimination. Like MI, this
-        rule has a justification of its own. Click the highlighted
-        \(\oplus\) to inspect it.
+        Expanding MI reveals two symmetrical branches. To show that
+        \(A\) is a subset of \(B\), we ordinarily take an arbitrary
+        element of \(A\) and show that it belongs to \(B\).
+
+        Here the inclusions are already given, and each branch
+        makes use of one to pass from membership in one class to
+        membership in the other. This is Subclass Elimination,
+        labelled \(\subseteq\)-E. Like MI, it can be expanded.
+        Try the highlighted \(\oplus\).
     \end{explorerstep}
 
     \begin{explorerstep}[overview]{subset-e-definition}{Further exploration}

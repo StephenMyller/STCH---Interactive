@@ -39,11 +39,24 @@
     .pe-commentary-guide .pe-commentary-body { padding-right: 1.05rem; }
     .pe-commentary-guide .pe-commentary-body p:last-child { margin-bottom: .15rem; }
     .proof-explorer-toolbar button.pe-commentary-deps {
-      outline: 2px solid #537da7; box-shadow: 0 0 0 3px #537da725;
+      color: #825709 !important; border-color: #ad873f;
+      text-shadow: 0 0 6px #b58b2830;
     }
     html[data-book-theme="dark"] .proof-explorer-toolbar button.pe-commentary-deps {
-      outline-color: #9ec9f3; box-shadow: 0 0 0 3px #9ec9f326;
+      color: #f3d37e !important; border-color: #a68d50;
+      text-shadow: 0 0 8px #f4cb6250;
     }
+    .pe-commentary-guide .pe-commentary-controls {
+      justify-content: space-between; gap: .45rem;
+      border-top: 0; padding-top: 0; margin-top: .5rem;
+    }
+    .pe-commentary-guide .pe-commentary-controls button {
+      border: 0; padding: .2rem .25rem;
+    }
+    .pe-commentary-guide .pe-commentary-controls button:focus-visible {
+      outline: 1px solid currentColor;
+    }
+    .pe-commentary-progress { font-size: .75rem; opacity: .6; }
     .pe-commentary-inner { position: relative; }
     .pe-commentary-head { position: absolute; top: -.35rem; right: -.5rem; }
     .pe-commentary-title { display: none; }
@@ -82,25 +95,29 @@
     .pe-node.pe-commentary-focus > .pe-step > .pe-rule-row > .pe-right-label {
       color: inherit;
     }
-    /* Emphasize only the actual clickable expansion link. No padding or
-       border changes: the proof renderer's line geometry remains intact. */
+    /* Color the mathematical glyph itself. No box, no layout change. */
     .proof-explorer-stage .pe-node.pe-commentary-expand
       > .pe-step > .pe-rule-row > .pe-right-label a[href^="#proof-expand-"] {
-      display: inline-flex; align-items: center;
-      color: #234f78 !important; background: #dceaf7;
-      outline: 2px solid #537da7; box-shadow: 0 0 0 4px #537da725;
-      border-radius: .15rem; cursor: zoom-in; opacity: 1;
+      color: #9a6207 !important; background: transparent;
+      filter: drop-shadow(0 0 2px #c79a4655);
+      cursor: zoom-in; opacity: 1;
     }
     html[data-book-theme="dark"] .proof-explorer-stage .pe-node.pe-commentary-expand
       > .pe-step > .pe-rule-row > .pe-right-label a[href^="#proof-expand-"] {
-      color: #eaf5ff !important; background: #38536e; outline-color: #9ec9f3;
-      box-shadow: 0 0 0 4px #9ec9f326;
+      color: #f5d477 !important;
+      filter: drop-shadow(0 0 3px #f2c65b9c);
+    }
+    .proof-explorer-stage .pe-node.pe-commentary-expand
+      > .pe-step > .pe-rule-row > .pe-right-label a[href^="#proof-expand-"] mjx-container,
+    .proof-explorer-stage .pe-node.pe-commentary-expand
+      > .pe-step > .pe-rule-row > .pe-right-label a[href^="#proof-expand-"] svg {
+      color: inherit !important;
     }
     .proof-explorer-stage .pe-node.pe-commentary-expand
       > .pe-step > .pe-rule-row > .pe-right-label a[href^="#proof-expand-"]:hover,
     .proof-explorer-stage .pe-node.pe-commentary-expand
       > .pe-step > .pe-rule-row > .pe-right-label a[href^="#proof-expand-"]:focus-visible {
-      outline-width: 3px; opacity: 1;
+      filter: drop-shadow(0 0 4px #dca642cc); opacity: 1;
     }
     @media(max-width: 760px) {
       .pe-commentary-panel.pe-commentary-docked { max-height: 36vh; padding: .65rem .8rem; }
@@ -158,6 +175,8 @@
     status.setAttribute('role', 'status');
     let index = 0;
     let positionFrame = 0, allowUndock = false;
+    let displayedIndex = -1, pendingReveal = false, fade = null, navigation = 0;
+    const motion = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof panel.animate === 'function';
 
     const meta = notes.map((note, i) => {
       const [anchor, minimumText] = read(note, '--pe-note-anchor').split(':');
@@ -265,6 +284,23 @@
       panel.style.top=(c.y-o.top)+'px';
       if (docked) stage.proofExplorerSyncLines?.();
     }
+    function cancelFade() {
+      if (fade) { fade.cancel(); fade = null; }
+    }
+    function conceal() {
+      cancelFade();
+      if (motion()) {
+        panel.style.opacity = '0';
+        pendingReveal = true;
+      }
+    }
+    function reveal() {
+      if (!pendingReveal || panel.hidden) return;
+      pendingReveal = false;
+      panel.style.opacity = '';
+      if (motion()) fade = panel.animate(
+        [{opacity:0},{opacity:1}], {duration:155,easing:'ease-out'});
+    }
     function schedulePosition(reconsiderDock = false) {
       allowUndock ||= reconsiderDock;
       if (positionFrame) return;
@@ -273,9 +309,19 @@
         const reconsider = allowUndock;
         allowUndock = false;
         position(reconsider);
+        reveal();
       });
     }
     stage.addEventListener('stch:proof-view-changed', () => schedulePosition());
+    // The old note disappears with the old proof. The new note is revealed
+    // only after it has been positioned, avoiding a visible spatial jump.
+    stage.addEventListener('stch:proof-will-render', () => {
+      if (panel.hidden || !motion()) return;
+      navigation++;
+      cancelFade();
+      fade = panel.animate([{opacity:1},{opacity:0}], {
+        duration:80,easing:'ease-in',fill:'forwards'});
+    });
     window.addEventListener('resize', () => schedulePosition(true));
     // Dependencies change the workspace width, even without a window resize.
     if (typeof ResizeObserver === 'function') {
@@ -283,18 +329,34 @@
       observer.observe(viewport);
     }
     function setOpen(open) {
+      navigation++;
+      cancelFade();
+      pendingReveal = false;
+      panel.style.opacity = '';
       panel.hidden = !open;
       toggle.setAttribute('aria-expanded', String(open));
       if (!open) { clearHighlights(); resize(); }
-      else { refresh(false); schedulePosition(true); }
+      else { displayedIndex = -1; refresh(true); }
     }
-    function choose(i) {
-      index = Math.max(0, Math.min(notes.length - 1, i));
+    async function choose(i) {
+      const nextIndex = Math.max(0, Math.min(notes.length - 1, i));
+      if (nextIndex === index) return;
+      const ticket = ++navigation;
+      if (motion() && !panel.hidden) {
+        cancelFade();
+        fade = panel.animate([{opacity:1},{opacity:0}], {
+          duration:80,easing:'ease-in',fill:'forwards'});
+        try { await fade.finished; } catch (_) { /* superseded */ }
+      }
+      if (ticket !== navigation || panel.hidden) return;
+      index = nextIndex;
       refresh(false);
-      schedulePosition(true);
     }
-    const previous = button('←', () => choose(index-1));
+    const previous = button(guided ? '← Back' : '←', () => choose(index-1));
     previous.setAttribute('aria-label','Previous note');
+    const progress = document.createElement('span');
+    progress.className = 'pe-commentary-progress';
+    progress.setAttribute('aria-live','polite');
     const next = button('Next →', () => {
       if (index === notes.length-1) setOpen(false);
       else choose(index+1);
@@ -316,9 +378,16 @@
     function refresh(redrawn) {
       clearHighlights();
       if (panel.hidden) return;
-      // For ordinary commentary, preserve independent note selection.
-      // For guides, derive the active note from the current proof tree.
-      if (guided) index = guideIndex(meta, anchor => targets(anchor).length, index);
+      // Explicit Back/Next changes only the note; the next real redraw
+      // (including Undo or Contract all) returns to proof-driven selection.
+      if (redrawn) {
+        navigation++;
+        if (guided) index = guideIndex(meta, anchor => targets(anchor).length, index);
+      }
+      if (redrawn || displayedIndex !== index) {
+        conceal();
+        displayedIndex = index;
+      }
       const m = meta[index], found = targets(m.anchor);
       if (m.action === 'dependencies') {
         if (deps()?.getAttribute('aria-expanded') !== 'true') deps()?.classList.add('pe-commentary-deps');
@@ -335,7 +404,8 @@
       next.textContent = index === notes.length-1 ? 'Finish' : 'Next →';
       locate.disabled = found.length !== 1 || ['overview','dependencies'].includes(m.action);
       const link = found.length === 1 && expansionLink(found[0]);
-      controls.hidden = guided;
+      controls.hidden = false;
+      progress.textContent = (index+1) + ' / ' + notes.length;
       status.hidden = guided || ['overview','dependencies'].includes(m.action);
       status.textContent = status.hidden || !m.anchor || m.anchor === '-' ? '' :
         found.length === 0 ? 'This part of the proof is not currently visible. Expand the relevant inference, or return to an earlier note.' :
@@ -347,7 +417,8 @@
     head.append(close);
     // Move the existing Lwarp HTML, rather than copying MathJax SVGs and IDs.
     notes.forEach(note => {note.hidden=true; content.append(note);});
-    controls.append(previous, select, next, locate);
+    if (guided) controls.append(previous, progress, next);
+    else controls.append(previous, select, next, locate);
     inner.append(head, content, status, controls); panel.append(inner);
     overlay.append(panel);
     (toolbar.querySelector('.pe-toolbar-actions .pe-toolbar-action-group:last-child') || toolbar).append(toggle);
@@ -369,7 +440,7 @@
     if (!stage.classList?.contains('proof-explorer-stage')) return;
     try {
       if (!controllers.has(stage)) controllers.set(stage, mount(stage));
-      controllers.get(stage)?.refresh(true);
+      else controllers.get(stage)?.refresh(true);
     } catch (error) {
       // An optional explanation must never prevent mathematical exploration.
       console.warn('Proof Explorer commentary unavailable:', error);

@@ -743,8 +743,21 @@
         console.warn('Proof Explorer: full-subtree layout unavailable; using MathJax', layoutError);
         replacement = await texEngine.tex2svgPromise(prepared.tex, {display: true});
       }
+      const lineLayer = viewport?.querySelector('.pe-inference-lines');
+      const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+        typeof output.animate === 'function' && typeof replacement.animate === 'function';
+      let outgoing = [];
+      if (animate) {
+        stage.dispatchEvent(new CustomEvent('stch:proof-will-render', {bubbles:true}));
+        outgoing = [output, lineLayer].filter(el=>typeof el?.animate === 'function')
+          .map(el=>el.animate([{opacity:1},{opacity:0}], {
+            duration:80,easing:'ease-in',fill:'forwards'}));
+        await Promise.allSettled(outgoing.map(animation=>animation.finished));
+      }
       const oldBox = output.getBoundingClientRect();
       output.replaceWith(replacement);
+      // The line layer is reused, so remove the old fade before redrawing it.
+      outgoing.forEach(animation=>animation.cancel());
       output = replacement;
       if (replacement.classList.contains('pe-tree')) trimInferenceLines(replacement);
       // Update viewport-level inference strokes from their freshly trimmed geometry.
@@ -758,11 +771,13 @@
         );
       }
       stage.proofExplorerCenterIfFits?.();
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
-          typeof replacement.animate === 'function') {
-        replacement.animate([{opacity: .15}, {opacity: 1}],
-          {duration: 200, easing: 'ease-out'});
-      }
+      // The screen-space inference strokes and formulas fade together.
+      // Pan and zoom remain immediate; only actual proof redraws blend.
+      const incoming = animate
+        ? [replacement, lineLayer].filter(el=>typeof el?.animate === 'function')
+            .map(el=>el.animate([{opacity:0},{opacity:1}], {
+              duration:155,easing:'ease-out'}))
+        : [];
       hint.textContent = registryIssue || (prepared.hits.length
         ? `Click ⊕ beside a derived rule or proposition to expand (${prepared.hits.length} available).`
         : history.length ? 'No further registered expansions in this tree.'
@@ -775,6 +790,7 @@
       // Optional presentation modules may observe a successful redraw.
       // No commentary metadata participates in the mathematical expansion.
       stage.dispatchEvent(new CustomEvent('stch:proof-rendered', {bubbles:true}));
+      await Promise.allSettled(incoming.map(animation=>animation.finished));
     }
 
     async function change(next, revert = false, origin = null, resetOrigins = false) {
