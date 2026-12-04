@@ -143,6 +143,45 @@
   };
   const controllers = new WeakMap();
 
+  // Lay out a proof and commentary as a single composition, in viewport
+  // coordinates. This is pure geometry: it does not touch the DOM or
+  // change the proof's scale. An impossible preference returns null.
+  function composeCommentary(view, tree, target, card, preference) {
+    const margin=20, gap=28;
+    const L=view.left+margin,R=view.right-margin,T=view.top+margin,B=view.bottom-margin;
+    const w=tree.right-tree.left,h=tree.bottom-tree.top,cw=card.width,ch=card.height;
+    const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi));
+    if (![L,R,T,B,w,h,cw,ch].every(Number.isFinite) || Math.min(w,h,cw,ch)<=0) return null;
+    const ax=(target.left+target.right)/2-tree.left;
+    const ay=(target.top+target.bottom)/2-tree.top;
+    let tx,ty,x,y;
+    if (preference==='left-of-anchor' || preference==='right-of-anchor') {
+      const total=w+gap+cw;
+      if(total>R-L || Math.max(h,ch)>B-T) return null;
+      const left=L+(R-L-total)/2;
+      tx=left+(preference==='left-of-anchor'?cw+gap:0);
+      x=preference==='left-of-anchor'?left:tx+w+gap;
+      ty=clamp(tree.top,T,B-h);
+      y=clamp(ty+ay-ch/2,T,B-ch);
+      // Align the target and the card vertically when possible, while
+      // keeping the proof's existing vertical position otherwise.
+    } else if (preference==='below-tree' || preference==='above-tree') {
+      const total=h+gap+ch;
+      if(total>B-T || Math.max(w,cw)>R-L) return null;
+      const top=T+(B-T-total)/2;
+      ty=top+(preference==='above-tree'?ch+gap:0);
+      y=preference==='above-tree'?top:ty+h+gap;
+      // Center the two horizontal extents together, even if the anchor
+      // is eccentric. Preserve an anchor-relative offset where it fits.
+      const offset=clamp(ax-cw/2,-cw/2,w-cw/2);
+      const min=Math.min(0,offset),max=Math.max(w,offset+cw);
+      if(max-min>R-L) return null;
+      tx=L+(R-L-(max-min))/2-min;
+      x=tx+offset;
+    } else return null;
+    return {x,y,dx:tx-tree.left,dy:ty-tree.top};
+  }
+
   // Guided steps describe visible proof states, not a history of button clicks.
   // Choose the latest authored state whose witness is present in the tree.
   // Undo, contraction, expansion of either symmetric branch, and Expand All
@@ -195,11 +234,12 @@
       const [anchor, minimumText] = read(note, '--pe-note-anchor').split(':');
       const minimum = Number(minimumText || 1);
       const action = read(note, '--pe-note-action');
+      const placement = read(note, '--pe-note-placement') || 'auto';
       const opt = document.createElement('option');
       opt.value = String(i);
       opt.textContent = (i+1) + '/' + notes.length + ' · ' + (note.querySelector('.pe-commentary-title')?.textContent.trim() || 'Note');
       select.append(opt);
-      return {anchor, action, minimum: Number.isSafeInteger(minimum) && minimum > 0 ? minimum : 1};
+      return {anchor, action, placement, minimum: Number.isSafeInteger(minimum) && minimum > 0 ? minimum : 1};
     });
     function targets(anchor) {
       if (!anchor || anchor === '-') return [];
@@ -284,27 +324,39 @@
       const clear=c=>c.x+b.width<=p.left-gap || c.x>=p.right+gap ||
         c.y+b.height<=p.top-gap || c.y>=p.bottom+gap;
       const valid=c=>inside(c)&&clear(c);
-      // In an introductory guide, keep a consistent left-hand region.
-      // Only a new step may move the proof to make room. Wheel/pointer
-      // interaction and resize callbacks never push the reader's view.
-      if (guided && ['expand','remaining','overview'].includes(m.action)) {
-        const saved=placements.get(index);
-        const x=v.left+margin;
-        const y=clamp(saved ? saved.y+o.top :
-          (!docked && displayedIndex>0 && old.top>=v.top ?
-            old.top : (t.top+t.bottom-b.height)/2),
-          v.top+margin,v.bottom-margin-b.height);
-        const c={x,y};
-        if(valid(c)){place(c);return;}
-        if(makeRoom && inside(c) && p.width+b.width+gap+2*margin<=v.width &&
-           p.height<=v.height-2*margin && typeof stage.proofExplorerPanBy==='function') {
-          const desiredLeft=clamp(p.left,c.x+b.width+gap,v.right-margin-p.width);
-          const desiredTop=clamp(p.top,v.top+margin,v.bottom-margin-p.height);
-          stage.proofExplorerPanBy(desiredLeft-p.left,desiredTop-p.top);
-          p=tree.getBoundingClientRect();
-          t=target?.getBoundingClientRect()||p;
-          if(valid(c)){place(c);return;}
+      // Authored placement is a preference, not absolute screen
+      // coordinates. On a step change a guide can translate its proof
+      // to center the composition; passive updates never translate it.
+      const preference=m.placement;
+      const previous={x:old.left,y:old.top};
+      if (preference==='previous' && !docked && valid(previous)) {
+        place(previous);return;
+      }
+      const preferred=preference==='previous'?'left-of-anchor':preference;
+      if (preferred!=='auto') {
+        const adjacent = side => {
+          const cx=clamp((t.left+t.right-b.width)/2,v.left+margin,v.right-margin-b.width);
+          const cy=clamp((t.top+t.bottom-b.height)/2,v.top+margin,v.bottom-margin-b.height);
+          if(side==='left-of-anchor') return {x:p.left-28-b.width,y:cy};
+          if(side==='right-of-anchor') return {x:p.right+28,y:cy};
+          if(side==='below-tree') return {x:cx,y:p.bottom+28};
+          if(side==='above-tree') return {x:cx,y:p.top-28-b.height};
+          return null;
+        };
+        if (guided && makeRoom && typeof stage.proofExplorerPanBy==='function') {
+          const plan=composeCommentary(v,p,t,b,preferred);
+          if(plan) {
+            stage.proofExplorerPanBy(plan.dx,plan.dy);
+            p=tree.getBoundingClientRect();
+            t=target?.getBoundingClientRect()||p;
+            if(valid(plan)){place(plan);return;}
+          }
         }
+        // Keep a valid location during user movement; otherwise follow the
+        // authored side relative to the tree without moving the proof.
+        if(!makeRoom && !docked && valid(previous)){place(previous);return;}
+        const c=adjacent(preferred);
+        if(c && valid(c)){place(c);return;}
       }
       const saved=placements.get(index);
       if (saved) {

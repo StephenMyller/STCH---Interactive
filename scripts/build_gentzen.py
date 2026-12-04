@@ -74,7 +74,7 @@ def validate_commentary() -> None:
             source, re.S,
         ):
             steps = re.findall(
-                r"\\begin\{explorerstep\}\s*(?:\[([^\]]*)\])?\s*\{([^{}]*)\}", body
+                r"\\begin\{explorerstep\}\s*(?:\[([^\]]*)\])?\s*\{([^{}]*)\}\s*\{[^{}]*\}(?:[ \t]*\[([^\]]*)\])?", body
             )
             guides.append((mode or "notes", key, steps))
     warnings = []
@@ -89,7 +89,9 @@ def validate_commentary() -> None:
             warnings.append(f"unknown commentary mode {mode!r} in {key!r}")
         if not steps:
             warnings.append(f"no commentary steps found for {key!r}")
-        for action, anchor in steps:
+        for action, anchor, placement in steps:
+            if placement not in ("", "auto", "left-of-anchor", "right-of-anchor", "below-tree", "above-tree", "previous"):
+                warnings.append(f"unknown commentary placement {placement!r} in {key!r}")
             if action not in ("", "none", "expand", "overview", "remaining", "dependencies", "finish"):
                 warnings.append(f"unknown commentary action {action!r} in {key!r}")
             match = re.fullmatch(r"([a-zA-Z][a-zA-Z0-9_-]*)(?::([1-9][0-9]*))?", anchor)

@@ -101,7 +101,24 @@ optional binary proposition application remains available for other proofs.
 The toolbar uses the authored dependency trace and shows provisional grey
 slots through A8; these are not additional axioms or a fixed final count.
 
-The introductory guide prefers a stable left-hand position and may move a
-fitting tree on step changes to avoid overlap. It never automatically pans
-in response to reader zoom or drag. The conclusion is placed inside the open
-dependency panel, with a Finish introduction button that closes commentary.
+## Placement preferences
+
+An optional placement argument after the title gives the author control
+over the preferred arrangement, without prescribing absolute screen coordinates:
+
+    \begin{explorerstep}[expand]{my-anchor}{Further expansion}[left-of-anchor]
+        Click the highlighted expansion symbol.
+    \end{explorerstep}
+
+Supported preferences: auto (default), left-of-anchor, right-of-anchor,
+below-tree, above-tree, previous. The side preferences place the card
+outside the tree's bounding rectangle and align it vertically with the
+anchor; above/below align it horizontally. In a guide, a new step can
+translate the proof and card as a centered composition when both fit,
+without changing zoom. "previous" first tries the existing position, then
+the left-side composition. If a preference cannot be satisfied, automatic
+placement and ultimately docking remain available. On ordinary pan, zoom
+or resize the system never moves the proof automatically to fit a note.
+The dependency instruction and conclusion retain their dedicated placement
+under the Dependencies control and inside the open dependency panel,
+respectively. Finish introduction closes the commentary.

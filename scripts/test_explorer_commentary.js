@@ -139,4 +139,25 @@ if (process.argv.includes('--registry')) {
   check(out.allApplications(expanded,rules,props).filter(x=>x.rule.id==='rule:subset-e').length===2,
     'Binary proposition expansion preserves both subclass inferences');
 }
-console.log('All commentary expansion and guide-state checks passed.');
+// Responsive composition uses viewport coordinates, not screen edges.
+const layoutStart=commentary.indexOf('  function composeCommentary(');
+const layoutEnd=commentary.indexOf('  // Guided steps describe',layoutStart);
+assert(layoutStart>=0&&layoutEnd>layoutStart,'Cannot locate composition helper');
+const compose=new Function(commentary.slice(layoutStart,layoutEnd)+'\nreturn composeCommentary;')();
+const rect=(left,top,width,height)=>({left,top,right:left+width,bottom:top+height,width,height});
+const view=rect(100,80,1400,800),tree=rect(550,250,450,300),anchor=rect(580,280,15,15),card={width:340,height:220};
+const left=compose(view,tree,anchor,card,'left-of-anchor');
+check(left && left.x>view.left+20 && left.x+card.width+28===tree.left+left.dx,
+  'Left commentary sits next to centered proof, not screen edge');
+const combinedCenter=(left.x+tree.right+left.dx)/2;
+check(Math.abs(combinedCenter-(view.left+view.right)/2)<1,'Combined horizontal composition is centered');
+const right=compose(view,tree,anchor,card,'right-of-anchor');
+check(right && right.x===tree.right+right.dx+28,'Right preference respects gap');
+const below=compose(view,tree,anchor,card,'below-tree');
+check(below && below.y===tree.bottom+below.dy+28,'Below preference respects gap');
+const narrow=rect(100,80,650,800);
+check(compose(narrow,tree,anchor,card,'left-of-anchor')===null,'Narrow screen rejects impossible side composition');
+const small=rect(100,80,500,350);
+check(compose(small,tree,anchor,card,'below-tree')===null,'Short screen rejects impossible vertical composition');
+check(compose(view,tree,anchor,card,'auto')===null,'Automatic placement retains its own fallback');
+console.log('All commentary expansion, guide-state and composition checks passed.');
