@@ -58,6 +58,46 @@ def syntax_check(source: bytes) -> None:
             raise ValueError("Bundled Gentzen JavaScript is invalid:\n" + result.stderr)
 
 
+def validate_commentary() -> None:
+    """Report authoring issues without blocking a mathematical publication."""
+    from collections import Counter
+    import re
+
+    anchors, proofs, guides = [], [], []
+    for path in sorted((ROOT / "Chapters").rglob("*.tex")):
+        source = path.read_text(encoding="utf-8")
+        source = re.sub(r"(?<!\\)%[^\n]*", "", source)
+        anchors.extend(re.findall(r"\\exploreranchor\s*\{([^{}]*)\}", source))
+        proofs.extend(re.findall(r"\\begin\{explorerderivation\}\s*\{([^{}]*)\}", source))
+        for key, body in re.findall(
+            r"\\begin\{explorercommentary\}\s*\{([^{}]*)\}(.*?)\\end\{explorercommentary\}",
+            source, re.S,
+        ):
+            steps = re.findall(
+                r"\\begin\{explorerstep\}\s*(?:\[([^\]]*)\])?\s*\{([^{}]*)\}", body
+            )
+            guides.append((key, steps))
+    warnings = []
+    for key, count in Counter(anchors).items():
+        if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]*", key) or count != 1:
+            warnings.append(f"invalid or repeated authored anchor {key!r}")
+    for key, count in Counter(key for key, _ in guides).items():
+        if count != 1 or proofs.count(key) != 1:
+            warnings.append(f"ambiguous or missing full proof for commentary {key!r}")
+    for key, steps in guides:
+        if not steps:
+            warnings.append(f"no commentary steps found for {key!r}")
+        for action, anchor in steps:
+            if action not in ("", "none", "expand", "dependencies"):
+                warnings.append(f"unknown commentary action {action!r} in {key!r}")
+            if anchor != "-" and anchor not in anchors:
+                warnings.append(f"unknown commentary anchor {anchor!r} in {key!r}")
+    for warning in warnings:
+        print("COMMENTARY WARNING: " + warning, file=sys.stderr)
+    print(f"Commentary: {len(guides)} guide(s), {len(anchors)} authored anchor(s), "
+          f"{len(warnings)} warning(s)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
@@ -67,6 +107,10 @@ def main() -> None:
                        help="Build assets/gentzen.js from the modules for publication")
     args = parser.parse_args()
 
+    try:
+        validate_commentary()
+    except (OSError, ValueError) as error:
+        print(f"COMMENTARY WARNING: {error}", file=sys.stderr)
     content, names = assemble()
     syntax_check(content)
     print(f"Gentzen: {len(names)} modules, {len(content):,} bytes; "

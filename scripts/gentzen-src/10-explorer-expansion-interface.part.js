@@ -489,9 +489,9 @@
     // formula.  MathJax bussproofs can overlap branches with deep descendants.
     const fragmentCache = new Map();
     function parseLayoutTree(tex) {
-      const nodes = []; let label = '', leftLabel = '', line = 'solid';
+      const nodes = []; let label = '', leftLabel = '', line = 'solid', anchor = '';
       const arity = {UnaryInfC:1,BinaryInfC:2,TrinaryInfC:3,QuaternaryInfC:4,QuinaryInfC:5};
-      const commands = /\\(AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC|RightLabel|RL|LeftLabel|LL|noLine|dashedLine|solidLine|singleLine|alwaysNoLine|alwaysDashedLine|alwaysSolidLine|alwaysSingleLine)\b/g;
+      const commands = /\\(exploreranchor|AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC|RightLabel|RL|LeftLabel|LL|noLine|dashedLine|solidLine|singleLine|alwaysNoLine|alwaysDashedLine|alwaysSolidLine|alwaysSingleLine)\b/g;
       let m;
       while ((m = commands.exec(tex))) {
         const name = m[1];
@@ -501,15 +501,20 @@
         const arg = braced(tex,commands.lastIndex);
         if (!arg) throw new Error('Malformed proof-tree argument: '+name);
         commands.lastIndex=arg.end;
+        if (name==='exploreranchor') {
+          const candidate=arg.content.trim();
+          anchor=/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(candidate)?candidate:'';
+          continue;
+        }
         if (name==='RightLabel'||name==='RL') {label=arg.content;continue;}
         if (name==='LeftLabel'||name==='LL') {leftLabel=arg.content;continue;}
         if (name==='AxiomC') {
-          nodes.push({formula:arg.content,children:[],leaf:true});label=leftLabel='';continue;
+          nodes.push({formula:arg.content,children:[],leaf:true,anchor});label=leftLabel=anchor='';continue;
         }
         const n=arity[name];
         if (!n||nodes.length<n) throw new Error('Disconnected or malformed proof tree');
         nodes.push({formula:arg.content,children:nodes.splice(-n,n),leaf:false,
-                    label,leftLabel,line});label=leftLabel='';line='solid';
+                    label,leftLabel,line,anchor});label=leftLabel=anchor='';line='solid';
       }
       if (nodes.length!==1) throw new Error('Malformed proof tree: '+nodes.length+' roots');
       return nodes[0];
@@ -597,6 +602,7 @@
     async function proofBranch(node) {
       const container=document.createElement('span');
       container.className='pe-node'+(node.leaf?' pe-leaf':'');
+      if (node.anchor) container.dataset.peAnchor=node.anchor;
       if (node.children.length) {
         const premises=document.createElement('span');premises.className='pe-premises';
         for (const child of node.children) premises.append(await proofBranch(child));
@@ -766,6 +772,9 @@
       contractAll.disabled = source === initialSource;
       count.textContent = `${history.length} action${history.length === 1 ? '' : 's'}`;
       showProvenance();
+      // Optional presentation modules may observe a successful redraw.
+      // No commentary metadata participates in the mathematical expansion.
+      stage.dispatchEvent(new CustomEvent('stch:proof-rendered', {bubbles:true}));
     }
 
     async function change(next, revert = false, origin = null, resetOrigins = false) {

@@ -211,6 +211,7 @@
   const originalPageURL = () => {
     const url = new URL(window.location.href);
     url.searchParams.delete(PARAM);
+    url.searchParams.delete('proof-guide');
     return url;
   };
 
@@ -436,6 +437,7 @@
       if (destination.origin === location.origin &&
           destination.pathname === location.pathname) {
         destination.searchParams.delete(PARAM);
+        destination.searchParams.delete('proof-guide');
         event.preventDefault();
         location.assign(destination.href);
       }

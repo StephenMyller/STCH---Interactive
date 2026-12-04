@@ -234,6 +234,7 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
     \RightLabel{1}
     \UnaryInfC{\(a\in A\)}
     %
+    \exploreranchor{mi-subclass-left}
     \RightLabel{\(\subseteq\)-E}
     \BinaryInfC{\(a\in B\)}
     \RightLabel{\(\to\)-I, 1}
@@ -245,6 +246,7 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
     \RightLabel{2}
     \UnaryInfC{\(a\in B\)}
     %
+    \exploreranchor{mi-subclass-right}
     \RightLabel{\(\subseteq\)-E}
     \BinaryInfC{\(a\in A\)}
     \RightLabel{\(\to\)-I, 2}
@@ -254,6 +256,7 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
     \BinaryInfC{\(a\in A\leftrightarrow a\in B\)}
     \RightLabel{\(\forall\)-I}
     \UnaryInfC{\(\forall x(x\in A\leftrightarrow x\in B)\)}
+    \exploreranchor{mi-extensionality}
     \RightLabel{\(\mathrm{Ext}\)}
     \UnaryInfC{\(A=B\)}
 \end{prooftree}
@@ -264,10 +267,52 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
 \begin{prooftree}
     \AxiomC{\(A\subseteq B\)}
     \AxiomC{\(B\subseteq A\)}
+    \exploreranchor{mi-root}
     \RightLabel{\(\mathrm{MI}\)}
     \BinaryInfC{\(A=B\)}
 \end{prooftree}
 \end{explorerderivation}
+
+\begin{explorercommentary}{mutual-inclusion}
+    \begin{explorerstep}[expand]{mi-root}{A familiar inference}
+        To establish \(A=B\), we may show separately that
+        \(A\subseteq B\) and \(B\subseteq A\). There is presumably
+        little about this inference that strikes you as mysterious.
+        Nevertheless, quite a bit goes into it, logically speaking.
+        Expand MI (Mutual Inclusion) by clicking on the \(\oplus\)
+        beside the rule label.
+    \end{explorerstep}
+
+    \begin{explorerstep}[expand]{mi-subclass-left}{The two directions}
+        Notice the symmetry of the two branches. In each, we make
+        use of one of our subclasshood premises to establish an
+        implication. Taken together, these establish that an arbitrary
+        object belongs to \(A\) if and only if it belongs to \(B\).
+
+        Both applications of Subclass Elimination (\(\subseteq\)-E)
+        are themselves derived inferences. Expand the highlighted one.
+    \end{explorerstep}
+
+    \begin{explorerstep}{subset-e-definition}{Looking a little closer}
+        Here we have reached the definition of subclasshood. The
+        remaining reasoning within this application of Subclass
+        Elimination consists of elementary inferences of predicate
+        logic. You can expand the corresponding application on the
+        other branch as well; its justification is the same, with
+        the roles of the two classes interchanged.
+    \end{explorerstep}
+
+    \begin{explorerstep}[dependencies]{mi-extensionality}{Where set theory enters}
+        Up to the final inference, we have established that the two
+        classes have precisely the same members. Their identity,
+        however, requires the Axiom of Extensionality. It is the only
+        non-logical axiom on which this particular argument depends.
+
+        The Dependencies panel records the foundational dependencies
+        of the authored proof, irrespective of how much of the proof
+        we have actually expanded.
+    \end{explorerstep}
+\end{explorercommentary}
 
 Unlike the derived subclass rules introduced earlier, Mutual Inclusion (\(\mathrm{MI}\)) depends on a non-logical axiom: Extensionality.
 
