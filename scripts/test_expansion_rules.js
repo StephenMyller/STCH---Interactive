@@ -6,6 +6,7 @@ const out=loadEngine();
 const data=JSON.parse(read('assets/proof-rules.json'));
 const rules=Object.values(data.rules),props=data.propositions;
 const fixtures=[
+  {"id":"rule:set-I","name":"defined Russell subclass term","source":"\\AxiomC{\\(R_A\\in A\\)}\n\\RightLabel{Set-I}\n\\UnaryInfC{\\(\\Set(R_A)\\)}"},
   {
     "id": "rule:uniqueness-intro:atmost-intro",
     "name": "two discharged instances",
@@ -119,6 +120,9 @@ const rejects=[
     "source": "\\AxiomC{\\(\\forall_S u(u\\in A\\leftrightarrow u\\in u)\\)}\n\\RightLabel{\\(\\mathrm{CB}{=}\\text{-I}\\)}\n\\UnaryInfC{\\(A=\\{x\\mid x\\in u\\}\\)}"
   }
 ];
+// Named class terms are not eigenvariables and their free parameter must
+// not be captured by an existing quantifier.
+assert.throws(()=>out.substituteFormula('\\(\\forall A(a\\in A)\\)',{a:'R_A'}),/captured/);
 const failures=[];
 let tested=0;
 // Ordinary rules use their actual authored schema. Scope-sensitive rules

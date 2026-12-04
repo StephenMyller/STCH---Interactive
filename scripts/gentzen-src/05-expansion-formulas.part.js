@@ -131,7 +131,10 @@
         // conservatively rejected until a full binder-aware parser exists.
         const termCapture=term && term.includes(after) &&
           general?.binder!==after;
-        if (mapped === after || termCapture) {
+        const namedTokens = mapped!==variable ? builderTokens(mapped) : [];
+        const named = namedClassTermAt(namedTokens);
+        const namedCapture = named && named.length===namedTokens.length && named.parameter===after;
+        if (mapped === after || termCapture || namedCapture) {
           throw new Error(`Unsafe proof substitution: ${variable} would be captured by bound ${after}`);
         }
       }

@@ -212,7 +212,7 @@ if(process.argv.includes('--corpus')) {
   const {performance}=require('node:perf_hooks');
   const fs=require('node:fs');
   const discoveryMs=[],rewriteMs=[];
-  let checked=0,steps=0,maxSourceChars=0;
+  let checked=0,steps=0,maxSourceChars=0,authoredOccurrences=0;
   const kinds=new Set();
   for(const id of Object.keys(manifest).sort()){
     let source=sources.get(id);
@@ -226,6 +226,19 @@ if(process.argv.includes('--corpus')) {
       const discoveryStart=performance.now();
       const candidates=out.allApplications(source,rules,props);
       discoveryMs.push(performance.now()-discoveryStart);
+      // A standalone rule fixture can pass while a particular authored
+      // occurrence silently lacks an expansion control. Audit both.
+      if(depth===0){
+        const matched=new Set(candidates.map(hit=>hit.labelStart));
+        for(const inference of parsed.inferences){
+          if(!inference.label)continue;
+          const label=inference.label.value;
+          const prop=out.referencedProposition(label);
+          if(!rules.some(rule=>out.applicationLabel(rule,label)) && !(prop&&props[prop]))continue;
+          authoredOccurrences++;
+          assert(matched.has(inference.label.start),id+': registered inference has no expansion: '+label+' → '+inference.arg.content);
+        }
+      }
       if(!candidates.length)break;
       let next=null;
       for(const hit of candidates.slice().reverse()){
@@ -260,6 +273,7 @@ if(process.argv.includes('--corpus')) {
     node:process.version,proofs:sources.size,ruleVariants:rules.length,
     propositions:Object.keys(props).length,expansionCandidates:checked,recursiveSteps:steps,
     maxSourceChars,discovery:stats(discoveryMs),expansion:stats(rewriteMs)};
+  console.log('AUTHORED OCCURRENCES: '+authoredOccurrences+' registered occurrences all expandable');
   fs.writeFileSync('expansion-benchmark.json',JSON.stringify(benchmark,null,2)+'\n');
   console.log('BENCHMARK '+JSON.stringify(benchmark));
   if(process.env.GITHUB_STEP_SUMMARY){
