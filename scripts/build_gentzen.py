@@ -69,29 +69,36 @@ def validate_commentary() -> None:
         source = re.sub(r"(?<!\\)%[^\n]*", "", source)
         anchors.extend(re.findall(r"\\exploreranchor\s*\{([^{}]*)\}", source))
         proofs.extend(re.findall(r"\\begin\{explorerderivation\}\s*\{([^{}]*)\}", source))
-        for key, body in re.findall(
-            r"\\begin\{explorercommentary\}\s*\{([^{}]*)\}(.*?)\\end\{explorercommentary\}",
+        for mode, key, body in re.findall(
+            r"\\begin\{explorercommentary\}\s*(?:\[([^\]]*)\])?\s*\{([^{}]*)\}(.*?)\\end\{explorercommentary\}",
             source, re.S,
         ):
             steps = re.findall(
                 r"\\begin\{explorerstep\}\s*(?:\[([^\]]*)\])?\s*\{([^{}]*)\}", body
             )
-            guides.append((key, steps))
+            guides.append((mode or "notes", key, steps))
     warnings = []
     for key, count in Counter(anchors).items():
         if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]*", key) or count != 1:
             warnings.append(f"invalid or repeated authored anchor {key!r}")
-    for key, count in Counter(key for key, _ in guides).items():
+    for key, count in Counter(key for _, key, _ in guides).items():
         if count != 1 or proofs.count(key) != 1:
             warnings.append(f"ambiguous or missing full proof for commentary {key!r}")
-    for key, steps in guides:
+    for mode, key, steps in guides:
+        if mode not in ("notes", "guide"):
+            warnings.append(f"unknown commentary mode {mode!r} in {key!r}")
         if not steps:
             warnings.append(f"no commentary steps found for {key!r}")
         for action, anchor in steps:
-            if action not in ("", "none", "expand", "dependencies"):
+            if action not in ("", "none", "expand", "overview", "dependencies"):
                 warnings.append(f"unknown commentary action {action!r} in {key!r}")
-            if anchor != "-" and anchor not in anchors:
+            match = re.fullmatch(r"([a-zA-Z][a-zA-Z0-9_-]*)(?::([1-9][0-9]*))?", anchor)
+            if anchor != "-" and (not match or match.group(1) not in anchors):
                 warnings.append(f"unknown commentary anchor {anchor!r} in {key!r}")
+            if mode == "guide" and anchor == "-":
+                warnings.append(f"guided step requires a visible-state anchor in {key!r}")
+            if mode != "guide" and match and match.group(2):
+                warnings.append(f"occurrence count is only used in guide mode in {key!r}")
     for warning in warnings:
         print("COMMENTARY WARNING: " + warning, file=sys.stderr)
     print(f"Commentary: {len(guides)} guide(s), {len(anchors)} authored anchor(s), "

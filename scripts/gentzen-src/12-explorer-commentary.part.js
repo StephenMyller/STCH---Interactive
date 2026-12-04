@@ -32,7 +32,18 @@
       align-self: center; margin: .45rem auto .65rem;
       box-shadow: none;
     }
-    .pe-commentary-panel[hidden], .pe-commentary-step[hidden] { display: none !important; }
+    .pe-commentary-panel[hidden], .pe-commentary-step[hidden],
+    .pe-commentary-controls[hidden], .pe-commentary-status[hidden] { display: none !important; }
+    .pe-commentary-guide { width: min(340px, calc(100% - 24px)); }
+    .pe-commentary-guide.pe-commentary-docked { width: min(560px, calc(100% - 24px)); }
+    .pe-commentary-guide .pe-commentary-body { padding-right: 1.05rem; }
+    .pe-commentary-guide .pe-commentary-body p:last-child { margin-bottom: .15rem; }
+    .proof-explorer-toolbar button.pe-commentary-deps {
+      outline: 2px solid #537da7; box-shadow: 0 0 0 3px #537da725;
+    }
+    html[data-book-theme="dark"] .proof-explorer-toolbar button.pe-commentary-deps {
+      outline-color: #9ec9f3; box-shadow: 0 0 0 3px #9ec9f326;
+    }
     .pe-commentary-inner { position: relative; }
     .pe-commentary-head { position: absolute; top: -.35rem; right: -.5rem; }
     .pe-commentary-title { display: none; }
@@ -62,9 +73,10 @@
     }
     .pe-commentary-status { font-size: .78rem; opacity: .75; margin: .3rem 0 0; }
     .pe-commentary-status:empty { display: none; }
-    /* A quiet highlight for the inspected formula, not a clickable affordance. */
-    .pe-node.pe-commentary-focus > .pe-step > .pe-conclusion,
-    .pe-node.pe-commentary-focus.pe-leaf > .pe-conclusion {
+    /* Formula highlights are reserved for ordinary commentary notes.
+       An expansion instruction highlights only the actual clickable link. */
+    .pe-node.pe-commentary-focus:not(.pe-commentary-expand) > .pe-step > .pe-conclusion,
+    .pe-node.pe-commentary-focus.pe-leaf:not(.pe-commentary-expand) > .pe-conclusion {
       background: #8ca5c821; outline: 1px solid #8195ac88; border-radius: .15rem;
     }
     .pe-node.pe-commentary-focus > .pe-step > .pe-rule-row > .pe-right-label {
@@ -104,6 +116,19 @@
   };
   const controllers = new WeakMap();
 
+  // Guided steps describe visible proof states, not a history of button clicks.
+  // Choose the latest authored state whose witness is present in the tree.
+  // Undo, contraction, expansion of either symmetric branch, and Expand All
+  // therefore all use the same transition rule.
+  function guideIndex(meta, count, previous) {
+    for (let i = meta.length - 1; i >= 0; i--) {
+      const m = meta[i];
+      if (m.anchor !== '-' && count(m.anchor) >= m.minimum) return i;
+    }
+    // A renderer fallback may expose no anchors at all.
+    return previous;
+  }
+
   function mount(stage) {
     const proof = stage.querySelector(':scope > .explorerderivation, :scope > .formalderivation');
     const id = proof && read(proof, '--explorer-id');
@@ -113,13 +138,14 @@
     if (sources.length !== 1) return null; // absent or ambiguous: leave viewer alone
     const notes = [...sources[0].querySelectorAll('.pe-commentary-step')];
     if (!notes.length) return null;
+    const guided = read(sources[0], '--pe-commentary-mode') === 'guide';
     const overlay = stage.closest('.proof-explorer-overlay');
     const toolbar = overlay?.querySelector('.proof-explorer-toolbar');
     const viewport = overlay?.querySelector('.proof-explorer-viewport');
     if (!overlay || !toolbar || !viewport) return null;
 
     const panel = document.createElement('aside');
-    panel.className = 'pe-commentary-panel';
+    panel.className = 'pe-commentary-panel' + (guided ? ' pe-commentary-guide' : '');
     panel.setAttribute('aria-label', 'Proof commentary');
     panel.hidden = true;
     const inner = document.createElement('div'); inner.className = 'pe-commentary-inner';
@@ -130,17 +156,18 @@
     const controls = document.createElement('div'); controls.className = 'pe-commentary-controls';
     const status = document.createElement('p'); status.className = 'pe-commentary-status';
     status.setAttribute('role', 'status');
-    let index = 0, priorTarget = false;
+    let index = 0;
     let positionFrame = 0, allowUndock = false;
 
     const meta = notes.map((note, i) => {
-      const anchor = read(note, '--pe-note-anchor');
+      const [anchor, minimumText] = read(note, '--pe-note-anchor').split(':');
+      const minimum = Number(minimumText || 1);
       const action = read(note, '--pe-note-action');
       const opt = document.createElement('option');
       opt.value = String(i);
       opt.textContent = (i+1) + '/' + notes.length + ' · ' + (note.querySelector('.pe-commentary-title')?.textContent.trim() || 'Note');
       select.append(opt);
-      return {anchor, action};
+      return {anchor, action, minimum: Number.isSafeInteger(minimum) && minimum > 0 ? minimum : 1};
     });
     function targets(anchor) {
       if (!anchor || anchor === '-') return [];
@@ -153,6 +180,7 @@
     const deps = () => toolbar.querySelector('button[aria-label="Toggle theorem dependencies"]');
     function clearHighlights() {
       stage.querySelectorAll('.pe-commentary-focus, .pe-commentary-expand').forEach(node => node.classList.remove('pe-commentary-focus','pe-commentary-expand'));
+      deps()?.classList.remove('pe-commentary-deps');
     }
     function resize() {
       requestAnimationFrame(() => {
@@ -167,17 +195,39 @@
       if (panel.hidden) return;
       const docked = panel.classList.contains('pe-commentary-docked');
       if (docked && !reconsiderDock) return;
-      const nodes = targets(meta[index].anchor);
+      const m = meta[index];
+      const nodes = targets(m.anchor);
       const tree = stage.querySelector('.pe-tree');
       const target = nodes.length === 1
-        ? (nodes[0].querySelector(':scope > .pe-step, :scope > .pe-conclusion') || nodes[0])
+        ? (m.action === 'expand' ? expansionLink(nodes[0]) :
+            (nodes[0].querySelector(':scope > .pe-step, :scope > .pe-conclusion') || nodes[0]))
         : null;
       const dock = () => {
         if (panel.classList.contains('pe-commentary-docked')) return;
         panel.classList.add('pe-commentary-docked');
         resize();
       };
-      if (!tree || !target || viewport.clientWidth < 760) { dock(); return; }
+      // The final guide note is about a toolbar control, not a formula.
+      if (m.action === 'dependencies' && deps()) {
+        panel.classList.remove('pe-commentary-docked');
+        panel.style.left = '0px'; panel.style.top = '0px';
+        const o = overlay.getBoundingClientRect();
+        const b = panel.getBoundingClientRect();
+        const t = deps().getBoundingClientRect();
+        const bar = toolbar.getBoundingClientRect();
+        const x = Math.max(o.left+12, Math.min(t.right-b.width, o.right-12-b.width));
+        const y = Math.max(t.bottom, bar.bottom)+8;
+        if (y+b.height <= o.bottom-12) {
+          panel.style.left = (x-o.left)+'px';
+          panel.style.top = (y-o.top)+'px';
+          if (docked) stage.proofExplorerSyncLines?.();
+          return;
+        }
+        dock(); return;
+      }
+      if (m.action === 'overview' || !tree || !target || viewport.clientWidth < 760) {
+        dock(); return;
+      }
       // Measure the floating card at its true width, before choosing a location.
       panel.classList.remove('pe-commentary-docked');
       panel.style.left = '0px'; panel.style.top = '0px';
@@ -240,7 +290,6 @@
     }
     function choose(i) {
       index = Math.max(0, Math.min(notes.length - 1, i));
-      priorTarget = false;
       refresh(false);
       schedulePosition(true);
     }
@@ -257,15 +306,6 @@
       const b = n.getBoundingClientRect(), v = viewport.getBoundingClientRect();
       stage.proofExplorerPanBy?.(v.left+v.width/2-(b.left+b.width/2), v.top+v.height/2-(b.top+b.height/2));
     });
-    const action = button('Expand ⊕', () => {
-      const m = meta[index], found = targets(m.anchor);
-      if (m.action === 'expand' && found.length === 1) expansionLink(found[0])?.click();
-      if (m.action === 'dependencies') {
-        const control = deps();
-        if (control?.getAttribute('aria-expanded') === 'false') control.click();
-      }
-    });
-    action.className = 'pe-commentary-action';
     const close = button('×', () => setOpen(false));
     close.className = 'pe-commentary-close';
     close.setAttribute('aria-label','Close commentary');
@@ -276,29 +316,28 @@
     function refresh(redrawn) {
       clearHighlights();
       if (panel.hidden) return;
-      let m = meta[index], found = targets(m.anchor);
-      // Advance only after the highlighted expandable inference disappears
-      // and the next authored anchor actually becomes visible. Undo,
-      // contraction, failed expansion and unrelated clicks do not force a step.
-      if (redrawn && priorTarget && m.action === 'expand' && !found.length &&
-          index+1 < notes.length && targets(meta[index+1].anchor).length) {
-        index++; m = meta[index]; found = targets(m.anchor);
+      // For ordinary commentary, preserve independent note selection.
+      // For guides, derive the active note from the current proof tree.
+      if (guided) index = guideIndex(meta, anchor => targets(anchor).length, index);
+      const m = meta[index], found = targets(m.anchor);
+      if (m.action === 'dependencies') {
+        if (deps()?.getAttribute('aria-expanded') !== 'true') deps()?.classList.add('pe-commentary-deps');
+      } else if (m.action === 'expand') {
+        found.forEach(node => {
+          if (expansionLink(node)) node.classList.add('pe-commentary-expand');
+        });
+      } else if (m.action !== 'overview' && !guided) {
+        found.forEach(node => node.classList.add('pe-commentary-focus'));
       }
-      found.forEach(node => {
-        node.classList.add('pe-commentary-focus');
-        if (m.action === 'expand' && expansionLink(node)) node.classList.add('pe-commentary-expand');
-      });
       notes.forEach((note,i) => {note.hidden = i !== index;});
       select.value = String(index);
       previous.disabled = index === 0;
       next.textContent = index === notes.length-1 ? 'Finish' : 'Next →';
-      locate.disabled = found.length !== 1;
+      locate.disabled = found.length !== 1 || ['overview','dependencies'].includes(m.action);
       const link = found.length === 1 && expansionLink(found[0]);
-      action.hidden = !['expand','dependencies'].includes(m.action);
-      action.textContent = m.action === 'dependencies' ? 'Show dependencies' : 'Expand ⊕';
-      action.disabled = m.action === 'expand' ? !link : !deps();
-      priorTarget = Boolean(link);
-      status.textContent = !m.anchor || m.anchor === '-' ? '' :
+      controls.hidden = guided;
+      status.hidden = guided || ['overview','dependencies'].includes(m.action);
+      status.textContent = status.hidden || !m.anchor || m.anchor === '-' ? '' :
         found.length === 0 ? 'This part of the proof is not currently visible. Expand the relevant inference, or return to an earlier note.' :
         found.length > 1 ? 'This anchor occurs more than once in the current tree. Each occurrence is highlighted; choose an occurrence directly.' :
         m.action === 'expand' && !link ? 'No registered expansion is currently available at this inference.' : '';
@@ -308,10 +347,16 @@
     head.append(close);
     // Move the existing Lwarp HTML, rather than copying MathJax SVGs and IDs.
     notes.forEach(note => {note.hidden=true; content.append(note);});
-    controls.append(previous, select, next, locate, action);
+    controls.append(previous, select, next, locate);
     inner.append(head, content, status, controls); panel.append(inner);
     overlay.append(panel);
     (toolbar.querySelector('.pe-toolbar-actions .pe-toolbar-action-group:last-child') || toolbar).append(toggle);
+    // Opening the actual Dependencies control completes the guided tour.
+    // The panel then no longer obscures the dependency register.
+    deps()?.addEventListener('click', () => {
+      if (guided && !panel.hidden && meta[index].action === 'dependencies' &&
+          deps()?.getAttribute('aria-expanded') === 'true') setOpen(false);
+    });
     if (new URLSearchParams(location.search).get('proof-guide') === '1') {
       setOpen(true);
       requestAnimationFrame(() => toolbar.querySelector('button[aria-label="Fit proof to window"]')?.click());

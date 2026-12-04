@@ -93,4 +93,24 @@ check(a4.filter(x=>x==='subset-e-definition').length===2&&a4.includes('mi-extens
   'Repeated rule copies preserve shared anchor');
 check(anchors(out.parseLayoutTree(initial.replace(/\\exploreranchor\{[^{}]*\}/g,''))).length===0,
   'Unannotated trees remain unannotated');
-console.log('All commentary expansion checks passed.');
+// The guide follows the rendered proof state in either direction.
+const commentary = read('scripts/gentzen-src/12-explorer-commentary.part.js');
+const guideStart = commentary.indexOf('  function guideIndex(');
+const guideEnd = commentary.indexOf('\n  function mount(',guideStart);
+assert(guideStart >= 0 && guideEnd > guideStart,'Cannot locate guide state function');
+const guideIndex = new Function(commentary.slice(guideStart,guideEnd)+'\nreturn guideIndex;')();
+const steps = [
+  {anchor:'mi-root',minimum:1},
+  {anchor:'mi-subclass-left',minimum:1},
+  {anchor:'subset-e-definition',minimum:1},
+  {anchor:'subset-e-definition',minimum:2}
+];
+const guideAt = (list,prev) => guideIndex(steps,anchor => list.filter(x=>x===anchor).length,prev);
+check(guideAt(anchors(a),3)===0,'Contract all resets guide from final stage');
+check(guideAt(a2,3)===1,'Undo to MI justification resets guide');
+check(guideAt(a3,1)===2,'Either nested expansion reaches overview');
+const expRight = out.expandWithForwarding(expansion,hits[1].id,rules,props).source;
+check(guideAt(anchors(out.parseLayoutTree(expRight)),1)===2,'Right branch first also reaches overview');
+check(guideAt(a4,2)===3,'Both expansions reach Dependencies note');
+check(guideAt(a3,3)===2,'Undo from Dependencies restores overview');
+console.log('All commentary expansion and guide-state checks passed.');

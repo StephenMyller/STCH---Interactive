@@ -3,8 +3,8 @@
 Commentary is optional and web-only. It does not change mathematical
 inferences or the calculation of deductive dependencies.
 
-Give an authored inference a unique anchor **immediately before its
-RightLabel (or before AxiomC for a leaf)**:
+Give an authored inference a unique anchor immediately before its
+RightLabel (or before AxiomC for a leaf):
 
     \exploreranchor{my-proof-interesting-step}
     \RightLabel{\(\mathrm{Ext}\)}
@@ -12,7 +12,8 @@ RightLabel (or before AxiomC for a leaf)**:
 
 Use stable, unique names consisting of ASCII letters, digits, hyphens and
 underscores, beginning with a letter. Anchors are inert in TeX and MathJax.
-The custom Explorer renderer recognizes them as metadata.
+
+## Ordinary commentary
 
 Place the following alongside a named full explorerderivation (not inside
 its prooftree):
@@ -24,25 +25,45 @@ its prooftree):
     \end{explorercommentary}
 
 The identifier must match the full explorerderivation identifier.
-Each note can be selected independently or read in order. Optional actions:
+Each note can be selected independently or read in order. The default
+action highlights the anchored formula; use "-" for a general note.
+An optional [expand] action highlights only the actual clickable expansion
+symbol. Expansion is always performed in the tree, not via a second button.
+An [overview] note does not highlight any inference, and [dependencies]
+points to the actual Dependencies control.
 
-    \begin{explorerstep}[expand]{my-anchor}{Title}
-        ...
-    \end{explorerstep}
-    \begin{explorerstep}[dependencies]{my-anchor}{Title}
-        ...
-    \end{explorerstep}
+## Interactive guides
 
-Use "-" instead of an anchor for a general note. A guide can refer to anchors
-in a registered rule justification that become visible only after expansion.
-The expansion action uses the ordinary clickable expansion link. The guide
-advances automatically only when the current expandable anchor disappears and
-the next anchor is visible. Previous/Next do not undo or force proof actions.
+Use the optional [guide] mode for a tutorial that responds to the current
+proof state. Give each step a witness anchor. The last step whose witness is
+present in the visible proof is displayed; contraction and undo naturally
+return to earlier steps. In this mode there is no note selector, navigation
+footer, or missing-anchor diagnostic. For example:
+
+    \begin{explorercommentary}[guide]{my-proof-id}
+        \begin{explorerstep}[expand]{my-root}{Start}
+            Click the highlighted expansion symbol.
+        \end{explorerstep}
+        \begin{explorerstep}[overview]{my-definition}{Further exploration}
+            General observations without highlighting a formula.
+        \end{explorerstep}
+        \begin{explorerstep}[dependencies]{my-definition:2}{Dependencies}
+            Click Dependencies.
+        \end{explorerstep}
+    \end{explorercommentary}
+
+The suffix ":2" means that the witness must occur at least twice in the
+current tree (e.g. two expanded instances of the same registered rule).
+Guide authors must arrange witness conditions in progression order.
+Overview witnesses determine state without any visual highlight.
+Dependencies notes are positioned under the toolbar control and the guide
+closes when the reader opens the dependency panel. Closing a guide does
+not change the proof; reopening it synchronizes to the current state.
 
 Commentary is closed by default. A link using the existing proof-explorer
 query parameter plus &proof-guide=1 opens it automatically.
 
-## Boundaries of this first implementation
+## Boundaries of this implementation
 
 * Anchor metadata is supported in full authored Explorer trees and ordinary
   registered TeX templates that preserve the authored tree. Special rules
@@ -50,9 +71,9 @@ query parameter plus &proof-guide=1 opens it automatically.
   anchor support. Anchors removed with an expanded inference disappear; its
   justification can have new anchors.
 * A registered justification can occur more than once. All instances of
-  a matching named anchor are highlighted, but the action and Locate controls
-  require a unique occurrence. Notes do not yet have instance-qualified
-  selectors or automatic variable substitution in their prose.
+  a matching named anchor are highlighted, but Locate requires a unique
+  occurrence. Notes do not yet have instance-qualified selectors or
+  automatic variable substitution in their prose.
 * If the custom proof renderer falls back to MathJax, the commentary can
   still be read, but its targets may not be visible.
 * The build reports commentary authoring warnings without blocking the
@@ -69,4 +90,4 @@ sections and the landing-page link.
 
 The note is shown in a small floating card in available space near its
 anchor, or in a compact dock below the canvas when space is insufficient.
-Step titles are used in the note selector, not repeated in the note body.
+Step titles are used in the ordinary note selector, not repeated in the note body.

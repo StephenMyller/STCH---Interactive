@@ -273,29 +273,31 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
 \end{prooftree}
 \end{explorerderivation}
 
-\begin{explorercommentary}{mutual-inclusion}
+\begin{explorercommentary}[guide]{mutual-inclusion}
     \begin{explorerstep}[expand]{mi-root}{Mutual Inclusion}
         The Proof Explorer allows you to inspect the justification
-        of an inference. Try it here by clicking on the highlighted
+        of an inference. Try clicking on the highlighted
         \(\oplus\) beside MI (Mutual Inclusion).
     \end{explorerstep}
 
     \begin{explorerstep}[expand]{mi-subclass-left}{Further expansion}
-        We now see the justification of Mutual Inclusion.
-        Both applications of Subclass Elimination
-        (\(\subseteq\)-E) are themselves derived inferences.
-        Try expanding the highlighted one.
+        The labels beside the inference lines indicate the rules
+        employed. The two inferences labelled \(\subseteq\)-E
+        are applications of Subclass Elimination. Like MI, this
+        rule has a justification of its own. Click the highlighted
+        \(\oplus\) to inspect it.
     \end{explorerstep}
 
-    \begin{explorerstep}{subset-e-definition}{Definition of subclasshood}
-        We have reached the definition of subclasshood and
-        elementary rules of predicate logic. You can expand the
-        other application as well, or use Undo expansion to return
-        to an earlier state of the proof.
+    \begin{explorerstep}[overview]{subset-e-definition}{Further exploration}
+        The definition of subclasshood and the elementary rules
+        of predicate logic now suffice. Try expanding the other
+        occurrence of \(\subseteq\)-E as well.
+        Undo expansion reverses the last expansion; Contract all
+        returns you to the original inference.
     \end{explorerstep}
 
-    \begin{explorerstep}[dependencies]{mi-extensionality}{Deductive dependencies}
-        The Dependencies panel shows which axioms enter into this
+    \begin{explorerstep}[dependencies]{subset-e-definition:2}{Deductive dependencies}
+        Click Dependencies to see which axioms enter into this
         particular proof. Here, there is just one: Extensionality.
         The dependencies are the same however far you choose to
         expand the proof.

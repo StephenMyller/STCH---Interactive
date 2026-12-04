@@ -254,14 +254,16 @@
 % Optional, web-only commentary for a full Proof Explorer derivation.
 % An anchor is presentation metadata, not an inference or a formula.
 \newcommand{\exploreranchor}[1]{}
-\NewDocumentEnvironment{explorercommentary}{m +b}{%
+\NewDocumentEnvironment{explorercommentary}{O{notes} m +b}{%
     \ifbool{warpingHTML}{%
-        \begin{BlockClass}[display: none; --pe-commentary-id: #1;]{pe-commentary-source}%
-            #2%
+        \begin{BlockClass}[display: none; --pe-commentary-id: #2; --pe-commentary-mode: #1;]{pe-commentary-source}%
+            #3%
         \end{BlockClass}%
     }{}%
 }{}
-% Optional action: none, expand, or dependencies. Use "-" for no anchor.
+% Optional action: none, expand, overview, or dependencies.
+% In a guide, an anchor may specify an occurrence count (e.g. anchor:2).
+% Use "-" for no anchor.
 \NewDocumentEnvironment{explorerstep}{O{none} m m +b}{%
     \begin{BlockClass}[--pe-note-action: #1; --pe-note-anchor: #2;]{pe-commentary-step}%
         \begin{BlockClass}{pe-commentary-title}#3\end{BlockClass}%
