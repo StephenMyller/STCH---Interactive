@@ -409,8 +409,14 @@
       tokens[0] === '\\forall' && tokens[1] === '_' && tokens[2] === 'S' ? 3 : 0;
     if (!prefix || !BINDER_VAR.test(tokens[prefix] || '')) return null;
     const binder = tokens[prefix];
-    if (builderTokens(identity.witness).includes(binder) ||
-        builderTokens(identity.term).includes(binder)) return null;
+    if (builderTokens(identity.witness).includes(binder)) return null;
+    // The specification variable is allowed to be the builder's own bound
+    // variable. In A={x|phi(x)}, the x inside that general builder is bound,
+    // not a free parameter that the specification quantifier can capture.
+    // For other variables (and bounded builders, whose domain may contain
+    // parameters) retain the conservative rejection of possible capture.
+    const general = parseGeneralBuilder(builderTokens(identity.term));
+    if (builderTokens(identity.term).includes(binder) && general?.binder!==binder) return null;
     const pair = builderSplitBiconditional(tokens.slice(prefix + 1));
     const membership = pair && builderSplitBinary(pair[0], '\\in');
     if (!membership || membership[0].length !== 1 ||

@@ -409,6 +409,18 @@ Since transitivity is a general property of subclasshood, we can now treat it as
 
 This final rule allows us to pass directly from $A\subseteq B$ and $B\subseteq C$ to $A\subseteq C$. Its justification is precisely the proposition we have just established. Once again, what was initially a sequence of separate inferences becomes a single, reusable step of mathematical reasoning.
 
+% proof-explorer-expansion: rule:subset-trans; vars=A,B,C
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{\(A\subseteq B\)}
+    \AxiomC{\(B\subseteq C\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(A\subseteq B\land B\subseteq C\)}
+    \RightLabel{P\ref{prop:subclasshood-transitive}}
+    \UnaryInfC{\(A\subseteq C\)}
+\end{prooftree}
+\end{formalderivation}
+
 
 \nbgpara{16}{}
 There is one final consequence of our definition of subclasshood that we can establish without introducing any set-theoretic axioms. If two classes are identical, then they must have exactly the same members. Consequently, each must be a subclass of the other.

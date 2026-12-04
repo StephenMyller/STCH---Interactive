@@ -175,6 +175,45 @@ checkThrows(()=>out.validateExpansion(initial,initialHit,'outside'+expansion),
   'Modification outside inference span rejected');
 check(out.validateExpansion(initial,initialHit,expansion)===expansion,
   'Valid MI expansion preserved exactly');
+// Concrete identity applications, including the builder's own bound name.
+// These are intentionally independent of the guide and the corpus.
+if(process.argv.includes('--registry')){
+  const cbI='rule:class-builder-identity-intro',cbE='rule:class-builder-identity-elim';
+  const identity=String.raw`A=\{x\mid x=x\}`;
+  const spec=String.raw`\forall_S x(x\in A\leftrightarrow x=x)`;
+  const freshSpec=String.raw`\forall_S u(u\in A\leftrightarrow u=u)`;
+  const unary=(premise,conclusion,label)=>'\\AxiomC{\\('+premise+'\\)}\n\\RightLabel{'+label+'}\n\\UnaryInfC{\\('+conclusion+'\\)}';
+  for(const specification of [spec,freshSpec]){
+    for(const [id,premise,conclusion] of [[cbI,specification,identity],[cbE,identity,specification]]){
+      const rule=rules.find(r=>r.id===id);
+      assert(rule,'Missing registry rule '+id);
+      const source=unary(premise,conclusion,rule.label);
+      const hits=out.allApplications(source,rules,props);
+      check(hits.length===1&&hits[0].rule.id===id,id+' recognizes '+specification);
+      const expanded=out.expandWithForwarding(source,hits[0].id,rules,props).source;
+      check(out.scanProofInferences(expanded).roots[0].formula===out.scanProofInferences(source).roots[0].formula,
+        id+' preserves the conclusion');
+      check(expanded.includes(rule.lawLabel),id+' cites its actual defining principle');
+    }
+  }
+  const badIdentity=String.raw`A=\{x\mid x\in u\}`;
+  const badSpec=String.raw`\forall_S u(u\in A\leftrightarrow u\in u)`;
+  check(out.allApplications(unary(badSpec,badIdentity,rules.find(r=>r.id===cbI).label),rules,props).length===0,
+    'CB identity rejects capture of a free builder parameter');
+  const trans=rules.find(r=>r.id==='rule:subset-trans');
+  assert(trans,'Subclass Transitivity not registered');
+  const transSource=String.raw`\AxiomC{\(A\subseteq B\)}
+\AxiomC{\(B\subseteq C\)}
+\RightLabel{\(\subseteq\)-Trans}
+\BinaryInfC{\(A\subseteq C\)}`;
+  const transHit=out.allApplications(transSource,rules,props).find(h=>h.rule.id===trans.id);
+  check(!!transHit,'Subclass transitivity is expandable');
+  const transExpansion=out.expandWithForwarding(transSource,transHit.id,rules,props).source;
+  check(transExpansion.includes('prop:subclasshood-transitive'),'Subclass transitivity cites its authored proposition');
+  check(out.allApplications(transExpansion,rules,props).some(h=>h.type==='proposition'&&h.proposition.id==='prop:subclasshood-transitive'),
+    'Subclass transitivity proposition expands recursively');
+}
+
 // Cover all complete authored proofs from the exact published HTML and
 // reference-aware registry. Every advertised expansion at the current
 // state must succeed; follow a bounded deterministic recursive path.
