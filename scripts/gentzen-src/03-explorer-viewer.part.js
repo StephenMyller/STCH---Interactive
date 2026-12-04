@@ -138,12 +138,18 @@
     .pe-toolbar-mainline .proof-explorer-title { margin-right: 0; }
     .pe-current-result { font-size: .98rem; font-weight: 600; line-height: 1.3;
       overflow-wrap: anywhere; }
-    .pe-toolbar-actions { justify-content: space-between; }
-    .pe-toolbar-action-group { display: inline-flex; gap: .35rem; align-items: center; }
+    .pe-toolbar-actions { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+      gap: .7rem; }
+    .pe-toolbar-action-group { display: inline-flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
+    .pe-toolbar-expansion-group { justify-self: start; }
+    .pe-toolbar-navigation-group { justify-self: center; }
+    .pe-toolbar-dependency-group { justify-self: end; justify-content: flex-end; }
+    @media (max-width: 900px) {
+      .pe-toolbar-actions { display: flex; justify-content: space-between; }
+    }
     .pe-toolbar-status { min-height: 1.1em; font-size: .85rem; opacity: .75; }
     .pe-toolbar-status .proof-explorer-expansion-note,
     .pe-toolbar-status .proof-explorer-provenance { font-size: inherit; margin: 0; }
-    .pe-expanded-count { font-size: .78rem; opacity: .7; margin-left: .4rem; }
     .pe-workspace { display: flex; flex: 1 1 auto; min-height: 0; }
     .pe-workspace > .proof-explorer-viewport { flex: 1 1 auto; min-width: 0; }
     .pe-dependency-panel { box-sizing: border-box; width: 325px; min-width: 250px;

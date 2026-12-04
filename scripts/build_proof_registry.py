@@ -151,7 +151,11 @@ def rule_formula_metavariables(tex: str) -> str:
 
 def label_key(label: str | None) -> str:
     """Compare labels independent of math-mode and uniqueness typography."""
-    return canonical_uniqueness(label_projection(label or '')[0])
+    key = canonical_uniqueness(label_projection(label or '')[0])
+    cb = re.sub(r'\\(?:mathrm|text)\{([^{}]*)\}', r'\1', key)
+    cb = re.sub(r'\{(\\in|=)\}', r'\1', cb)
+    cb = re.sub(r'_\{([12])\}', r'_\1', cb)
+    return cb if re.fullmatch(r'B?CB(?:\\in|=)-(?:I|E)(?:_[12])?', cb) else key
 
 
 def rewrite_label_tokens(label: str, mapping: dict[str, str]) -> str:
@@ -923,10 +927,9 @@ def builder_schema(tree: str, mode: str, location: str):
         if len(root['children']) != expected or any(n['children'] for n in root['children']):
             error(f'{location}: bounded-builder rule must have {expected} premise(s)')
         label = label_key(root['label'])
-        if r'\mathrm{BCB}' not in label or r'\in' not in label or ('-I' if mode == 'bounded-i' else '-E') not in label:
-            # The author may write \text{-I} and \text{-E}_1 inside math mode.
-            if r'\mathrm{BCB}' not in label or r'\in' not in label or (r'\text{-I}' if mode == 'bounded-i' else r'\text{-E}') not in label:
-                error(f'{location}: unexpected bounded builder label {root["label"]!r}')
+        expected_label = r'BCB\in-' + {'bounded-i': 'I', 'bounded-e1': 'E_1', 'bounded-e2': 'E_2'}[mode]
+        if label != expected_label:
+            error(f'{location}: unexpected bounded builder label {root["label"]!r}')
         conclusion = canon(root['formula'])
         premises = [canon(n['formula']) for n in root['children']]
         if mode == 'bounded-i':
@@ -943,8 +946,7 @@ def builder_schema(tree: str, mode: str, location: str):
     label = label_key(root["label"])
     expected = 'I' if mode.endswith('-i') else 'E'
     operator = r'\in' if is_membership else '='
-    if (r'\mathrm{CB}' not in label or operator not in label or
-            (r'\text{-' + expected + '}' not in label)):
+    if label != 'CB' + operator + '-' + expected:
         error(f"{location}: incorrect CB label {root['label']!r}")
     all_formulas = [root['formula']] + [node['formula'] for node in root['children']]
     if is_membership:
@@ -988,8 +990,7 @@ def builder_justification(tree: str, mode: str, location: str):
     if mode.startswith('bounded-'):
         if not any(r'\ref{def:bounded-class-builder-notation}' in (label or '') for label in labels):
             error(f'{location}: bounded rule must unfold bounded notation')
-        needed = r'\mathrm{CB}'
-        if not any(needed in (label or '') for label in labels):
+        if not any(label_key(label) in (r'CB\in-I', r'CB\in-E') for label in labels):
             error(f'{location}: bounded rule must invoke a general CB rule')
         return None, None
     # Identity introduction and elimination now follow defining implications.

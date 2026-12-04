@@ -234,7 +234,11 @@ if(process.argv.includes('--corpus')) {
           if(!inference.label)continue;
           const label=inference.label.value;
           const prop=out.referencedProposition(label);
-          if(!rules.some(rule=>out.applicationLabel(rule,label)) && !(prop&&props[prop]))continue;
+          // Independently identify CB-family labels so a broken matcher
+          // cannot silently exclude these from the coverage audit.
+          const isBuilderLabel=/(?:^|[^A-Za-z])B?CB(?:[^A-Za-z]|$)/.test(label) &&
+            /\\in|=/.test(label) && /-[IE]/.test(label);
+          if(!isBuilderLabel && !rules.some(rule=>out.applicationLabel(rule,label)) && !(prop&&props[prop]))continue;
           authoredOccurrences++;
           assert(matched.has(inference.label.start),id+': registered inference has no expansion: '+label+' → '+inference.arg.content);
         }

@@ -566,7 +566,7 @@
     else controls.append(previous, select, next, locate);
     inner.append(head, content, status, controls); panel.append(inner);
     overlay.append(panel);
-    (toolbar.querySelector('.pe-toolbar-actions .pe-toolbar-action-group:last-child') || toolbar).append(toggle);
+    (toolbar.querySelector('.pe-toolbar-dependency-group') || toolbar).append(toggle);
     // The actual dependency panel is the last action in the guide.
     // Present the authored concluding note rather than abruptly dismissing it.
     deps()?.addEventListener('click', () => {

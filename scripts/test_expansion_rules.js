@@ -6,6 +6,11 @@ const out=loadEngine();
 const data=JSON.parse(read('assets/proof-rules.json'));
 const rules=Object.values(data.rules),props=data.propositions;
 const fixtures=[
+  {"id":"rule:class-builder-membership-intro","name":"explicit authored spelling CB$\\in$-I","source":"\\AxiomC{\\(\\Set(a)\\)}\n\\AxiomC{\\(a=a\\)}\n\\RightLabel{CB$\\in$-I}\n\\BinaryInfC{\\(a\\in\\{x\\mid x=x\\}\\)}"},
+  {"id":"rule:class-builder-membership-intro","name":"explicit authored spelling CB\\(\\in\\)-I","source":"\\AxiomC{\\(\\Set(a)\\)}\n\\AxiomC{\\(a=a\\)}\n\\RightLabel{CB\\(\\in\\)-I}\n\\BinaryInfC{\\(a\\in\\{x\\mid x=x\\}\\)}"},
+  {"id":"rule:class-builder-membership-intro","name":"explicit authored spelling \\(\\mathrm{CB}{\\in}\\text{-I}\\)","source":"\\AxiomC{\\(\\Set(a)\\)}\n\\AxiomC{\\(a=a\\)}\n\\RightLabel{\\(\\mathrm{CB}{\\in}\\text{-I}\\)}\n\\BinaryInfC{\\(a\\in\\{x\\mid x=x\\}\\)}"},
+  {"id":"rule:bounded-class-builder-membership-intro","name":"Russell subclass witness and short label","source":"\\AxiomC{\\(R_A\\in A\\)}\n\\AxiomC{\\(R_A\\notin R_A\\)}\n\\RightLabel{BCB$\\in$-I}\n\\BinaryInfC{\\(R_A\\in\\{x\\in A\\mid x\\notin x\\}\\)}"},
+  {"id":"rule:bounded-class-builder-membership-elim2","name":"Russell subclass second elimination","source":"\\AxiomC{\\(R_A\\in\\{x\\in A\\mid x\\notin x\\}\\)}\n\\RightLabel{BCB$\\in$-E$_2$}\n\\UnaryInfC{\\(R_A\\notin R_A\\)}"},
   {"id":"rule:set-I","name":"defined Russell subclass term","source":"\\AxiomC{\\(R_A\\in A\\)}\n\\RightLabel{Set-I}\n\\UnaryInfC{\\(\\Set(R_A)\\)}"},
   {
     "id": "rule:uniqueness-intro:atmost-intro",

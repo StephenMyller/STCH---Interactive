@@ -225,7 +225,10 @@
   }
 
   function normalizeRuleLabel(text) {
-    return canonicalMathSource(labelProjection(text || '').key);
+    const key=canonicalMathSource(labelProjection(text || '').key);
+    const cb=key.replace(/\\(?:mathrm|text)\{([^{}]*)\}/g,'$1')
+      .replace(/\{(\\in|=)\}/g,'$1').replace(/_\{([12])\}/g,'_$1');
+    return /^(?:B?CB)(?:\\in|=)-(?:I|E)(?:_[12])?$/.test(cb)?cb:key;
   }
 
   function labelNumbers(label) {

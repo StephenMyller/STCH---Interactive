@@ -189,7 +189,7 @@
     return `\\AxiomC{}\n\\RightLabel{\\(1\\)}\n\\UnaryInfC{\\(${equality}\\)}\n` +
       `\\AxiomC{}\n\\RightLabel{\\(2\\)}\n\\UnaryInfC{\\(${a}\\in ${subject}\\)}\n` +
       `\\RightLabel{\\(=\\)-E}\n\\BinaryInfC{\\(${application}\\)}\n` +
-      `\\RightLabel{\\(\\mathrm{BCB}{\\in}\\text{-E}_1\\)}\n\\UnaryInfC{\\(${a}\\in ${container}\\)}\n` +
+      `\\RightLabel{BCB$\\in$-E$_1$}\n\\UnaryInfC{\\(${a}\\in ${container}\\)}\n` +
       `\\RightLabel{\\(\\subseteq\\)-I, \\(2\\)}\n\\UnaryInfC{\\(${subject}\\subseteq ${container}\\)}\n` +
       `\\RightLabel{\\(\\to\\)-I, \\(1\\)}\n\\UnaryInfC{${hit.originalConclusion}}`;
   }
@@ -1067,7 +1067,7 @@
       return `@@PE_PREMISE_0@@\n\\RightLabel{Set-I}\n\\UnaryInfC{\\(\\Set(${witness})\\)}\n` +
         `@@PE_PREMISE_0@@\n@@PE_PREMISE_1@@\n\\RightLabel{\\(\\land\\)-I}\n` +
         `\\BinaryInfC{${conjunction}}\n` +
-        `\\RightLabel{\\(\\mathrm{CB}{\\in}\\text{-I}\\)}\n` +
+        `\\RightLabel{CB$\\in$-I}\n` +
         `\\BinaryInfC{\\(${witness}\\in ${unfolded}\\)}\n` +
         `\\RightLabel{${hit.rule.definitionLabel}}\n\\dashedLine\n` +
         `\\UnaryInfC{${hit.originalConclusion}}`;
@@ -1075,7 +1075,7 @@
     return `@@PE_PREMISE_0@@\n` +
       `\\RightLabel{${hit.rule.definitionLabel}}\n\\dashedLine\n` +
       `\\UnaryInfC{\\(${witness}\\in ${unfolded}\\)}\n` +
-      `\\RightLabel{\\(\\mathrm{CB}{\\in}\\text{-E}\\)}\n` +
+      `\\RightLabel{CB$\\in$-E}\n` +
       `\\UnaryInfC{${conjunction}}\n` +
       `\\RightLabel{\\(\\land\\)-E}\n\\UnaryInfC{${hit.originalConclusion}}`;
   }

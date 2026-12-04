@@ -25,7 +25,15 @@ class QuietServer(http.server.SimpleHTTPRequestHandler):
 def wait_ready(page):
     # The custom tree may be installed asynchronously after MathJax starts.
     expect(page.locator(".proof-explorer-stage .pe-tree")).to_have_count(1, timeout=60000)
-    expect(page.locator(".pe-expanded-count")).to_be_visible(timeout=60000)
+    expect(page.locator(".proof-explorer-stage")).to_have_attribute(
+        "data-pe-history-depth", re.compile(r"^\d+$"), timeout=60000
+    )
+    expect(page.locator(".pe-expanded-count")).to_have_count(0)
+    metrics = page.locator(".proof-explorer-stage").evaluate(
+        """stage => Object.fromEntries(Object.entries(stage.dataset).filter(([k]) =>
+            ['peReadyMs','peInitializeMs','peDiscoveryMs','peDrawMs','peLayoutMs'].includes(k)))"""
+    )
+    print("EXPLORER STARTUP " + json.dumps(metrics), flush=True)
     page.wait_for_function(
         """() => !document.getAnimations().some(a => a.playState === 'running')""",
         timeout=15000,
@@ -79,10 +87,10 @@ def check_geometry(page):
 
 
 def click_expansion(page, locator):
-    count = page.locator(".pe-expanded-count")
-    old = count.inner_text()
+    stage = page.locator(".proof-explorer-stage")
+    old = stage.get_attribute("data-pe-history-depth")
     locator.click(timeout=15000)
-    expect(count).not_to_have_text(old, timeout=60000)
+    expect(stage).not_to_have_attribute("data-pe-history-depth", old, timeout=60000)
     settled(page)
     check_geometry(page)
 
@@ -153,7 +161,7 @@ def exercise_guide(page, base, mi_page, shots, tag):
     assert page.locator(".pe-foundation-strip .is-used").all_text_contents() == foundation
     # Use the actual toolbar controls, not synthetic proof-state mutations.
     page.get_by_role("button", name="Contract all rules").click()
-    expect(page.locator(".pe-expanded-count")).not_to_have_text("0 actions")
+    expect(page.locator(".proof-explorer-stage")).not_to_have_attribute("data-pe-history-depth", "0")
     page.wait_for_function("() => document.querySelectorAll('.pe-tree .pe-node').length === " + str(len(initial)))
     settled(page)
     assert signature(page) == initial, "Contract all did not restore original structure"
@@ -181,10 +189,10 @@ def exercise_proof(page, base, proof, record):
     # A proof need not have an expandable inference. Where it does, verify
     # a real click and undo. Fit keeps the chosen control in the viewport.
     if links(page).count():
-        old = page.locator(".pe-expanded-count").inner_text()
+        old = page.locator(".proof-explorer-stage").get_attribute("data-pe-history-depth")
         click_expansion(page, links(page).first)
         page.get_by_role("button", name="Undo expansion").click()
-        expect(page.locator(".pe-expanded-count")).to_have_text(old, timeout=60000)
+        expect(page.locator(".proof-explorer-stage")).to_have_attribute("data-pe-history-depth", old, timeout=60000)
         settled(page)
         assert signature(page) == before, f"{proof}: Undo changed original tree"
     print(f"PASS authored proof {proof}", flush=True)
