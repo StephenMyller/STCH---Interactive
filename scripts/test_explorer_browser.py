@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""Real-browser regressions against the exact assembled preview artifact.
+
+Run: python scripts/test_explorer_browser.py --site site --manifest staging-coverage.json
+Requires playwright==1.57.0 and installed browsers (python -m playwright install).
+No account, production website, or publishing credential is required.
+"""
+import argparse
+import functools
+import http.server
+import json
+import re
+import threading
+from pathlib import Path
+from urllib.parse import quote, urlencode
+
+from playwright.sync_api import sync_playwright, expect
+
+
+class QuietServer(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+
+def wait_ready(page):
+    # The custom tree may be installed asynchronously after MathJax starts.
+    expect(page.locator(".proof-explorer-stage .pe-tree")).to_have_count(1, timeout=60000)
+    expect(page.locator(".pe-expanded-count")).to_be_visible(timeout=60000)
+    page.wait_for_function(
+        """() => !document.getAnimations().some(a => a.playState === 'running')""",
+        timeout=15000,
+    )
+
+
+def settled(page):
+    page.wait_for_function(
+        """() => !document.getAnimations().some(a => a.playState === 'running')""",
+        timeout=15000,
+    )
+
+
+def proof_url(base, page, proof, guide=False):
+    params = {"proof-explorer": proof}
+    if guide:
+        params["proof-guide"] = "1"
+    return base + "/" + quote(page, safe="/") + "?" + urlencode(params)
+
+
+def signature(page):
+    # Layout/SVG glyph IDs and local assumptions may change on redraw.
+    # Structural fingerprints deliberately exclude display coordinates.
+    return page.locator(".proof-explorer-stage .pe-tree").evaluate(
+        """tree => Array.from(tree.querySelectorAll('.pe-node')).map(n => [
+            n.classList.contains('pe-leaf'),
+            n.dataset.peAnchor || '',
+            n.querySelector(':scope > .pe-premises')?.children.length || 0,
+            !!n.querySelector(':scope > .pe-step > .pe-rule-row a[href^="#proof-expand-"]')
+        ])"""
+    )
+
+
+def links(page):
+    return page.locator('.proof-explorer-stage a[href^="#proof-expand-"]')
+
+
+def check_geometry(page):
+    # Check every visible mathematical subtree for finite, positive geometry;
+    # inference strokes are viewport-level SVG paths, separate from the tree.
+    result = page.locator(".proof-explorer-stage .pe-tree").evaluate(
+        """tree => {
+            const b=tree.getBoundingClientRect();
+            const lines=document.querySelectorAll('.pe-inference-lines path');
+            return {w:b.width,h:b.height,valid:[b.x,b.y,b.width,b.height].every(Number.isFinite),
+                invalidLines:Array.from(lines).some(p=>/NaN|Infinity/.test(p.getAttribute('d')||''))};
+        }"""
+    )
+    assert result["valid"] and result["w"] > 0 and result["h"] > 0, result
+    assert not result["invalidLines"], result
+
+
+def click_expansion(page, locator):
+    count = page.locator(".pe-expanded-count")
+    old = count.inner_text()
+    locator.click(timeout=15000)
+    expect(count).not_to_have_text(old, timeout=60000)
+    settled(page)
+    check_geometry(page)
+
+
+def note(page, n):
+    expect(page.locator(".pe-commentary-panel")).to_be_visible()
+    expect(page.locator(".pe-commentary-progress")).to_have_text(f"{n} / 5", timeout=60000)
+    settled(page)
+    # Only the actual interaction advances the introduction.
+    expect(page.get_by_role("button", name="Next →", exact=True)).to_have_count(0)
+
+
+def highlighted(page):
+    return page.locator('.pe-commentary-expand a[href^="#proof-expand-"]')
+
+
+def deps(page):
+    return page.get_by_role("button", name="Toggle theorem dependencies")
+
+
+def screenshot(page, directory, label):
+    directory.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(directory / (label + ".png")), animations="disabled")
+
+
+def exercise_guide(page, base, mi_page, shots, tag):
+    page.goto(proof_url(base, mi_page, "mutual-inclusion", guide=True), wait_until="domcontentloaded")
+    wait_ready(page)
+    initial = signature(page)
+    note(page, 1)
+    expect(highlighted(page)).to_have_count(1)
+    screenshot(page, shots, tag + "-01")
+    click_expansion(page, highlighted(page).first)
+    note(page, 2)
+    expanded = signature(page)
+    assert len(expanded) > len(initial), "MI expansion did not reveal its justification"
+    expect(highlighted(page)).to_have_count(1)
+    screenshot(page, shots, tag + "-02")
+    click_expansion(page, highlighted(page).first)
+    note(page, 3)
+    expect(highlighted(page)).to_have_count(1)
+    screenshot(page, shots, tag + "-03")
+    click_expansion(page, highlighted(page).first)
+    note(page, 4)
+    expect(deps(page)).to_have_class(re.compile("pe-commentary-deps"))
+    foundation = page.locator(".pe-foundation-strip .is-used").all_text_contents()
+    assert foundation == ["A₁"], foundation
+    screenshot(page, shots, tag + "-04")
+    deps(page).click()
+    note(page, 5)
+    expect(page.locator(".pe-dependency-panel")).to_be_visible()
+    expect(page.locator(".pe-dependency-panel .pe-commentary-completion")).to_be_visible()
+    expect(page.locator(".pe-dependency-tree")).to_contain_text("Extensionality")
+    screenshot(page, shots, tag + "-05")
+    # Back restores the dependency instruction, then the earlier proof.
+    page.get_by_role("button", name="Previous note").click()
+    note(page, 4)
+    expect(deps(page)).to_have_attribute("aria-expanded", "false")
+    page.get_by_role("button", name="Previous note").click()
+    note(page, 3)
+    expect(highlighted(page)).to_have_count(1)
+    click_expansion(page, highlighted(page).first)
+    note(page, 4)
+    deps(page).click()
+    note(page, 5)
+    page.get_by_role("button", name="Finish introduction").click()
+    expect(page.locator(".pe-commentary-panel")).to_be_hidden()
+    assert page.locator(".pe-foundation-strip .is-used").all_text_contents() == foundation
+    # Use the actual toolbar controls, not synthetic proof-state mutations.
+    page.get_by_role("button", name="Contract all rules").click()
+    expect(page.locator(".pe-expanded-count")).not_to_have_text("0 actions")
+    page.wait_for_function("() => document.querySelectorAll('.pe-tree .pe-node').length === " + str(len(initial)))
+    settled(page)
+    assert signature(page) == initial, "Contract all did not restore original structure"
+    page.get_by_role("button", name="Expand all rules").click()
+    expect(page.get_by_role("button", name="Expand all rules")).to_be_disabled(timeout=60000)
+    # Expand All initially disables itself; wait for its actual committed state.
+    page.wait_for_function("() => document.querySelectorAll('.pe-tree .pe-node').length > " + str(len(initial)), timeout=60000)
+    settled(page)
+    expect(links(page)).to_have_count(0)
+    page.get_by_role("button", name="Undo expansion").click()
+    page.wait_for_function("() => document.querySelectorAll('.pe-tree .pe-node').length === " + str(len(initial)))
+    settled(page)
+    assert signature(page) == initial, "Undo did not reverse the bulk operation"
+    print(f"PASS {tag}: full introduction, backward navigation, dependencies, contract/expand/undo", flush=True)
+
+
+def exercise_proof(page, base, proof, record):
+    page.goto(proof_url(base, record["page"], proof), wait_until="domcontentloaded")
+    wait_ready(page)
+    check_geometry(page)
+    before = signature(page)
+    assert before, f"{proof}: empty rendered tree"
+    page.get_by_role("button", name="Fit proof to window").click()
+    check_geometry(page)
+    # A proof need not have an expandable inference. Where it does, verify
+    # a real click and undo. Fit keeps the chosen control in the viewport.
+    if links(page).count():
+        old = page.locator(".pe-expanded-count").inner_text()
+        click_expansion(page, links(page).first)
+        page.get_by_role("button", name="Undo expansion").click()
+        expect(page.locator(".pe-expanded-count")).to_have_text(old, timeout=60000)
+        settled(page)
+        assert signature(page) == before, f"{proof}: Undo changed original tree"
+    print(f"PASS authored proof {proof}", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--site", type=Path, default=Path("site"))
+    parser.add_argument("--manifest", type=Path, default=Path("staging-coverage.json"))
+    parser.add_argument("--browser", choices=("chromium", "firefox"), default="chromium")
+    parser.add_argument("--screenshots", type=Path, default=Path("browser-test-results"))
+    parser.add_argument("--all-proofs", action="store_true")
+    args = parser.parse_args()
+    site = args.site.resolve()
+    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    assert "mutual-inclusion" in manifest and (site / "index.html").is_file()
+    handler = functools.partial(QuietServer, directory=str(site))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    failures = []
+    try:
+        with sync_playwright() as pw:
+            browser = getattr(pw, args.browser).launch()
+            # Disable animation only in corpus checks; test the actual animated
+            # guide at a desktop viewport first.
+            for width, height in ((1440, 900), (1100, 800)):
+                ctx = browser.new_context(viewport={"width": width, "height": height})
+                page = ctx.new_page()
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                tag = f"{args.browser}-{width}"
+                try:
+                    exercise_guide(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
+                    assert not errors, errors
+                except Exception as exc:
+                    failures.append(f"{tag}: {exc}")
+                    screenshot(page, args.screenshots, tag + "-failure")
+                finally:
+                    ctx.close()
+            # A narrow screen must render a usable note without requiring a
+            # side-by-side composition that is geometrically impossible.
+            ctx = browser.new_context(viewport={"width": 430, "height": 900}, reduced_motion="reduce")
+            page = ctx.new_page()
+            try:
+                page.goto(proof_url(base, manifest["mutual-inclusion"]["page"], "mutual-inclusion", True))
+                wait_ready(page)
+                note(page, 1)
+                bounds = page.locator(".pe-commentary-panel").bounding_box()
+                assert bounds and bounds["x"] >= -1 and bounds["x"] + bounds["width"] <= 431, bounds
+                screenshot(page, args.screenshots, args.browser + "-narrow")
+                print("PASS narrow viewport fallback", flush=True)
+            except Exception as exc:
+                failures.append(f"narrow: {exc}")
+                screenshot(page, args.screenshots, args.browser + "-narrow-failure")
+            finally:
+                ctx.close()
+            if args.all_proofs:
+                ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+                for proof, record in sorted(manifest.items()):
+                    page = ctx.new_page()
+                    errors = []
+                    page.on("pageerror", lambda e: errors.append(str(e)))
+                    try:
+                        exercise_proof(page, base, proof, record)
+                        assert not errors, errors
+                    except Exception as exc:
+                        failures.append(f"{proof}: {exc}")
+                        screenshot(page, args.screenshots, re.sub(r"[^a-zA-Z0-9_-]", "-", proof) + "-failure")
+                    finally:
+                        page.close()
+                ctx.close()
+            browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+    if failures:
+        for failure in failures:
+            print("FAIL:", failure, flush=True)
+        raise SystemExit(1)
+    print("All requested browser regressions passed.", flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -719,11 +719,67 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+
+      - name: Upload authored proof coverage for browser tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: textbook-test-manifest
+          path: staging-coverage.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # Exercise the generated website in both browser engines without any
+  # publishing token. Screenshots remain available even if a test fails.
+  browser-regression:
+    needs: build-preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: textbook-preview
+          path: site
+      - uses: actions/download-artifact@v4
+        with:
+          name: textbook-test-manifest
+          path: test-manifest
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned browser test runner
+        run: |
+          python -m pip install playwright==1.57.0
+          python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Test generated textbook in real browser
+        run: |
+          python scripts/test_explorer_browser.py --site site \
+            --manifest test-manifest/staging-coverage.json \
+            --browser ${{ matrix.browser }} \
+            --screenshots browser-test-results \
+            ${{ matrix.browser == 'firefox' && '--all-proofs' || '' }}
+      - name: Save regression screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-regression-${{ matrix.browser }}
+          path: browser-test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
   # The build above has no publishing credentials. This separate job consumes
   # only its verified static artifact and can write only to the preview repo.
   publish-online-preview:
     name: Publish isolated online preview
-    needs: build-preview
+    needs: [build-preview, browser-regression]
     if: github.repository == 'StephenMyller/STCH---Interactive' && github.ref == 'refs/heads/feature/explorer-commentary'
     runs-on: ubuntu-latest
     permissions:
