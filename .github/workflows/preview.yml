@@ -697,6 +697,14 @@ jobs:
       - name: Exercise all authored proof sources against the generated registry
         run: node scripts/test_explorer_commentary.js --registry --corpus
 
+      - name: Upload expansion benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: expansion-benchmark
+          path: expansion-benchmark.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Add local preview instructions
         run: |
           cat > site/START-PREVIEW.txt <<'EOF'

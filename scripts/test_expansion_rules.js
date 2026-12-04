@@ -203,6 +203,20 @@ const remaining=out.forallStarDependencies(duplicated);
 assert(remaining&&remaining.length===2&&remaining.every(leaf=>leaf.tag==='11'),'copied local assumption not discharged');
 console.log('PASS capture and copied-discharge hygiene');
 
+
+const initialState={source:'initial',history:[],origins:[],originSnapshots:[]};
+const expandedState=out.proofHistoryTransition(initialState,'expanded',{origin:['P1']});
+const resetState=out.proofHistoryTransition(expandedState,'initial',{resetOrigins:true});
+const undoReset=out.proofHistoryTransition(resetState,'expanded',{revert:true});
+assert.equal(JSON.stringify(undoReset),JSON.stringify(expandedState),'undo of contraction lost provenance');
+const undoExpand=out.proofHistoryTransition(undoReset,'initial',{revert:true});
+assert.equal(JSON.stringify(undoExpand),JSON.stringify(initialState),'undo failed to restore initial state');
+const guidedState=out.proofHistoryTransition(expandedState,'guided',{saved:{origins:['P2']}});
+assert.equal(JSON.stringify(guidedState.origins),'["P2"]','guide provenance not restored');
+assert.equal(JSON.stringify(expandedState.origins),'[["P1"]]','history transaction mutated earlier snapshot');
+assert.throws(()=>out.proofHistoryTransition(expandedState,'wrong',{revert:true}),/Undo target/);
+console.log('PASS pure proof-history and provenance transactions');
+
 console.log('RULE COVERAGE: '+rules.length+' entries, '+tested+' successful fixtures');
 if(failures.length){
   failures.forEach(f=>console.error('FAIL '+f));

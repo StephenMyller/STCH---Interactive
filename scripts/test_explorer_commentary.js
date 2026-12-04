@@ -209,7 +209,10 @@ if(process.argv.includes('--corpus')) {
     }
   }
   assert.equal(sources.size,Object.keys(manifest).length,'Corpus and authored manifest differ');
-  let checked=0,steps=0;
+  const {performance}=require('node:perf_hooks');
+  const fs=require('node:fs');
+  const discoveryMs=[],rewriteMs=[];
+  let checked=0,steps=0,maxSourceChars=0;
   const kinds=new Set();
   for(const id of Object.keys(manifest).sort()){
     let source=sources.get(id);
@@ -219,13 +222,18 @@ if(process.argv.includes('--corpus')) {
     for(let depth=0;depth<8;depth++){
       const parsed=out.scanProofInferences(source);
       assert(!parsed.malformed&&parsed.roots.length===1,id+': malformed tree');
+      maxSourceChars=Math.max(maxSourceChars,source.length);
+      const discoveryStart=performance.now();
       const candidates=out.allApplications(source,rules,props);
+      discoveryMs.push(performance.now()-discoveryStart);
       if(!candidates.length)break;
       let next=null;
       for(const hit of candidates.slice().reverse()){
         const key=hit.type==='proposition'?hit.proposition.id:hit.rule.id;
         try{
+          const rewriteStart=performance.now();
           const expanded=out.expandWithForwarding(source,hit.id,rules,props);
+          rewriteMs.push(performance.now()-rewriteStart);
           assert(expanded?.source&&expanded.source!==source,'No expansion produced');
           const result=out.scanProofInferences(expanded.source);
           assert(!result.malformed&&result.roots.length===1,'Disconnected result');
@@ -242,5 +250,26 @@ if(process.argv.includes('--corpus')) {
   }
   console.log('CORPUS: '+sources.size+' proofs, '+checked+' expansion candidates, '+steps+
     ' recursive steps, '+kinds.size+' distinct rule/proposition IDs');
+  const stats=samples=>{
+    const sorted=samples.slice().sort((a,b)=>a-b);
+    const q=p=>sorted.length?Number(sorted[Math.floor((sorted.length-1)*p)].toFixed(3)):null;
+    return {samples:samples.length,medianMs:q(.5),p95Ms:q(.95),maxMs:q(1),
+      totalMs:Number(samples.reduce((a,b)=>a+b,0).toFixed(3))};
+  };
+  const benchmark={schema:1,revision:process.env.GITHUB_SHA||null,
+    node:process.version,proofs:sources.size,ruleVariants:rules.length,
+    propositions:Object.keys(props).length,expansionCandidates:checked,recursiveSteps:steps,
+    maxSourceChars,discovery:stats(discoveryMs),expansion:stats(rewriteMs)};
+  fs.writeFileSync('expansion-benchmark.json',JSON.stringify(benchmark,null,2)+'\n');
+  console.log('BENCHMARK '+JSON.stringify(benchmark));
+  if(process.env.GITHUB_STEP_SUMMARY){
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+      '\n## Expansion corpus performance\n\n'+
+      '| Operation | Samples | Median | p95 | Maximum |\n|---|---:|---:|---:|---:|\n'+
+      ['discovery','expansion'].map(key=>{
+        const s=benchmark[key];
+        return '| '+key+' | '+s.samples+' | '+s.medianMs+' ms | '+s.p95Ms+' ms | '+s.maxMs+' ms |';
+      }).join('\n')+'\n\nTimings include matching, instantiation and validation, not browser rendering. No timing threshold is enforced.\n');
+  }
 }
 console.log('All commentary expansion, guide-state, composition and structural checks passed.');

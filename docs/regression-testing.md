@@ -59,3 +59,35 @@ are introduced. No production merge is implied by a green preview.
 
 The browser job is pinned to Ubuntu 24.04, supported by Playwright 1.57.0.
 The compilation workflow continues to use its original runner.
+
+## Rule contracts and proof-state safety
+
+The registry audit now tests every registered rule variant, and fails if an
+authored derived rule in the dependency index has no matching registration.
+Concrete fixtures exercise binder-sensitive rules, while ordinary rules
+exercise their authored schemas. Run `node scripts/test_expansion_rules.js`
+after generating the registry. The 32-entry baseline includes CB identity
+intro/elimination, subclass transitivity, and scoped transitivity/downward
+closure introduction. The scoped registration convention accepts one or two
+schematic discharge classes and explicitly lists every eigenvariable.
+
+Matching uses a family-specific dispatch table and a shared premise graft.
+Reversed displayed premises do not change the order of the underlying
+primitive inference. Whole class-term substitutions conservatively reject
+possible capture; duplicated premise branches preserve open assumption tags
+and freshen locally discharged tags. The original source and dependency
+trace are not replaced until a candidate has passed structural checks.
+A pure history transition manages snapshots; a failed redraw restores the
+previous source, provenance, camera and existing proof DOM where possible.
+
+Corpus runs now write `expansion-benchmark.json` and a workflow-summary
+table containing sample counts, median/p95/maximum times, source size and
+registry size. This is a comparable diagnostic across revisions, not a
+hard timing gate on variable hosted hardware. Browser rendering performance
+is not measured by this benchmark. The artifact is retained for 30 days.
+
+Remaining limitations: the matcher is not a full binder-aware parser, not
+a logical proof checker, and the corpus explores bounded paths rather than
+all expansion orders. In particular, a new valid formula syntax can require
+a new matcher/fixture. Retain the fail-closed approach rather than accepting
+unsupported instances by guessing.

@@ -8,6 +8,28 @@
     return null;
   }
 
+  // A history transition is pure data. The renderer either accepts the
+  // next state or the UI reinstalls its previous snapshot.
+  function proofHistoryTransition(previous,next,{revert=false,origin=null,resetOrigins=false,saved=null}={}){
+    if(typeof next!=='string')throw Error('Missing proof state');
+    const history=previous.history.slice();
+    const origins=previous.origins.slice();
+    const originSnapshots=previous.originSnapshots.map(s=>s.slice());
+    if(history.length!==originSnapshots.length)throw Error('Inconsistent proof history');
+    if(revert){
+      if(!history.length||history.at(-1)!==next)throw Error('Undo target does not match proof history');
+      history.pop();
+      origins.splice(0,origins.length,...originSnapshots.pop());
+    }else{
+      history.push(previous.source);
+      originSnapshots.push(origins.slice());
+      if(saved)origins.splice(0,origins.length,...saved.origins);
+      else if(resetOrigins)origins.splice(0);
+      else origins.push(origin);
+    }
+    return {source:next,history,origins,originSnapshots};
+  }
+
   function initialize(stage, item, rules, propositions, dependencies = {}, registryIssue = '') {
     const texEngine = window.MathJax;
     if (typeof texEngine?.tex2svgPromise !== 'function') {
@@ -781,9 +803,9 @@
       }
       const oldBox = output.getBoundingClientRect();
       output.replaceWith(replacement);
+      output = replacement;
       // The line layer is reused, so remove the old fade before redrawing it.
       outgoing.forEach(animation=>animation.cancel());
-      output = replacement;
       if (replacement.classList.contains('pe-tree')) trimInferenceLines(replacement);
       // Update viewport-level inference strokes from their freshly trimmed geometry.
       // The SVG stays outside the scaled stage throughout all zoom and pan events.
@@ -821,32 +843,54 @@
       await Promise.allSettled(incoming.map(animation=>animation.finished));
     }
 
+    function snapshotHistory(){
+      return {source,history:history.slice(),origins:origins.slice(),
+        originSnapshots:originSnapshots.map(s=>s.slice())};
+    }
+    function installHistory(state){
+      source=state.source;
+      history.splice(0,history.length,...state.history);
+      origins.splice(0,origins.length,...state.origins);
+      originSnapshots.splice(0,originSnapshots.length,...state.originSnapshots);
+    }
+
     async function change(next, revert = false, origin = null, resetOrigins = false, saved = null) {
       if (busy) return;
       busy = true;
-      const before = source;
-      const previousHistory = history.slice();
-      const previousOrigins = origins.slice();
-      const previousOriginSnapshots = originSnapshots.map(snapshot => snapshot.slice());
-      source = next;
-      if (revert) {
-        history.pop();
-        origins.splice(0, origins.length, ...(originSnapshots.pop() || []));
-      } else {
-        history.push(before);
-        originSnapshots.push(previousOrigins);
-        if (saved) origins.splice(0,origins.length,...saved.origins);
-        else if (resetOrigins) origins.splice(0);
-        else origins.push(origin);
-      }
+      const previous=snapshotHistory();
+      const previousOutput=output;
+      const previousView=stage.proofExplorerGetView?.();
+      const previousRendered=hasRendered;
       try {
+        const proposed=proofHistoryTransition(previous,next,{revert,origin,resetOrigins,saved});
+        installHistory(proposed);
         await render(saved?.view);
       } catch (error) {
-        source = before;
-        history.splice(0, history.length, ...previousHistory);
-        origins.splice(0, origins.length, ...previousOrigins);
-        originSnapshots.splice(0, originSnapshots.length, ...previousOriginSnapshots);
-        undo.disabled = history.length === 0;
+        installHistory(previous);
+        hasRendered=previousRendered;
+        // A post-swap layout failure must not leave the displayed tree
+        // ahead of its source/history. The old node is retained until the
+        // transaction commits; restore that exact DOM rather than guessing
+        // at a second mathematical transformation.
+        try{
+          if(output!==previousOutput && stage.contains(output)){
+            output.replaceWith(previousOutput);
+            output=previousOutput;
+          }
+          for(const el of [output,viewport?.querySelector('.pe-inference-lines')]){
+            el?.getAnimations?.().forEach(animation=>animation.cancel());
+          }
+          stage.proofExplorerSetView?.(previousView);
+          stage.proofExplorerSyncLines?.();
+          count.textContent=history.length+' action'+(history.length===1?'':'s');
+          showProvenance();
+          stage.dispatchEvent(new CustomEvent('stch:proof-rendered',{bubbles:true}));
+        }catch(rollbackError){
+          console.error('Proof Explorer layout rollback:',rollbackError);
+        }
+        undo.disabled=history.length===0;
+        contractAll.disabled=source===initialSource;
+        expandAll.disabled=allApplications(source,rules,propositions).length===0;
         hint.textContent = 'Could not redraw the tree; original kept.';
         console.error('Proof Explorer expansion:', error);
       } finally {
