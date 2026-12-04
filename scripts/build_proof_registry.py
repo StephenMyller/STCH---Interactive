@@ -813,8 +813,25 @@ def proof_prop_variants(tree: str, location: str):
     locals_ = local_discharge_numbers(part)
     verify_numbered_assumptions_are_local(part, locals_, location)
     part = freshen_local_template_labels(part, locals_, location)
-    return [dict(premises=[premise], conclusion=root['formula'],
-                 template=part, locals=locals_, kind='direct')]
+    variants = [dict(premises=[premise], conclusion=root['formula'],
+                     template=part, locals=locals_, kind='direct')]
+    # A fully explicit two-premise application can also be invoked directly.
+    # Preserve the existing unary/conjunctive variant for all current uses.
+    # Restrict the additional variant to a single leaf of each premise type,
+    # so grafting preserves each incoming subproof exactly once.
+    if len(formulas) == 2 and len(leaves) == 2:
+        slots = {formula: i for i, formula in enumerate(formulas)}
+        binary = edit_segments(tree, [
+            (n['start'], n['end'], f"@@PE_PREMISE_{slots[canon(n['formula'])]}@@")
+            for n in leaves
+        ])
+        binary_locals = local_discharge_numbers(binary)
+        verify_numbered_assumptions_are_local(binary, binary_locals, location)
+        binary = freshen_local_template_labels(binary, binary_locals, location)
+        variants.append(dict(premises=[original[f] for f in formulas],
+                             conclusion=root['formula'], template=binary,
+                             locals=binary_locals, kind='direct'))
+    return variants
 
 
 def builder_schema(tree: str, mode: str, location: str):

@@ -94,3 +94,8 @@ sections and the landing-page link.
 The note is shown in a small floating card in available space near its
 anchor, or in a compact dock below the canvas when space is insufficient.
 Step titles are used in the ordinary note selector, not repeated in the note body.
+
+Mutual Inclusion now cites Antisymmetry of Subclasshood directly with two
+premises. The registry retains the older conjunction-based unary application
+and additionally registers an explicit binary variant where each premise has
+one authored leaf. The hierarchy records the actual cited proposition.

@@ -288,10 +288,13 @@ ${equivSecond}
       if (hit.variant.kind === 'theorem') {
         replacement = freshenTheoremLabels(source, replacement);
       } else {
-        if (!replacement.includes('@@PE_PREMISE_0@@')) {
-          throw new Error('Proposition proof contains no premise attachment point');
+        for (let i=0; i<hit.premiseSources.length; i++) {
+          const slot='@@PE_PREMISE_'+i+'@@';
+          if(!replacement.includes(slot)) {
+            throw new Error('Proposition proof contains no attachment point for premise '+(i+1));
+          }
+          replacement=replacement.replaceAll(slot,hit.premiseSources[i]);
         }
-        replacement = replacement.replaceAll('@@PE_PREMISE_0@@', hit.premiseSources[0]);
       }
       if (/@@PE_(?:PREMISE|LOCAL)_/.test(replacement)) {
         throw new Error('Unresolved placeholder in proposition proof');

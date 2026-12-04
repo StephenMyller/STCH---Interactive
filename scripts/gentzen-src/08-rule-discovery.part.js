@@ -337,20 +337,23 @@
       const branches = stack.splice(-arity, arity);
       const id = label && referencedProposition(label.value);
       const proposition = id && propositions[id];
-      if (proposition && arity === 1) {
+      if (proposition && (arity === 1 || arity === 2)) {
         for (const variant of proposition.variants) {
+          if (variant.premises.length !== arity) continue;
           const schematic = {vars: proposition.vars,
             premises: variant.premises, conclusion: variant.conclusion};
-          const matched = matchBoundedSubclassProposition(proposition, variant,
-            branches[0].formula, arg.content) ||
+          const matched = (arity === 1 && (
+            matchBoundedSubclassProposition(proposition, variant,
+              branches[0].formula, arg.content) ||
             matchClassTermLawInstance(proposition, variant,
-            branches[0].formula, arg.content) ||
-            matchRule(schematic, [branches[0].formula], arg.content);
+              branches[0].formula, arg.content))) ||
+            matchRule(schematic, branches.map(branch=>branch.formula), arg.content);
           if (!matched) continue;
           hits.push({type: 'proposition', proposition, variant,
             rule: {fresh: proposition.fresh}, bindings: matched.bindings,
             boundedSubclass: matched.boundedSubclass,
-            premiseSources: [source.slice(branches[0].start, branches[0].end)],
+            premiseSources: (arity === 1 ? [0] : matched.order)
+              .map(i=>source.slice(branches[i].start,branches[i].end)),
             start: branches[0].start, end: arg.end,
             labelStart: label.start, labelEnd: label.end,
             labelCommand: label.command, originalLabel: label.value,

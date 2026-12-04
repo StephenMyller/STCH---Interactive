@@ -60,6 +60,7 @@ Since \(x\) was arbitrary, the two classes have exactly the same members. By the
     \RightLabel{1}
     \UnaryInfC{\(a\in A\)}
 %
+    \exploreranchor{mi-subclass-left}
     \RightLabel{\(\subseteq\)-E}
     \BinaryInfC{\(a\in B\)}
     \RightLabel{\(\to\)-I, 1}
@@ -71,6 +72,7 @@ Since \(x\) was arbitrary, the two classes have exactly the same members. By the
     \RightLabel{2}
     \UnaryInfC{\(a\in B\)}
 %
+    \exploreranchor{mi-subclass-right}
     \RightLabel{\(\subseteq\)-E}
     \BinaryInfC{\(a\in A\)}
     \RightLabel{\(\to\)-I, 2}
@@ -80,6 +82,7 @@ Since \(x\) was arbitrary, the two classes have exactly the same members. By the
     \BinaryInfC{\(a\in A\leftrightarrow a\in B\)}
     \RightLabel{\(\forall\)-I}
     \UnaryInfC{\(\forall x(x\in A\leftrightarrow x\in B)\)}
+    \exploreranchor{mi-extensionality}
     \RightLabel{\(\mathrm{Ext}\)}
     \UnaryInfC{\(A=B\)}
 \end{prooftree}
@@ -225,40 +228,14 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
 \end{derivedrule}
 
 
-% proof-explorer-expansion: rule:mutual-inclusion; vars=A,B; fresh=a,x; locals=1,2
+% proof-explorer-expansion: rule:mutual-inclusion; vars=A,B
 \begin{formalderivation}[0rem][mutual-inclusion]
 \begin{prooftree}
     \AxiomC{\(A\subseteq B\)}
-    %
-    \AxiomC{}
-    \RightLabel{1}
-    \UnaryInfC{\(a\in A\)}
-    %
-    \exploreranchor{mi-subclass-left}
-    \RightLabel{\(\subseteq\)-E}
-    \BinaryInfC{\(a\in B\)}
-    \RightLabel{\(\to\)-I, 1}
-    \UnaryInfC{\(a\in A\to a\in B\)}
-    %
     \AxiomC{\(B\subseteq A\)}
-    %
-    \AxiomC{}
-    \RightLabel{2}
-    \UnaryInfC{\(a\in B\)}
-    %
-    \exploreranchor{mi-subclass-right}
-    \RightLabel{\(\subseteq\)-E}
-    \BinaryInfC{\(a\in A\)}
-    \RightLabel{\(\to\)-I, 2}
-    \UnaryInfC{\(a\in B\to a\in A\)}
-    %
-    \RightLabel{\(\leftrightarrow\)-I}
-    \BinaryInfC{\(a\in A\leftrightarrow a\in B\)}
-    \RightLabel{\(\forall\)-I}
-    \UnaryInfC{\(\forall x(x\in A\leftrightarrow x\in B)\)}
-    \exploreranchor{mi-extensionality}
-    \RightLabel{\(\mathrm{Ext}\)}
-    \UnaryInfC{\(A=B\)}
+    \exploreranchor{mi-proposition}
+    \RightLabel{P\ref{prop:subclasshood-antisymmetric}}
+    \BinaryInfC{\(A=B\)}
 \end{prooftree}
 \end{formalderivation}
 
@@ -285,8 +262,16 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
         the tree around as you wish.
     \end{explorerstep}
 
+    \begin{explorerstep}[expand]{mi-proposition}{An earlier result}
+        The rule rests on a proposition established earlier:
+        Antisymmetry of Subclasshood. The label beginning with P
+        refers to that result. Click its number to go to the
+        proposition in the book, or its \(\oplus\) to inspect
+        the reasoning here.
+    \end{explorerstep}
+
     \begin{explorerstep}[expand]{mi-subclass-left}{Further expansion}
-        Expanding MI reveals two symmetrical branches. To show that
+        The expanded justification has two symmetrical branches. To show that
         \(A\) is a subset of \(B\), we ordinarily take an arbitrary
         element of \(A\) and show that it belongs to \(B\).
 
