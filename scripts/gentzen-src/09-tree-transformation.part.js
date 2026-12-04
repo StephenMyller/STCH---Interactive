@@ -276,9 +276,36 @@ ${equivSecond}
     return derivation;
   }
 
-  function expandOnce(source, id, rules, propositions) {
-    const hit = allApplications(source, rules, propositions).find(item => item.id === id);
+  // Structural contract, not a logical proof checker. Reject any rewrite
+  // that changes the surrounding source, leaves placeholders, disconnects
+  // the subtree or changes the conclusion of the selected inference.
+  function validateExpansion(source, hit, next) {
+    if(typeof next!=='string') throw new Error('Expansion returned no proof source');
+    const before=source.slice(0,hit.start), after=source.slice(hit.end);
+    if(!next.startsWith(before)||!next.endsWith(after)||next.length<before.length+after.length)
+      throw new Error('Expansion modified source outside the selected inference');
+    const replacement=next.slice(before.length,next.length-after.length);
+    if(/@@PE_(?:PREMISE|LOCAL|DISCHARGE)/.test(replacement))
+      throw new Error('Expansion contains an unresolved proof placeholder');
+    const parsed=scanProofInferences(replacement);
+    if(parsed.malformed||parsed.roots.length!==1)
+      throw new Error('Expansion did not produce one connected proof subtree');
+    if(formulaKey(parsed.roots[0].formula)!==formulaKey(hit.originalConclusion))
+      throw new Error('Expansion changed the conclusion of the selected inference');
+    return next;
+  }
+
+  function expandApplication(source, hit) {
     if (!hit) return null;
+    return validateExpansion(source, hit, transformApplication(source, hit));
+  }
+
+  function expandOnce(source, id, rules, propositions) {
+    return expandApplication(source,
+      allApplications(source,rules,propositions).find(item=>item.id===id));
+  }
+
+  function transformApplication(source, hit) {
     if (hit.type === 'proposition') {
       const substitutions = freshSubstitutions(source, hit);
       let replacement = hit.boundedSubclass
@@ -413,7 +440,7 @@ ${equivSecond}
     const application = allApplications(source, rules, propositions)
       .find(hit => hit.id === id);
     if (!application) return null;
-    let next = expandOnce(source, id, rules, propositions);
+    let next = expandApplication(source, application);
     if (!next) return null;
     const origins = application.type === 'proposition'
       ? [application.proposition] : [];
@@ -425,7 +452,7 @@ ${equivSecond}
         hit.proposition.id !== application.proposition.id
       );
       if (forwarded) {
-        const further = expandOnce(next, forwarded.id, rules, propositions);
+        const further = expandApplication(next, forwarded);
         if (further) {
           next = further;
           origins.push(forwarded.proposition);

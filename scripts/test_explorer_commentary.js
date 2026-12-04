@@ -27,7 +27,7 @@ const parser = last.slice(parserStart, parserEnd);
 const boundary = "  if (document.readyState === 'loading') {\n    document.addEventListener('DOMContentLoaded', waitForExplorer, {once: true});";
 const cut = engine.lastIndexOf(boundary);
 assert(cut >= 0,'Cannot locate engine startup boundary');
-engine = engine.slice(0,cut)+'\n'+parser+'\nObject.assign(out,{parseLayoutTree,allApplications,expandWithForwarding,markExpandableRules});\n})();';
+engine = engine.slice(0,cut)+'\n'+parser+'\nObject.assign(out,{parseLayoutTree,allApplications,expandWithForwarding,markExpandableRules,scanProofInferences,validateExpansion});\n})();';
 const out = {};
 new Function('document','location','URLSearchParams','out',engine)(
   {createElement:()=>({}),head:{append(){}}},
@@ -160,4 +160,19 @@ check(compose(narrow,tree,anchor,card,'left-of-anchor')===null,'Narrow screen re
 const small=rect(100,80,500,350);
 check(compose(small,tree,anchor,card,'below-tree')===null,'Short screen rejects impossible vertical composition');
 check(compose(view,tree,anchor,card,'auto')===null,'Automatic placement retains its own fallback');
-console.log('All commentary expansion, guide-state and composition checks passed.');
+const checkThrows=(fn,name)=>{let threw=false;try{fn()}catch(_){threw=true}check(threw,name)};
+const initialHit=first[0];
+const splice=replacement=>initial.slice(0,initialHit.start)+replacement+initial.slice(initialHit.end);
+check(out.allApplications(initial+'\\AxiomC{\\(a=a\\)}',rules,props).length===0,
+  'Disconnected source is not offered for expansion');
+checkThrows(()=>out.validateExpansion(initial,initialHit,splice('\\AxiomC{\\(A=B\\)}\\AxiomC{\\(A=B\\)}')),
+  'Disconnected replacement rejected');
+checkThrows(()=>out.validateExpansion(initial,initialHit,splice('\\AxiomC{\\(A\\ne B\\)}')),
+  'Changed conclusion rejected');
+checkThrows(()=>out.validateExpansion(initial,initialHit,splice('@@PE_PREMISE_0@@\\AxiomC{\\(A=B\\)}')),
+  'Unresolved placeholder rejected');
+checkThrows(()=>out.validateExpansion(initial,initialHit,'outside'+expansion),
+  'Modification outside inference span rejected');
+check(out.validateExpansion(initial,initialHit,expansion)===expansion,
+  'Valid MI expansion preserved exactly');
+console.log('All commentary expansion, guide-state, composition and structural checks passed.');

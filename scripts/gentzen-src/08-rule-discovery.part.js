@@ -190,36 +190,39 @@
     return null;
   }
 
-  function findApplications(source, rules) {
-    const stack = [];
-    const hits = [];
-    let label = null;
-    const command = /\\(AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC|RightLabel|RL)\b/g;
+  // One source traversal shared by rules and propositions. Source spans
+  // are preserved because the transformer grafts authored TeX.
+  function scanProofInferences(source) {
+    const stack=[], inferences=[];
+    let label=null, malformed=false;
+    const command=/\\(AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC|RightLabel|RL)\b/g;
+    const arities={UnaryInfC:1,BinaryInfC:2,TrinaryInfC:3,QuaternaryInfC:4,QuinaryInfC:5};
     let match;
-    while ((match = command.exec(source))) {
-      const name = match[1];
-      const arg = braced(source, command.lastIndex);
-      if (!arg) continue;
-      command.lastIndex = arg.end;
-      if (name === 'RightLabel' || name === 'RL') {
-        label = {value: arg.content.trim(), start: match.index,
-                 end: arg.end, command: name};
+    while ((match=command.exec(source))) {
+      const name=match[1], arg=braced(source,command.lastIndex);
+      if(!arg){malformed=true;continue;}
+      command.lastIndex=arg.end;
+      if(name==='RightLabel'||name==='RL'){
+        label={value:arg.content.trim(),start:match.index,end:arg.end,command:name};
         continue;
       }
-      if (name === 'AxiomC') {
-        stack.push({formula: arg.content, start: match.index, end: arg.end});
-        label = null;
-        continue;
+      if(name==='AxiomC'){
+        stack.push({formula:arg.content,start:match.index,end:arg.end});
+        label=null;continue;
       }
-      const arity = {
-        UnaryInfC: 1, BinaryInfC: 2, TrinaryInfC: 3,
-        QuaternaryInfC: 4, QuinaryInfC: 5
-      }[name];
-      if (!arity || stack.length < arity) {
-        label = null;
-        continue;
-      }
-      const branches = stack.splice(-arity, arity);
+      const arity=arities[name];
+      if(!arity||stack.length<arity){malformed=true;label=null;continue;}
+      const branches=stack.splice(-arity,arity);
+      inferences.push({branches,label,arg,arity});
+      stack.push({formula:arg.content,start:branches[0].start,end:arg.end});
+      label=null;
+    }
+    return {inferences,roots:stack,malformed};
+  }
+
+  function findApplications(source, rules, scanned=scanProofInferences(source)) {
+    const hits=[];
+    for(const {branches,label,arg,arity} of scanned.inferences) {
       if (label) {
         let rule = null, matchedLabel = null, matched = null;
         if (arity === 1 && isForallIStarLabel(label.value)) {
@@ -292,8 +295,6 @@
           });
         }
       }
-      stack.push({formula: arg.content, start: branches[0].start, end: arg.end});
-      label = null;
     }
     return hits;
   }
@@ -306,35 +307,9 @@
     return match ? match[1] : null;
   }
 
-  function findPropositionApplications(source, propositions) {
-    const stack = [];
-    const hits = [];
-    let label = null;
-    const command = /\\(AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC|RightLabel|RL)\b/g;
-    const arities = {UnaryInfC: 1, BinaryInfC: 2, TrinaryInfC: 3,
-                     QuaternaryInfC: 4, QuinaryInfC: 5};
-    let match;
-    while ((match = command.exec(source))) {
-      const name = match[1];
-      const arg = braced(source, command.lastIndex);
-      if (!arg) continue;
-      command.lastIndex = arg.end;
-      if (name === 'RightLabel' || name === 'RL') {
-        label = {value: arg.content.trim(), start: match.index,
-                 end: arg.end, command: name};
-        continue;
-      }
-      if (name === 'AxiomC') {
-        stack.push({formula: arg.content, start: match.index, end: arg.end});
-        label = null;
-        continue;
-      }
-      const arity = arities[name];
-      if (!arity || stack.length < arity) {
-        label = null;
-        continue;
-      }
-      const branches = stack.splice(-arity, arity);
+  function findPropositionApplications(source, propositions, scanned=scanProofInferences(source)) {
+    const hits=[];
+    for(const {branches,label,arg,arity} of scanned.inferences) {
       const id = label && referencedProposition(label.value);
       const proposition = id && propositions[id];
       if (proposition && (arity === 1 || arity === 2)) {
@@ -361,16 +336,16 @@
           break;
         }
       }
-      stack.push({formula: arg.content, start: branches[0].start, end: arg.end});
-      label = null;
     }
     return hits;
   }
 
   function allApplications(source, rules, propositions) {
-    const ruleHits = findApplications(source, rules).map(hit =>
+    const scanned=scanProofInferences(source);
+    if(scanned.malformed||scanned.roots.length!==1) return [];
+    const ruleHits = findApplications(source, rules, scanned).map(hit =>
       ({...hit, type: 'rule'}));
-    const propositionHits = findPropositionApplications(source, propositions);
+    const propositionHits = findPropositionApplications(source, propositions, scanned);
     const hits = ruleHits.concat(propositionHits).sort((a, b) =>
       a.labelStart - b.labelStart);
     hits.forEach((hit, index) => { hit.id = index; });
