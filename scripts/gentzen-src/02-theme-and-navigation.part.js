@@ -131,7 +131,7 @@
   }
 })();
 
-/* Collapsible Lwarp table of contents. Home starts fully expanded. */
+/* Collapsible Lwarp table of contents. Home starts fully collapsed. */
 document.addEventListener('DOMContentLoaded', () => {
   const nav = document.querySelector('nav.sidetoc');
   if (!nav) return;
@@ -186,9 +186,10 @@ document.addEventListener('DOMContentLoaded', () => {
     entry.row.style.setProperty(
       '--toc-level', Math.max(0, entry.level - 2));
 
-    // Home displays the entire outline initially; other pages are unchanged.
-    entry.expanded = document.documentElement.classList.contains('book-landing') ||
-      onThisPage(entry) || children.some(onThisPage);
+    // On Home, show only the top-level outline. On reading pages,
+    // retain the existing automatic expansion of the current branch.
+    entry.expanded = !document.documentElement.classList.contains('book-landing') &&
+      (onThisPage(entry) || children.some(onThisPage));
 
     const control = document.createElement(
       children.length ? 'button' : 'span'
