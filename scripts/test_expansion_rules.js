@@ -185,6 +185,24 @@ assert.throws(()=>out.graftPremises('@@PE_PREMISE_0@@@@PE_PREMISE_0@@',['A']),/R
 assert.throws(()=>out.graftPremises('@@PE_PREMISE_1@@',['A']),/Invalid premise/);
 console.log('PASS slot integrity checks');
 
+
+assert.throws(()=>out.substituteFormula('\\(\\forall y(y\\in A)\\)',{A:'\\{x\\mid x\\in y\\}'}),/captured/);
+const harmless=out.substituteFormula('\\(\\forall y(y\\in A)\\)',{A:'\\{y\\mid y=y\\}'});
+assert(harmless.includes('\\{y\\mid y=y\\}'),'bound builder name must not count as a free parameter');
+const occupied='\\AxiomC{\\(a\\in\\{x\\mid x\\in B\\}\\)}';
+const fresh=out.freshSubstitutions(occupied,{rule:{fresh:['B'],template:'\\UnaryInfC{\\(\\exists B(a\\in B)\\)}'},bindings:{a:'a',A:'\\{x\\mid x\\in B\\}'}});
+assert(fresh.B!=='B','fresh bound name collided with a class term parameter');
+const premise='\\AxiomC{}\n\\RightLabel{7}\n\\UnaryInfC{\\(a\\in A\\)}\n'+
+  '\\RightLabel{\\(\\to\\)-I, 7}\n\\UnaryInfC{\\(a\\in A\\to a\\in A\\)}\n'+
+  '\\AxiomC{}\n\\RightLabel{11}\n\\UnaryInfC{\\(a\\in A\\)}\n'+
+  '\\RightLabel{\\(\\to\\)-E}\n\\BinaryInfC{\\(a\\in A\\)}';
+const duplicated=out.graftPremises('@@PE_PREMISE_0@@\n@@PE_PREMISE_0@@\n\\RightLabel{\\(\\land\\)-I}\n\\BinaryInfC{\\(a\\in A\\land a\\in A\\)}',[premise],true,premise);
+assert.equal((duplicated.match(/\\RightLabel\{7\}/g)||[]).length,1,'local assumption label duplicated');
+assert.equal((duplicated.match(/\\RightLabel\{11\}/g)||[]).length,2,'open assumption identity changed');
+const remaining=out.forallStarDependencies(duplicated);
+assert(remaining&&remaining.length===2&&remaining.every(leaf=>leaf.tag==='11'),'copied local assumption not discharged');
+console.log('PASS capture and copied-discharge hygiene');
+
 console.log('RULE COVERAGE: '+rules.length+' entries, '+tested+' successful fixtures');
 if(failures.length){
   failures.forEach(f=>console.error('FAIL '+f));

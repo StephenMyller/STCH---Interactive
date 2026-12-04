@@ -122,7 +122,16 @@
         if (variable === binder) continue;
         const mapped = Object.prototype.hasOwnProperty.call(substitutions, variable)
           ? substitutions[variable] : variable;
-        if (mapped === after) {
+        const term=mapped!==variable && builderTokens(mapped).includes('\\{')
+          ? builderTokens(mapped) : null;
+        const general=term && parseGeneralBuilder(term);
+        // A whole class term can contain a parameter free for a binder
+        // introduced by the template. The same name bound by the term's
+        // own general builder is harmless. Nested ambiguous scopes are
+        // conservatively rejected until a full binder-aware parser exists.
+        const termCapture=term && term.includes(after) &&
+          general?.binder!==after;
+        if (mapped === after || termCapture) {
           throw new Error(`Unsafe proof substitution: ${variable} would be captured by bound ${after}`);
         }
       }

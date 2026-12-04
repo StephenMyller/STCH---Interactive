@@ -263,15 +263,65 @@ ${equivSecond}
   // The matcher supplies premises in SCHEMATIC slot order. Preserve the
   // registered justification's primitive inference order even when the
   // derived application was displayed in reverse order.
-  function graftPremises(template, premises, repeat=false) {
+  // A repeated premise is still the reader's proof. Its external
+  // assumptions must retain their identities. Only assumption classes
+  // discharged inside the copied subtree receive fresh numbers.
+  function freshenCopiedDischarges(source, branch) {
+    const labels=/\\(?:RightLabel|RL|LeftLabel|LL)\b/g;
+    function scan(tex){
+      const re=new RegExp(labels.source,'g'),result=[];
+      let match;
+      while((match=re.exec(tex))){
+        const arg=braced(tex,re.lastIndex);
+        if(!arg)throw Error('Malformed copied proof label');
+        result.push(arg);re.lastIndex=arg.end;
+      }
+      return result;
+    }
+    const original=scan(branch);
+    const introduced=new Set(original.map(arg=>normalizeRuleLabel(arg.content))
+      .filter(tag=>/^[1-9]\d*$/.test(tag)));
+    if(!introduced.size)return branch;
+    const dependencies=forallStarDependencies(branch);
+    if(!dependencies)throw Error('Cannot establish scope in copied proof');
+    const open=new Set(dependencies.map(leaf=>leaf.tag).filter(Boolean));
+    const referenced=new Set(original.filter(arg=>normalizeRuleLabel(arg.content).includes(','))
+      .flatMap(arg=>labelNumbers(arg.content)));
+    // A selected tag which is still open yet referenced by a discharge
+    // is ambiguous under the supported scope conventions. Do not copy it.
+    for(const tag of introduced)if(open.has(tag)&&referenced.has(tag))
+      throw Error('Cannot safely copy ambiguous assumption class '+tag);
+    const closed=[...introduced].filter(tag=>!open.has(tag));
+    if(!closed.length)return branch;
+    const used=new Set([...scan(source),...original].flatMap(arg=>labelNumbers(arg.content)));
+    const renaming=new Map();
+    let next=1;
+    for(const tag of closed){
+      while(used.has(String(next)))next++;
+      const fresh=String(next++);
+      used.add(fresh);renaming.set(tag,fresh);
+    }
+    let result=branch;
+    for(const arg of original.reverse()){
+      const label=rewrittenLabelNumbers(arg.content,renaming);
+      if(label!==arg.content)
+        result=result.slice(0,arg.start+1)+label+result.slice(arg.end-1);
+    }
+    return result;
+  }
+
+  function graftPremises(template, premises, repeat=false, surrounding='') {
     const seen=premises.map(()=>0);
+    let occupied=surrounding+template+premises.join('\n');
     const result=template.replace(/@@PE_PREMISE_(\d+)@@/g,(_slot,digits)=>{
       const i=Number(digits);
       if(!Number.isSafeInteger(i)||i>=premises.length)
         throw Error('Invalid premise slot '+digits);
       if(!repeat&&seen[i])throw Error('Repeated premise slot '+digits);
+      const branch=seen[i] ? freshenCopiedDischarges(occupied,premises[i]) : premises[i];
       seen[i]++;
-      return premises[i];
+      occupied+='\n'+branch;
+      return branch;
     });
     if(seen.some(n=>n===0))throw Error('Missing premise slot in registered proof');
     if(/@@PE_PREMISE_/.test(result))throw Error('Unresolved premise slot in registered proof');
@@ -288,7 +338,7 @@ ${equivSecond}
       if (hit.variant.kind === 'theorem') {
         replacement = freshenTheoremLabels(source, replacement);
       } else {
-        replacement = graftPremises(replacement, hit.premiseSources, true);
+        replacement = graftPremises(replacement, hit.premiseSources, true, source);
       }
       if (/@@PE_(?:PREMISE|LOCAL)_/.test(replacement)) {
         throw new Error('Unresolved placeholder in proposition proof');
@@ -311,7 +361,7 @@ ${equivSecond}
     }
     if (hit.rule.kind === 'unique') {
       let replacement = uniqueTemplate(hit);
-      replacement = graftPremises(replacement, hit.premiseSources, true);
+      replacement = graftPremises(replacement, hit.premiseSources, true, source);
       if (replacement.includes('@@PE_PREMISE_')) {
         throw new Error('Unresolved unique-existence premise placeholder');
       }
@@ -319,7 +369,7 @@ ${equivSecond}
     }
     if (hit.rule.kind === 'builder') {
       let replacement = builderTemplate(hit);
-      replacement = graftPremises(replacement, hit.premiseSources, true);
+      replacement = graftPremises(replacement, hit.premiseSources, true, source);
       if (hit.rule.mode === 'identity-i' || hit.rule.mode === 'identity-e') {
         replacement = freshenLocalDischarges(source, replacement,
           ['cb_set', 'cb_equiv', 'cb_left', 'cb_right', 'cb_identity'].filter(name =>
@@ -336,7 +386,7 @@ ${equivSecond}
       if (hit.rule.mode === 'exists-e') {
         premises[1] = replaceRestrictedAssumptions(premises[1],hit.restricted);
       }
-      replacement = graftPremises(replacement, premises, true);
+      replacement = graftPremises(replacement, premises, true, source);
       if (hit.rule.mode === 'exists-e') {
         replacement = freshenLocalDischarges(source, replacement, ['k']);
       }
