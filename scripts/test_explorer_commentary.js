@@ -175,4 +175,58 @@ checkThrows(()=>out.validateExpansion(initial,initialHit,'outside'+expansion),
   'Modification outside inference span rejected');
 check(out.validateExpansion(initial,initialHit,expansion)===expansion,
   'Valid MI expansion preserved exactly');
+// Cover all complete authored proofs from the exact published HTML and
+// reference-aware registry. Every advertised expansion at the current
+// state must succeed; follow a bounded deterministic recursive path.
+if(process.argv.includes('--corpus')) {
+  assert(process.argv.includes('--registry'),'--corpus requires --registry');
+  const manifest=JSON.parse(read('staging-coverage.json'));
+  const decode=s=>s.replace(/&(?:amp|lt|gt|quot|apos|#\d+|#x[\da-f]+);/gi,x=>
+    ({"&amp;":"&","&lt;":"<","&gt;":">","&quot;":'"',"&apos;":"'"}[x] ??
+      String.fromCodePoint(x.startsWith("&#x")?parseInt(x.slice(3,-1),16):parseInt(x.slice(2,-1),10))));
+  const sources=new Map();
+  for(const page of new Set(Object.values(manifest).map(record=>record.page))){
+    const html=read('site/'+page);
+    const pattern=/<div\s+class="explorerderivation"\s+style="--explorer-id:\s*([^;"]+);\s*"\s*>[\s\S]*?(\\begin\{prooftree\}[\s\S]*?\\end\{prooftree\})/g;
+    for(const m of html.matchAll(pattern)){
+      const id=m[1].trim();
+      assert(!sources.has(id),'Duplicate corpus proof '+id);
+      sources.set(id,decode(m[2]));
+    }
+  }
+  assert.equal(sources.size,Object.keys(manifest).length,'Corpus and authored manifest differ');
+  let checked=0,steps=0;
+  const kinds=new Set();
+  for(const id of Object.keys(manifest).sort()){
+    let source=sources.get(id);
+    assert(source,'Missing rendered proof '+id);
+    // Bounded recursive exploration, with every candidate at each visited
+    // state checked individually, not just the chosen path.
+    for(let depth=0;depth<8;depth++){
+      const parsed=out.scanProofInferences(source);
+      assert(!parsed.malformed&&parsed.roots.length===1,id+': malformed tree');
+      const candidates=out.allApplications(source,rules,props);
+      if(!candidates.length)break;
+      let next=null;
+      for(const hit of candidates.slice().reverse()){
+        const key=hit.type==='proposition'?hit.proposition.id:hit.rule.id;
+        try{
+          const expanded=out.expandWithForwarding(source,hit.id,rules,props);
+          assert(expanded?.source&&expanded.source!==source,'No expansion produced');
+          const result=out.scanProofInferences(expanded.source);
+          assert(!result.malformed&&result.roots.length===1,'Disconnected result');
+          assert.equal(result.roots[0].formula,parsed.roots[0].formula,'Whole proof conclusion changed');
+          assert(!/@@PE_(?:PREMISE|LOCAL|DISCHARGE)/.test(expanded.source),'Leaked template slot');
+          kinds.add(key);checked++;
+          if(!next&&expanded.source.length<100000)next=expanded.source;
+        }catch(error){throw new Error(id+' / depth '+depth+' / '+key+': '+error.message)}
+      }
+      if(!next)break;
+      source=next;steps++;
+    }
+    console.log('PASS corpus: '+id);
+  }
+  console.log('CORPUS: '+sources.size+' proofs, '+checked+' expansion candidates, '+steps+
+    ' recursive steps, '+kinds.size+' distinct rule/proposition IDs');
+}
 console.log('All commentary expansion, guide-state, composition and structural checks passed.');

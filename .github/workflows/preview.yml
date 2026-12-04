@@ -691,6 +691,9 @@ jobs:
               summary.write('## Direct-source textbook publication\n\n'+verdict+'\n\n')
           PY
 
+      - name: Exercise all authored proof sources against the generated registry
+        run: node scripts/test_explorer_commentary.js --registry --corpus
+
       - name: Add local preview instructions
         run: |
           cat > site/START-PREVIEW.txt <<'EOF'
@@ -732,7 +735,8 @@ jobs:
   # publishing token. Screenshots remain available even if a test fails.
   browser-regression:
     needs: build-preview
-    runs-on: ubuntu-latest
+    # Pin a distribution supported by Playwright 1.57.0.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
