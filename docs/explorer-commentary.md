@@ -59,8 +59,10 @@ The suffix ":2" means that the witness must occur at least twice in the
 current tree (e.g. two expanded instances of the same registered rule).
 Guide authors must arrange witness conditions in progression order.
 Overview witnesses determine state without any visual highlight.
-Dependencies notes are positioned under the toolbar control and the guide
-closes when the reader opens the dependency panel. Closing a guide does
+Dependencies notes are positioned under the toolbar control. Use [finish]
+with the final witness to show a concluding note when the dependency panel
+is opened. Use [remaining] to highlight the still-expandable inferences in
+the current tree without requiring their anchors to be the state witness. Closing a guide does
 not change the proof; reopening it synchronizes to the current state.
 
 Commentary is closed by default. A link using the existing proof-explorer
@@ -95,7 +97,7 @@ The note is shown in a small floating card in available space near its
 anchor, or in a compact dock below the canvas when space is insufficient.
 Step titles are used in the ordinary note selector, not repeated in the note body.
 
-Mutual Inclusion now cites Antisymmetry of Subclasshood directly with two
-premises. The registry retains the older conjunction-based unary application
-and additionally registers an explicit binary variant where each premise has
-one authored leaf. The hierarchy records the actual cited proposition.
+Mutual Inclusion directly expands to its two symmetrical branches. The
+optional binary proposition application remains available for other proofs.
+The toolbar uses the authored dependency trace and shows provisional grey
+slots through A8; these are not additional axioms or a fixed final count.

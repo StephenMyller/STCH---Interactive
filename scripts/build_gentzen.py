@@ -90,7 +90,7 @@ def validate_commentary() -> None:
         if not steps:
             warnings.append(f"no commentary steps found for {key!r}")
         for action, anchor in steps:
-            if action not in ("", "none", "expand", "overview", "dependencies"):
+            if action not in ("", "none", "expand", "overview", "remaining", "dependencies", "finish"):
                 warnings.append(f"unknown commentary action {action!r} in {key!r}")
             match = re.fullmatch(r"([a-zA-Z][a-zA-Z0-9_-]*)(?::([1-9][0-9]*))?", anchor)
             if anchor != "-" and (not match or match.group(1) not in anchors):

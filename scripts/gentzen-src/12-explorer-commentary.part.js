@@ -137,9 +137,10 @@
   // Choose the latest authored state whose witness is present in the tree.
   // Undo, contraction, expansion of either symmetric branch, and Expand All
   // therefore all use the same transition rule.
-  function guideIndex(meta, count, previous) {
+  function guideIndex(meta, count, previous, dependenciesOpen = false) {
     for (let i = meta.length - 1; i >= 0; i--) {
       const m = meta[i];
+      if (m.action === 'finish' && !dependenciesOpen) continue;
       if (m.anchor !== '-' && count(m.anchor) >= m.minimum) return i;
     }
     // A renderer fallback may expose no anchors at all.
@@ -198,6 +199,13 @@
       return node?.querySelector(':scope > .pe-step > .pe-rule-row > .pe-right-label a[href^="#proof-expand-"]');
     }
     const deps = () => toolbar.querySelector('button[aria-label="Toggle theorem dependencies"]');
+    const dependenciesOpen = () => deps()?.getAttribute('aria-expanded') === 'true';
+    function highlightTargets(m) {
+      if (m.action === 'remaining') {
+        return [...stage.querySelectorAll('.pe-node')].filter(node=>expansionLink(node));
+      }
+      return targets(m.anchor);
+    }
     function clearHighlights() {
       stage.querySelectorAll('.pe-commentary-focus, .pe-commentary-expand').forEach(node => node.classList.remove('pe-commentary-focus','pe-commentary-expand'));
       deps()?.classList.remove('pe-commentary-deps');
@@ -214,10 +222,10 @@
       if (panel.hidden) return;
       const docked=panel.classList.contains('pe-commentary-docked');
       if (docked && !reconsiderDock) return;
-      const m=meta[index], nodes=targets(m.anchor);
+      const m=meta[index], nodes=highlightTargets(m);
       const tree=stage.querySelector('.pe-tree');
       const target=nodes.length===1
-        ? (m.action==='expand'? expansionLink(nodes[0]):
+        ? (['expand','remaining'].includes(m.action)? expansionLink(nodes[0]):
             nodes[0].querySelector(':scope > .pe-step, :scope > .pe-conclusion')||nodes[0])
         : null;
       const old=panel.getBoundingClientRect();
@@ -238,7 +246,7 @@
         placements.set(index,{x:c.x-o.left,y:c.y-o.top});
         if(docked) stage.proofExplorerSyncLines?.();
       };
-      if (m.action==='dependencies' && deps()) {
+      if (m.action==='dependencies' && deps() && !dependenciesOpen()) {
         const t=deps().getBoundingClientRect(), bar=toolbar.getBoundingClientRect();
         const c={x:clamp(t.right-b.width,o.left+margin,o.right-margin-b.width),
                  y:Math.max(t.bottom,bar.bottom)+8};
@@ -282,7 +290,8 @@
     function conceal() {
       cancelFade();
       if (motion()) {
-        panel.style.opacity = '0';
+        // Keep a small amount of visual continuity through relocation.
+        panel.style.opacity = '.4';
         pendingReveal = true;
       }
     }
@@ -291,7 +300,7 @@
       pendingReveal = false;
       panel.style.opacity = '';
       if (motion()) fade = panel.animate(
-        [{opacity:0},{opacity:1}], {duration:250,easing:'ease-in-out'});
+        [{opacity:.4},{opacity:1}], {duration:250,easing:'ease-in-out'});
     }
     function schedulePosition(reconsiderDock = false) {
       allowUndock ||= reconsiderDock;
@@ -310,8 +319,9 @@
     stage.addEventListener('stch:proof-will-render', () => {
       if (panel.hidden || !motion()) return;
       navigation++;
+      const opacity=Number(getComputedStyle(panel).opacity);
       cancelFade();
-      fade = panel.animate([{opacity:1},{opacity:0}], {
+      fade = panel.animate([{opacity:Number.isFinite(opacity)?opacity:1},{opacity:.4}], {
         duration:150,easing:'ease-in-out',fill:'forwards'});
     });
     window.addEventListener('resize', () => schedulePosition(true));
@@ -334,26 +344,26 @@
       const nextIndex = Math.max(0, Math.min(notes.length - 1, i));
       if (nextIndex === index) return;
       const ticket = ++navigation;
-      if (motion() && !panel.hidden) {
-        cancelFade();
-        fade = panel.animate([{opacity:1},{opacity:0}], {
-          duration:150,easing:'ease-in-out',fill:'forwards'});
-        try { await fade.finished; } catch (_) { /* superseded */ }
-      }
-      if (ticket !== navigation || panel.hidden) return;
-      // Back/Next replays an already visited proof state. A future note
-      // may still be read without performing an unvisited expansion.
       const saved=guided && visited.get(nextIndex);
       if(saved && stage.proofExplorerRestoreGuideState) {
         const live=stage.proofExplorerCaptureGuideState?.();
         if(live?.source!==saved.source) {
+          // A real redraw already performs the outgoing transition. Do not
+          // fade the card separately and then restart the same fade.
           const restored=await stage.proofExplorerRestoreGuideState(saved);
           if(restored || ticket!==navigation) return;
-        } else {
-          stage.proofExplorerSetView?.(saved.view);
         }
       }
       if(ticket!==navigation || panel.hidden) return;
+      if (motion()) {
+        const opacity=Number(getComputedStyle(panel).opacity);
+        cancelFade();
+        fade=panel.animate([{opacity:Number.isFinite(opacity)?opacity:1},{opacity:.4}], {
+          duration:150,easing:'ease-in-out',fill:'forwards'});
+        try { await fade.finished; } catch (_) { /* superseded */ }
+      }
+      if(ticket!==navigation || panel.hidden) return;
+      if(saved) stage.proofExplorerSetView?.(saved.view);
       index=nextIndex;
       refresh(false);
     }
@@ -388,7 +398,7 @@
       if (redrawn) {
         navigation++;
         if (guided) {
-          index = guideIndex(meta, anchor => targets(anchor).length, index);
+          index = guideIndex(meta, anchor => targets(anchor).length, index, dependenciesOpen());
           if(targets(meta[index].anchor).length>=meta[index].minimum) {
             const saved=stage.proofExplorerCaptureGuideState?.();
             if(saved) visited.set(index,saved);
@@ -399,14 +409,14 @@
         conceal();
         displayedIndex = index;
       }
-      const m = meta[index], found = targets(m.anchor);
+      const m = meta[index], found = highlightTargets(m);
       if (m.action === 'dependencies') {
         if (deps()?.getAttribute('aria-expanded') !== 'true') deps()?.classList.add('pe-commentary-deps');
-      } else if (m.action === 'expand') {
+      } else if (['expand','remaining'].includes(m.action)) {
         found.forEach(node => {
           if (expansionLink(node)) node.classList.add('pe-commentary-expand');
         });
-      } else if (m.action !== 'overview' && !guided) {
+      } else if (!['overview','finish'].includes(m.action) && !guided) {
         found.forEach(node => node.classList.add('pe-commentary-focus'));
       }
       notes.forEach((note,i) => {note.hidden = i !== index;});
@@ -435,11 +445,10 @@
     inner.append(head, content, status, controls); panel.append(inner);
     overlay.append(panel);
     (toolbar.querySelector('.pe-toolbar-actions .pe-toolbar-action-group:last-child') || toolbar).append(toggle);
-    // Opening the actual Dependencies control completes the guided tour.
-    // The panel then no longer obscures the dependency register.
+    // The actual dependency panel is the last action in the guide.
+    // Present the authored concluding note rather than abruptly dismissing it.
     deps()?.addEventListener('click', () => {
-      if (guided && !panel.hidden && meta[index].action === 'dependencies' &&
-          deps()?.getAttribute('aria-expanded') === 'true') setOpen(false);
+      if (guided && !panel.hidden) refresh(true);
     });
     if (new URLSearchParams(location.search).get('proof-guide') === '1') {
       setOpen(true);

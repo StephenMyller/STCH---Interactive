@@ -60,7 +60,6 @@ Since \(x\) was arbitrary, the two classes have exactly the same members. By the
     \RightLabel{1}
     \UnaryInfC{\(a\in A\)}
 %
-    \exploreranchor{mi-subclass-left}
     \RightLabel{\(\subseteq\)-E}
     \BinaryInfC{\(a\in B\)}
     \RightLabel{\(\to\)-I, 1}
@@ -72,7 +71,6 @@ Since \(x\) was arbitrary, the two classes have exactly the same members. By the
     \RightLabel{2}
     \UnaryInfC{\(a\in B\)}
 %
-    \exploreranchor{mi-subclass-right}
     \RightLabel{\(\subseteq\)-E}
     \BinaryInfC{\(a\in A\)}
     \RightLabel{\(\to\)-I, 2}
@@ -82,7 +80,6 @@ Since \(x\) was arbitrary, the two classes have exactly the same members. By the
     \BinaryInfC{\(a\in A\leftrightarrow a\in B\)}
     \RightLabel{\(\forall\)-I}
     \UnaryInfC{\(\forall x(x\in A\leftrightarrow x\in B)\)}
-    \exploreranchor{mi-extensionality}
     \RightLabel{\(\mathrm{Ext}\)}
     \UnaryInfC{\(A=B\)}
 \end{prooftree}
@@ -228,14 +225,40 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
 \end{derivedrule}
 
 
-% proof-explorer-expansion: rule:mutual-inclusion; vars=A,B
+% proof-explorer-expansion: rule:mutual-inclusion; vars=A,B; fresh=a,x; locals=1,2
 \begin{formalderivation}[0rem][mutual-inclusion]
 \begin{prooftree}
     \AxiomC{\(A\subseteq B\)}
+    %
+    \AxiomC{}
+    \RightLabel{1}
+    \UnaryInfC{\(a\in A\)}
+    %
+    \exploreranchor{mi-subclass-left}
+    \RightLabel{\(\subseteq\)-E}
+    \BinaryInfC{\(a\in B\)}
+    \RightLabel{\(\to\)-I, 1}
+    \UnaryInfC{\(a\in A\to a\in B\)}
+    %
     \AxiomC{\(B\subseteq A\)}
-    \exploreranchor{mi-proposition}
-    \RightLabel{P\ref{prop:subclasshood-antisymmetric}}
-    \BinaryInfC{\(A=B\)}
+    %
+    \AxiomC{}
+    \RightLabel{2}
+    \UnaryInfC{\(a\in B\)}
+    %
+    \exploreranchor{mi-subclass-right}
+    \RightLabel{\(\subseteq\)-E}
+    \BinaryInfC{\(a\in A\)}
+    \RightLabel{\(\to\)-I, 2}
+    \UnaryInfC{\(a\in B\to a\in A\)}
+    %
+    \RightLabel{\(\leftrightarrow\)-I}
+    \BinaryInfC{\(a\in A\leftrightarrow a\in B\)}
+    \RightLabel{\(\forall\)-I}
+    \UnaryInfC{\(\forall x(x\in A\leftrightarrow x\in B)\)}
+    \exploreranchor{mi-extensionality}
+    \RightLabel{\(\mathrm{Ext}\)}
+    \UnaryInfC{\(A=B\)}
 \end{prooftree}
 \end{formalderivation}
 
@@ -262,16 +285,8 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
         the tree around as you wish.
     \end{explorerstep}
 
-    \begin{explorerstep}[expand]{mi-proposition}{An earlier result}
-        The rule rests on a proposition established earlier:
-        Antisymmetry of Subclasshood. The label beginning with P
-        refers to that result. Click its number to go to the
-        proposition in the book, or its \(\oplus\) to inspect
-        the reasoning here.
-    \end{explorerstep}
-
     \begin{explorerstep}[expand]{mi-subclass-left}{Further expansion}
-        The expanded justification has two symmetrical branches. To show that
+        Expanding MI reveals two symmetrical branches. To show that
         \(A\) is a subset of \(B\), we ordinarily take an arbitrary
         element of \(A\) and show that it belongs to \(B\).
 
@@ -282,19 +297,33 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
         Try the highlighted \(\oplus\).
     \end{explorerstep}
 
-    \begin{explorerstep}[overview]{subset-e-definition}{Further exploration}
+    \begin{explorerstep}[remaining]{subset-e-definition}{Further exploration}
         The definition of subclasshood and the elementary rules
         of predicate logic now suffice. Try expanding the other
         occurrence of \(\subseteq\)-E as well.
+
         Undo expansion reverses the last expansion; Contract all
         returns you to the original inference.
     \end{explorerstep}
 
     \begin{explorerstep}[dependencies]{subset-e-definition:2}{Deductive dependencies}
-        Click Dependencies to see which axioms enter into this
-        particular proof. Here, there is just one: Extensionality.
-        The dependencies are the same however far you choose to
-        expand the proof.
+        The dependency hierarchy shows which earlier results
+        a proof draws upon, and what those results in turn
+        depend upon. Here the hierarchy is particularly simple:
+        the only non-logical axiom used is Extensionality.
+        Click Dependencies to see it.
+
+        The gold \(A_1\) in the toolbar records this dependence,
+        independently of how far the proof is expanded.
+    \end{explorerstep}
+
+    \begin{explorerstep}[finish]{subset-e-definition:2}{Looking closer}
+        Throughout the book, you can investigate proofs in much
+        the same way: reason at whatever level of detail is
+        comfortable, and look a little closer whenever you wish.
+
+        This concludes the introduction to the Proof Explorer.
+        Feel free to continue exploring the derivation.
     \end{explorerstep}
 \end{explorercommentary}
 

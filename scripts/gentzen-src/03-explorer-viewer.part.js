@@ -180,10 +180,12 @@
       background: #282d35; color: #f4f4f4; }
     .pe-foundation-strip {
       display: inline-flex; gap: .55rem; flex-wrap: wrap; align-items: baseline;
-      font-size: .79rem; font-weight: normal; margin-left: .5rem;
+      font-size: .79rem; font-weight: normal; margin-left: auto;
+      justify-content: flex-end;
     }
     .pe-foundation-strip .pe-foundation-prefix { opacity: .67; font-size: .73rem; }
-    .pe-foundation-strip .pe-foundation-symbol { opacity: .42; color: inherit; }
+    .pe-foundation-strip .pe-foundation-symbol { opacity: .52; color: inherit; }
+    .pe-foundation-strip .pe-foundation-symbol.is-reserved { opacity: .36; }
     .pe-foundation-strip .pe-foundation-symbol.is-used {
       opacity: 1; color: #896622;
     }

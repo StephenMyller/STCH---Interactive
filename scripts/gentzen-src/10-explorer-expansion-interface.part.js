@@ -295,7 +295,10 @@
       prefix.textContent='Foundations:';
       strip.append(prefix);
       const used=new Set(dependencyTrace.foundations.map(node=>node.number));
-      const numbers=[...new Set([...Object.keys(axiomLookup),
+      // Provisional visual slots, not a declaration of the final axiom count.
+      // Real indexed axioms always take precedence and extend the strip.
+      const provisionalSlots=Array.from({length:8},(_,i)=>String(i+1));
+      const numbers=[...new Set([...provisionalSlots,...Object.keys(axiomLookup),
         ...dependencyTrace.foundations.map(node=>String(node.number).replace(/^A/,''))])]
         .filter(n=>/^\d+$/.test(n)).sort((a,b)=>Number(a)-Number(b));
       const complete=dependencyTrace.problems.length===0;
@@ -305,8 +308,11 @@
         const active=used.has('A'+number);
         symbol.className='pe-foundation-symbol'+(active?' is-used':'');
         symbol.textContent=dependencyReference(node);
-        symbol.title=dependencyDisplayName(node)+' — '+(active?'used by this proof':
-          complete?'not used by this proof':'not established by the partial trace');
+        const reserved=!axiomLookup[number]&&!active;
+        if(reserved) symbol.classList.add('is-reserved');
+        symbol.title=reserved?dependencyReference(node)+' — provisional slot; not yet introduced':
+          dependencyDisplayName(node)+' — '+(active?'used by this proof':
+            complete?'not used by this proof':'not established by the partial trace');
         symbol.setAttribute('aria-label',symbol.title);
         strip.append(symbol);
       }
@@ -325,7 +331,7 @@
         warning.title='Partial dependency trace; see Dependencies for unresolved paths';
         strip.append(warning);
       }
-      mainline.append(strip);
+      statusRow.append(strip);
     }
     renderFoundationStrip();
 
@@ -769,7 +775,7 @@
       if (animate) {
         stage.dispatchEvent(new CustomEvent('stch:proof-will-render', {bubbles:true}));
         outgoing = [output, lineLayer].filter(el=>typeof el?.animate === 'function')
-          .map(el=>el.animate([{opacity:1},{opacity:0}], {
+          .map(el=>el.animate([{opacity:1},{opacity:.45}], {
             duration:150,easing:'ease-in-out',fill:'forwards'}));
         await Promise.allSettled(outgoing.map(animation=>animation.finished));
       }
@@ -797,7 +803,7 @@
       // Pan and zoom remain immediate; only actual proof redraws blend.
       const incoming = animate
         ? [replacement, lineLayer].filter(el=>typeof el?.animate === 'function')
-            .map(el=>el.animate([{opacity:0},{opacity:1}], {
+            .map(el=>el.animate([{opacity:.45},{opacity:1}], {
               duration:250,easing:'ease-in-out'}))
         : [];
       hint.textContent = registryIssue || (prepared.hits.length
