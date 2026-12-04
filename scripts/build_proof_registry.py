@@ -299,6 +299,73 @@ def proof_template_subproof(tree: str, premise: str, assumption: str,
     return result
 
 
+def scoped_stub(tree: str, tags: list[str], location: str):
+    """Recognize the explicit one/two-assumption dotted-branch convention."""
+    cmds = commands(tree)
+    count = len(tags)
+    if len(cmds) < 3 * count + 5:
+        error(f"{location}: incomplete scoped schematic branch")
+    assumptions = []
+    for i, tag in enumerate(tags):
+        block = cmds[3*i:3*i+3]
+        if ([cmd["op"] for cmd in block] != ["AxiomC", "RightLabel", "UnaryInfC"]
+                or canon(block[0]["arg"]) or label_key(block[1]["arg"]) != tag):
+            error(f"{location}: expected schematic assumption {tag}")
+        assumptions.append(block[2]["arg"])
+    stub = cmds[3*count:3*count+4]
+    expected = ["noLine", "UnaryInfC" if count == 1 else "BinaryInfC",
+                "noLine", "UnaryInfC"]
+    if ([cmd["op"] for cmd in stub] != expected
+            or canon(stub[1]["arg"]) not in (r"\vdots", r"\cdots")):
+        error(f"{location}: expected a single dotted scoped subderivation")
+    return dict(start=cmds[0]["start"], end=stub[-1]["end"],
+                assumptions=assumptions, premise=stub[-1]["arg"])
+
+
+def scoped_schema(tree: str, tags: list[str], location: str):
+    stub = scoped_stub(tree, tags, location)
+    root, _ = parse_tree(tree, location)
+    if (len(root["children"]) != 1
+            or canon(root["children"][0]["formula"]) != canon(stub["premise"])
+            or not label_key(root["label"]).endswith("," + ",".join(tags))):
+        error(f"{location}: scoped schema does not close its declared branch")
+    return [stub["premise"]], root["formula"], root["label"], stub["assumptions"]
+
+
+def scoped_template(tree: str, schema: dict, tags: list[str], location: str):
+    stub = scoped_stub(tree, tags, location)
+    root, _ = parse_tree(tree, location)
+    if (canon(root["formula"]) != canon(schema["conclusion"])
+            or canon(stub["premise"]) != canon(schema["premises"][0])
+            or [canon(x) for x in stub["assumptions"]] !=
+                [canon(x) for x in schema["assumptions"]]):
+        error(f"{location}: scoped justification does not agree with schema")
+    edits = [(stub["start"], stub["end"], "@@PE_PREMISE_0@@")]
+    counts = dict.fromkeys(tags, 0)
+    for cmd in commands(tree):
+        if cmd["op"] not in ("RightLabel", "RL") or cmd["start"] < stub["end"]:
+            continue
+        label = cmd["arg"]
+        for tag in tags:
+            updated, replaced = rewrite_schematic_discharge(
+                label, tag, "@@PE_DISCHARGE_" + tag + "@@")
+            if replaced:
+                label = updated
+                counts[tag] += 1
+        if label != cmd["arg"]:
+            edits.append((cmd["start"], cmd["end"],
+                          tree[cmd["start"]:cmd["end"]].replace(
+                              "{" + cmd["arg"] + "}", "{" + label + "}", 1)))
+    if any(value != 1 for value in counts.values()):
+        error(f"{location}: each scoped assumption must be discharged exactly once")
+    result = tree
+    for start, end, replacement in sorted(edits, reverse=True):
+        result = result[:start] + replacement + result[end:]
+    if r"\vdots" in result or r"\cdots" in result:
+        error(f"{location}: unresolved schematic subderivation")
+    return result
+
+
 def annotation(raw: str, location: str):
     chunks = [part.strip() for part in raw.split(";")]
     key = chunks[0]
@@ -323,7 +390,7 @@ def annotation(raw: str, location: str):
     names = vars_ + fresh
     if len(names) != len(set(names)) or any(not VARNAME.fullmatch(name) for name in names):
         error(f"{location}: variables must be distinct single symbols, optionally subscripted")
-    if kind not in ("ordinary", "subproof", "restricted", "unique", "builder"):
+    if kind not in ("ordinary", "subproof", "scoped", "restricted", "unique", "builder"):
         error(f"{location}: unsupported expansion kind {kind!r}")
     tag = options.get("discharge")
     eigen = options.get("eigen")
@@ -331,6 +398,15 @@ def annotation(raw: str, location: str):
         error(f"{location}: kind=subproof requires a single discharge marker, e.g. discharge=n")
     if kind == "subproof" and eigen not in vars_:
         error(f"{location}: kind=subproof requires eigen= naming a schematic variable")
+    if kind == "scoped":
+        tags = (tag or "").split(",")
+        eigens = (eigen or "").split(",")
+        if (len(tags) not in (1, 2) or len(set(tags)) != len(tags)
+                or any(not re.fullmatch(r"[A-Za-z0-9]+", item) for item in tags)):
+            error(f"{location}: scoped rule requires one or two distinct discharge markers")
+        if (not eigens or len(eigens) != len(set(eigens))
+                or any(item not in vars_ for item in eigens)):
+            error(f"{location}: scoped rule requires distinct schematic eigenvariables")
     if kind == "restricted":
         if mode not in ("forall-i", "forall-e", "exists-i", "exists-e"):
             error(f"{location}: restricted rule needs mode=forall-i/forall-e/exists-i/exists-e")
@@ -349,8 +425,8 @@ def annotation(raw: str, location: str):
             error(f"{location}: unique-quantifier annotations require only kind=unique and mode=...")
     elif mode:
         error(f"{location}: mode=... is reserved for special quantifier rules")
-    if kind != "subproof" and (tag or eigen):
-        error(f"{location}: discharge=/eigen= are only valid with kind=subproof")
+    if kind not in ("subproof", "scoped") and (tag or eigen):
+        error(f"{location}: discharge=/eigen= require a subproof or scoped rule")
     locals_ = [item.strip() for item in options.get("locals", "").split(",") if item.strip()]
     if any(not re.fullmatch(r"[1-9][0-9]*", n) for n in locals_) or len(set(locals_)) != len(locals_):
         error(f"{location}: locals must be distinct positive assumption numbers")
@@ -1687,6 +1763,7 @@ def main():
                 error(f"{path}:{content.count(chr(10), 0, match.start())+1}: rule {key} has unexpected schematic tree count")
             kind = annotated_options[key]["kind"]
             assumption = None
+            assumptions = None
             if kind == "unique":
                 if key in schemata:
                     error(f"Duplicate rule identifier {key}")
@@ -1698,6 +1775,9 @@ def main():
             elif kind == "restricted":
                 mode = annotated_options[key]["mode"]
                 premises, conclusion, inf_label = restricted_schema(rule_trees[0], mode, key)
+            elif kind == "scoped":
+                premises, conclusion, inf_label, assumptions = scoped_schema(
+                    rule_trees[0], annotated_options[key]["discharge"].split(","), key)
             elif kind == "subproof":
                 premises, conclusion, inf_label, assumption = schema_from_subproof(
                     rule_trees[0], annotated_options[key]["discharge"], key
@@ -1711,7 +1791,8 @@ def main():
                 error(f"Duplicate rule identifier {key}")
             schemata[key] = {"display": match.group(1) or inf_label or key,
                              "premises": premises, "conclusion": conclusion,
-                             "inferenceLabel": inf_label, "assumption": assumption}
+                             "inferenceLabel": inf_label, "assumption": assumption,
+                              "assumptions": assumptions}
         for match in ANNOTATION.finditer(content):
             location = f"{path.relative_to(ROOT)}:{content.count(chr(10), 0, match.start()) + 1}"
             key, vars_, fresh, kind, tag, eigen, locals_, mode = annotation(match.group(1), location)
@@ -1808,6 +1889,9 @@ def main():
         if expansion["kind"] == "restricted":
             template = restricted_justification(expansion["tree"], schema,
                                                 expansion["mode"], expansion["location"])
+        elif expansion["kind"] == "scoped":
+            template = scoped_template(expansion["tree"], schema,
+                                       expansion["discharge"].split(","), key)
         elif expansion["kind"] == "subproof":
             template = proof_template_subproof(
                 expansion["tree"], schema["premises"][0], schema["assumption"],
@@ -1835,6 +1919,10 @@ def main():
             entry["assumption"] = schema["assumption"]
             entry["discharge"] = expansion["discharge"]
             entry["eigen"] = expansion["eigen"]
+        if expansion["kind"] == "scoped":
+            entry["assumptions"] = schema["assumptions"]
+            entry["discharges"] = expansion["discharge"].split(",")
+            entry["eigens"] = expansion["eigen"].split(",")
         registry[key] = entry
 
     # Register Conjunction Congruence from its existing §17 Gentzen proof.

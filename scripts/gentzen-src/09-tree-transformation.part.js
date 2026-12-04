@@ -408,6 +408,13 @@ ${equivSecond}
       replacement = replacement.replaceAll('@@PE_DISCHARGE@@',
         hit.dischargeTag);
     }
+    if(hit.rule.kind==='scoped'){
+      for(let i=0;i<hit.rule.discharges.length;i++){
+        const slot='@@PE_DISCHARGE_'+hit.rule.discharges[i]+'@@';
+        if(!hit.scopedTags?.[i]||!replacement.includes(slot))throw new Error('Missing scoped discharge marker');
+        replacement=replacement.replaceAll(slot,hit.scopedTags[i]);
+      }
+    }
     replacement = freshenLocalDischarges(source, replacement, hit.rule.locals);
     if (hit.premiseOrder?.length === 2 && hit.premiseOrder[0] === 1) {
       replacement = preserveBinaryPremiseOrder(replacement);
