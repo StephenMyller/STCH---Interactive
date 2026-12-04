@@ -1,0 +1,96 @@
+/* Regression test for authored commentary anchors through actual expansion code.
+   Run: node scripts/test_explorer_commentary.js
+   Optionally, after building the registry:
+        node scripts/test_explorer_commentary.js --registry
+   No browser or third-party test package is required. */
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = path.join(__dirname, '..');
+const read = p => fs.readFileSync(path.join(root,p),'utf8');
+
+const parts = [
+  '05-expansion-formulas.part.js',
+  '06-class-builder-and-restricted-rules.part.js',
+  '07-quantifier-expansion.part.js',
+  '08-rule-discovery.part.js',
+  '09-tree-transformation.part.js',
+  '10-explorer-expansion-interface.part.js'
+].map(p => read('scripts/gentzen-src/'+p));
+let engine = parts.join('');
+const last = parts.at(-1);
+const parserStart = last.indexOf('    function parseLayoutTree(tex)');
+const parserEnd = last.indexOf('    function fragmentTex(raw)');
+assert(parserStart >= 0 && parserEnd > parserStart,'Cannot locate layout parser');
+const parser = last.slice(parserStart, parserEnd);
+const boundary = "  if (document.readyState === 'loading') {\n    document.addEventListener('DOMContentLoaded', waitForExplorer, {once: true});";
+const cut = engine.lastIndexOf(boundary);
+assert(cut >= 0,'Cannot locate engine startup boundary');
+engine = engine.slice(0,cut)+'\n'+parser+'\nObject.assign(out,{parseLayoutTree,allApplications,expandWithForwarding,markExpandableRules});\n})();';
+const out = {};
+new Function('document','location','URLSearchParams','out',engine)(
+  {createElement:()=>({}),head:{append(){}}},
+  {search:'?proof-explorer=mutual-inclusion'}, URLSearchParams, out);
+
+const ext = read('Chapters/01-NBG/03-extensionality.tex');
+const sub = read('Chapters/01-NBG/02-subclasses.tex');
+function sourceAfter(text,marker) {
+  const from = text.indexOf(marker);
+  assert(from >= 0,'Source missing '+marker);
+  const a = text.indexOf('\\begin{prooftree}',from);
+  const b = text.indexOf('\\end{prooftree}',a)+'\\end{prooftree}'.length;
+  assert(a >= 0 && b > a,'Missing tree');
+  return text.slice(a,b);
+}
+function template(s,formulas) {
+  let t = s.replace(/\\begin\{prooftree\}|\\end\{prooftree\}/g,'');
+  for (let i=0;i<formulas.length;i++) {
+    const needle = '\\AxiomC{'+formulas[i]+'}';
+    assert.equal(t.split(needle).length,2,'Unique premise required: '+needle);
+    t = t.replace(needle,'@@PE_PREMISE_'+i+'@@');
+  }
+  return t;
+}
+const initial = sourceAfter(ext,'\\begin{explorerderivation}{mutual-inclusion}');
+const miPremises = ['\\(A\\subseteq B\\)','\\(B\\subseteq A\\)'];
+const subPremises = ['\\(A\\subseteq B\\)','\\(a\\in A\\)'];
+let miTemplate = template(sourceAfter(ext,'% proof-explorer-expansion: rule:mutual-inclusion;'),miPremises);
+miTemplate = miTemplate.replace(/\\RightLabel\{([^{}]*)\}/g,
+  (_,label) => '\\RightLabel{'+label.replace(/\b([12])\b/g,'@@PE_LOCAL_$1@@')+'}');
+const mi = {id:'rule:mutual-inclusion',label:'\\(\\mathrm{MI}\\)',kind:'ordinary',
+  vars:['A','B'],fresh:['a','x'],locals:['1','2'],premises:miPremises,
+  conclusion:'\\(A=B\\)',template:miTemplate};
+const subset = {id:'rule:subset-e',label:'\\(\\subseteq\\)-E',kind:'ordinary',
+  vars:['A','B','a'],fresh:['x'],locals:[],premises:subPremises,
+  conclusion:'\\(a\\in B\\)',template:template(sourceAfter(sub,'% proof-explorer-expansion: rule:subset-e;'),subPremises)
+    .replace('D\\ref{def:subclass}','D\\href{Subclasses.html#def:subclass}{1.3.1}')};
+let rules = [mi,subset], props = {};
+if (process.argv.includes('--registry')) {
+  const data = JSON.parse(read('assets/proof-rules.json'));
+  rules = Object.values(data.rules);
+  props = data.propositions;
+}
+const anchors = node => [...(node.anchor?[node.anchor]:[]),...node.children.flatMap(anchors)];
+const check = (cond,name) => {assert(cond,name);console.log('PASS: '+name)};
+const a = out.parseLayoutTree(initial);
+check(a.anchor==='mi-root'&&a.children.length===2,'MI root anchor and two premises');
+const first = out.allApplications(initial,rules,props);
+check(first.length===1&&first[0].rule.id==='rule:mutual-inclusion','MI is expandable');
+const expansion = out.expandWithForwarding(initial,first[0].id,rules,props).source;
+const a2 = anchors(out.parseLayoutTree(out.markExpandableRules(expansion,rules,props).tex));
+check(a2.includes('mi-subclass-left')&&a2.includes('mi-subclass-right')&&
+      a2.includes('mi-extensionality')&&!a2.includes('mi-root'),'MI reveals its three anchors');
+const hits = out.allApplications(expansion,rules,props);
+check(hits.length===2&&hits.every(x=>x.rule.id==='rule:subset-e'),'Both subclass inferences expand independently');
+const expLeft = out.expandWithForwarding(expansion,hits[0].id,rules,props).source;
+const a3 = anchors(out.parseLayoutTree(out.markExpandableRules(expLeft,rules,props).tex));
+check(a3.includes('subset-e-definition')&&a3.includes('mi-subclass-right')&&
+      a3.includes('mi-extensionality')&&!a3.includes('mi-subclass-left'),'Nested expansion preserves other branch');
+const expBoth = out.expandWithForwarding(expLeft,out.allApplications(expLeft,rules,props)[0].id,rules,props).source;
+const a4 = anchors(out.parseLayoutTree(expBoth));
+check(a4.filter(x=>x==='subset-e-definition').length===2&&a4.includes('mi-extensionality'),
+  'Repeated rule copies preserve shared anchor');
+check(anchors(out.parseLayoutTree(initial.replace(/\\exploreranchor\{[^{}]*\}/g,''))).length===0,
+  'Unannotated trees remain unannotated');
+console.log('All commentary expansion checks passed.');
