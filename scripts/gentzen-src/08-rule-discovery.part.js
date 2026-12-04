@@ -264,6 +264,28 @@
     return {inferences,roots:stack,malformed};
   }
 
+  // Common matcher interface. Family-specific side conditions stay
+  // separate from traversal, and unknown kinds fail closed.
+  const expansionMatchers = new Map([
+    ['ordinary', (r,b,c) => matchRule(r,b.map(n=>n.formula),c)],
+    ['subproof', (r,b,c,l,s) => {
+      const match=matchRule(r,b.map(n=>n.formula),c);
+      return match && isSafeSubproof(r,c,s.slice(b[0].start,b[0].end),match.bindings,l.tag)
+        ? match : null;
+    }],
+    ['scoped', matchScopedApplication],
+    ['and-con', matchAndConApplication],
+    ['builder', (r,b,c) => r.mode.startsWith('bounded-')
+      ? matchBoundedBuilderApplication(r,b,c) : matchBuilderApplication(r,b,c)],
+    ['restricted', matchRestrictedApplication],
+    ['unique', (r,b,c,l,s) => {
+      if(r.variant!=='atmost-intro')return matchUniqueApplication(r,b,c);
+      if(b.length!==1)return null;
+      const info=matchAtMostIntroduction(b[0],c,s.slice(b[0].start,b[0].end),l.tags);
+      return info?{bindings:{},order:[0],uniquenessIntro:info}:null;
+    }]
+  ]);
+
   function findApplications(source, rules, scanned=scanProofInferences(source)) {
     const hits=[];
     for(const {branches,label,arg,arity} of scanned.inferences) {
@@ -291,30 +313,10 @@
           if (candidate.premises.length !== arity) continue;
           const candidateLabel = applicationLabel(candidate, label.value);
           if (!candidateLabel) continue;
-          const candidateMatch = candidate.kind === 'and-con'
-            ? matchAndConApplication(candidate, branches, arg.content)
-            : candidate.kind === 'builder'
-            ? (candidate.mode.startsWith('bounded-') ? matchBoundedBuilderApplication(candidate, branches, arg.content) : matchBuilderApplication(candidate, branches, arg.content))
-            : candidate.kind === 'restricted'
-              ? matchRestrictedApplication(candidate, branches, arg.content,
-                  candidateLabel, source)
-            : candidate.kind === 'unique'
-              ? candidate.variant === 'atmost-intro'
-                ? (() => {
-                    if (arity !== 1) return null;
-                    const info = matchAtMostIntroduction(branches[0], arg.content,
-                      source.slice(branches[0].start, branches[0].end), candidateLabel.tags);
-                    return info ? {bindings: {}, order: [0], uniquenessIntro: info} : null;
-                  })()
-                : matchUniqueApplication(candidate, branches, arg.content)
-              : candidate.kind === 'scoped'
-                ? matchScopedApplication(candidate, branches, arg.content, candidateLabel, source)
-                : matchRule(candidate, branches.map(branch => branch.formula), arg.content);
-          if (!candidateMatch) continue;
-          if (candidate.kind === 'subproof' && !isSafeSubproof(
-                candidate, arg.content,
-                source.slice(branches[0].start, branches[0].end),
-                candidateMatch.bindings, candidateLabel.tag)) continue;
+          const matcher=expansionMatchers.get(candidate.kind || 'ordinary');
+          if(!matcher)continue;
+          const candidateMatch=matcher(candidate,branches,arg.content,candidateLabel,source);
+          if(!candidateMatch)continue;
           rule = candidate;
           matchedLabel = candidateLabel;
           matched = candidateMatch;

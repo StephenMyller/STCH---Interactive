@@ -889,7 +889,7 @@
           let replacement = null;
           for (const candidate of candidates.slice().reverse()) {
             try {
-              const proposed = expandWithForwarding(next, candidate.id, rules, propositions);
+              const proposed = expandMatchedWithForwarding(next, candidate, rules, propositions);
               if (proposed && proposed.source !== next) {
                 replacement = proposed; break;
               }

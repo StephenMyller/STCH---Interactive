@@ -161,6 +161,30 @@ const parents=new Set(rules.map(r=>r.id.split(':').slice(0,2).join(':')));
 for(const id of Object.keys(data.dependencies.rules)){
   if(!parents.has(id))failures.push(id+': authored derived rule is not registered');
 }
+
+const reverse=(id,premises,conclusion)=>{
+  const rule=data.rules[id];
+  const source=premises.map(p=>'\\AxiomC{'+p+'}').join('\n')+
+    '\n\\RightLabel{'+rule.label+'}\n\\BinaryInfC{'+conclusion+'}';
+  const hit=out.allApplications(source,rules,props).find(h=>h.rule.id===id);
+  assert(hit,id+' must accept reversed premise order');
+  return out.scanProofInferences(out.expandWithForwarding(source,hit.id,rules,props).source);
+};
+const revUnique=reverse('rule:unique-existence-intro',['\\(\\Unique x(x=A)\\)','\\(\\exists x(x=A)\\)'],'\\(\\exists!x(x=A)\\)');
+const andStep=revUnique.inferences.find(i=>i.label?.value.includes('\\land')&&i.label.value.includes('-I'));
+assert(andStep&&andStep.branches[0].formula.includes('\\exists ')&&andStep.branches[1].formula.includes('\\Unique '),
+  'Unique existence expansion reordered the conjunction operands');
+console.log('PASS reversed unique-existence premise order');
+const revCB=reverse('rule:class-builder-membership-intro',['\\(a=a\\)','\\(\\Set(a)\\)'],'\\(a\\in\\{x\\mid x=x\\}\\)');
+const cbAnd=revCB.inferences.find(i=>i.label?.value.includes('\\land')&&i.label.value.includes('-I'));
+assert(cbAnd&&cbAnd.branches[0].formula.includes('\\Set')&&cbAnd.branches[1].formula==='\\(a=a\\)',
+  'Class-builder expansion reordered the conjunction operands');
+console.log('PASS reversed class-builder premise order');
+assert.throws(()=>out.graftPremises('@@PE_PREMISE_0@@',['A','B']),/Missing premise/);
+assert.throws(()=>out.graftPremises('@@PE_PREMISE_0@@@@PE_PREMISE_0@@',['A']),/Repeated premise/);
+assert.throws(()=>out.graftPremises('@@PE_PREMISE_1@@',['A']),/Invalid premise/);
+console.log('PASS slot integrity checks');
+
 console.log('RULE COVERAGE: '+rules.length+' entries, '+tested+' successful fixtures');
 if(failures.length){
   failures.forEach(f=>console.error('FAIL '+f));

@@ -81,51 +81,6 @@
     return rewritten;
   }
 
-  // Preserve source premise order even when the registered justification
-  // finishes with a unary step (e.g. Mutual Inclusion -> Extensionality).
-  // Swap the branches at the least common binary ancestor of the two
-  // schematic premise slots; leave their entire internal trees unchanged.
-  // Must be called before the premise placeholders are grafted.
-  function preserveBinaryPremiseOrder(tex) {
-    const command = /@@PE_PREMISE_([01])@@|\\(AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC)\b/g;
-    const arities = {UnaryInfC: 1, BinaryInfC: 2, TrinaryInfC: 3,
-                     QuaternaryInfC: 4, QuinaryInfC: 5};
-    const stack = [];
-    let pair = null;
-    let match;
-    while ((match = command.exec(tex))) {
-      if (match[1] !== undefined) {
-        stack.push({start: match.index, end: command.lastIndex,
-                    slots: new Set([Number(match[1])])});
-        continue;
-      }
-      const name = match[2];
-      const arg = braced(tex, command.lastIndex);
-      if (!arg) return tex;
-      command.lastIndex = arg.end;
-      if (name === 'AxiomC') {
-        stack.push({start: match.index, end: arg.end, slots: new Set()});
-        continue;
-      }
-      const arity = arities[name];
-      if (!arity || stack.length < arity) return tex;
-      const children = stack.splice(-arity, arity);
-      if (arity === 2 && !pair &&
-          children[0].slots.size === 1 && children[0].slots.has(0) &&
-          children[1].slots.size === 1 && children[1].slots.has(1)) {
-        pair = children;
-      }
-      const slots = new Set(children.flatMap(child => Array.from(child.slots)));
-      stack.push({start: children[0].start, end: arg.end, slots});
-    }
-    if (!pair || stack.length !== 1) return tex;
-    const [left, right] = pair;
-    const leftText = tex.slice(left.start, right.start);
-    const rightText = tex.slice(right.start, right.end);
-    return tex.slice(0, left.start) + rightText + '\n' +
-      leftText + tex.slice(right.end);
-  }
-
   // Freshen local assumptions by editing only inference labels.
   function freshenLocalDischarges(source, template, localNumbers) {
     if (!localNumbers?.length) return template;
@@ -305,6 +260,24 @@ ${equivSecond}
       allApplications(source,rules,propositions).find(item=>item.id===id));
   }
 
+  // The matcher supplies premises in SCHEMATIC slot order. Preserve the
+  // registered justification's primitive inference order even when the
+  // derived application was displayed in reverse order.
+  function graftPremises(template, premises, repeat=false) {
+    const seen=premises.map(()=>0);
+    const result=template.replace(/@@PE_PREMISE_(\d+)@@/g,(_slot,digits)=>{
+      const i=Number(digits);
+      if(!Number.isSafeInteger(i)||i>=premises.length)
+        throw Error('Invalid premise slot '+digits);
+      if(!repeat&&seen[i])throw Error('Repeated premise slot '+digits);
+      seen[i]++;
+      return premises[i];
+    });
+    if(seen.some(n=>n===0))throw Error('Missing premise slot in registered proof');
+    if(/@@PE_PREMISE_/.test(result))throw Error('Unresolved premise slot in registered proof');
+    return result;
+  }
+
   function transformApplication(source, hit) {
     if (hit.type === 'proposition') {
       const substitutions = freshSubstitutions(source, hit);
@@ -315,13 +288,7 @@ ${equivSecond}
       if (hit.variant.kind === 'theorem') {
         replacement = freshenTheoremLabels(source, replacement);
       } else {
-        for (let i=0; i<hit.premiseSources.length; i++) {
-          const slot='@@PE_PREMISE_'+i+'@@';
-          if(!replacement.includes(slot)) {
-            throw new Error('Proposition proof contains no attachment point for premise '+(i+1));
-          }
-          replacement=replacement.replaceAll(slot,hit.premiseSources[i]);
-        }
+        replacement = graftPremises(replacement, hit.premiseSources, true);
       }
       if (/@@PE_(?:PREMISE|LOCAL)_/.test(replacement)) {
         throw new Error('Unresolved placeholder in proposition proof');
@@ -344,12 +311,7 @@ ${equivSecond}
     }
     if (hit.rule.kind === 'unique') {
       let replacement = uniqueTemplate(hit);
-      if (hit.premiseOrder.length === 2 && hit.premiseOrder[0] === 1) {
-        replacement = preserveBinaryPremiseOrder(replacement);
-      }
-      for (let i = 0; i < hit.premiseSources.length; i++) {
-        replacement = replacement.replaceAll(`@@PE_PREMISE_${i}@@`, hit.premiseSources[i]);
-      }
+      replacement = graftPremises(replacement, hit.premiseSources, true);
       if (replacement.includes('@@PE_PREMISE_')) {
         throw new Error('Unresolved unique-existence premise placeholder');
       }
@@ -357,12 +319,7 @@ ${equivSecond}
     }
     if (hit.rule.kind === 'builder') {
       let replacement = builderTemplate(hit);
-      if (hit.premiseOrder.length === 2 && hit.premiseOrder[0] === 1) {
-        replacement = preserveBinaryPremiseOrder(replacement);
-      }
-      for (let i = 0; i < hit.premiseSources.length; i++) {
-        replacement = replacement.replaceAll(`@@PE_PREMISE_${i}@@`, hit.premiseSources[i]);
-      }
+      replacement = graftPremises(replacement, hit.premiseSources, true);
       if (hit.rule.mode === 'identity-i' || hit.rule.mode === 'identity-e') {
         replacement = freshenLocalDischarges(source, replacement,
           ['cb_set', 'cb_equiv', 'cb_left', 'cb_right', 'cb_identity'].filter(name =>
@@ -375,17 +332,11 @@ ${equivSecond}
     }
     if (hit.rule.kind === 'restricted') {
       let replacement = restrictedTemplate(hit);
+      const premises=hit.premiseSources.slice();
       if (hit.rule.mode === 'exists-e') {
-        hit.premiseSources[1] = replaceRestrictedAssumptions(
-          hit.premiseSources[1], hit.restricted
-        );
+        premises[1] = replaceRestrictedAssumptions(premises[1],hit.restricted);
       }
-      if (hit.premiseOrder.length === 2 && hit.premiseOrder[0] === 1) {
-        replacement = preserveBinaryPremiseOrder(replacement);
-      }
-      for (let i = 0; i < hit.premiseSources.length; i++) {
-        replacement = replacement.replaceAll(`@@PE_PREMISE_${i}@@`, hit.premiseSources[i]);
-      }
+      replacement = graftPremises(replacement, premises, true);
       if (hit.rule.mode === 'exists-e') {
         replacement = freshenLocalDischarges(source, replacement, ['k']);
       }
@@ -416,19 +367,7 @@ ${equivSecond}
       }
     }
     replacement = freshenLocalDischarges(source, replacement, hit.rule.locals);
-    if (hit.premiseOrder?.length === 2 && hit.premiseOrder[0] === 1) {
-      replacement = preserveBinaryPremiseOrder(replacement);
-    }
-    for (let i = 0; i < hit.premiseSources.length; i++) {
-      const placeholder = `@@PE_PREMISE_${i}@@`;
-      if (!replacement.includes(placeholder)) {
-        throw new Error(`Missing premise slot ${i+1} in registered proof`);
-      }
-      replacement = replacement.replace(placeholder, hit.premiseSources[i]);
-    }
-    if (replacement.includes('@@PE_PREMISE_')) {
-      throw new Error('Unresolved premise slot in registered proof');
-    }
+    replacement = graftPremises(replacement, hit.premiseSources);
     return source.slice(0, hit.start) + replacement + source.slice(hit.end);
   }
 
@@ -446,6 +385,11 @@ ${equivSecond}
   function expandWithForwarding(source, id, rules, propositions) {
     const application = allApplications(source, rules, propositions)
       .find(hit => hit.id === id);
+    return expandMatchedWithForwarding(source,application,rules,propositions);
+  }
+
+  // A bulk caller already has an application found in this exact source.
+  function expandMatchedWithForwarding(source,application,rules,propositions){
     if (!application) return null;
     let next = expandApplication(source, application);
     if (!next) return null;
