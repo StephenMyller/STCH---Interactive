@@ -36,6 +36,16 @@
     .pe-commentary-controls[hidden], .pe-commentary-status[hidden] { display: none !important; }
     .pe-commentary-guide { width: min(340px, calc(100% - 24px)); }
     .pe-commentary-guide.pe-commentary-docked { width: min(560px, calc(100% - 24px)); }
+    .pe-dependency-panel > .pe-commentary-completion {
+      position: relative; inset: auto !important;
+      width: 100%; max-height: none; overflow: visible;
+      margin: .85rem 0 0; box-shadow: none;
+    }
+    .pe-commentary-guide .pe-commentary-finish {
+      border: 1px solid #8887;
+      border-radius: .3rem;
+      padding: .3rem .6rem;
+    }
     .pe-commentary-guide .pe-commentary-body { padding-right: 1.05rem; }
     .pe-commentary-guide .pe-commentary-body p:last-child { margin-bottom: .15rem; }
     .proof-explorer-toolbar button.pe-commentary-deps {
@@ -178,6 +188,7 @@
     const visited = new Map(), placements = new Map();
     let positionFrame = 0, allowUndock = false;
     let displayedIndex = -1, pendingReveal = false, fade = null, navigation = 0;
+    let suppressDependencyRefresh = false;
     const motion = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof panel.animate === 'function';
 
     const meta = notes.map((note, i) => {
@@ -218,11 +229,22 @@
     // Retain a stable position whenever it remains within the viewport and
     // clear of the proof. Only relocate when necessary. In particular an
     // overview note is not a request to dock or recenter the proof.
-    function position(reconsiderDock) {
+    function position(reconsiderDock, makeRoom = false) {
       if (panel.hidden) return;
       const docked=panel.classList.contains('pe-commentary-docked');
       if (docked && !reconsiderDock) return;
       const m=meta[index], nodes=highlightTargets(m);
+      const sidebar=overlay.querySelector('.pe-dependency-panel');
+      // Keep the conclusion alongside the dependency hierarchy, rather
+      // than sending it to the opposite end of the proof canvas.
+      if (guided && m.action==='finish' && dependenciesOpen() && sidebar && !sidebar.hidden) {
+        panel.classList.remove('pe-commentary-docked');
+        panel.classList.add('pe-commentary-completion');
+        if(panel.parentElement!==sidebar) sidebar.append(panel);
+        return;
+      }
+      if(panel.parentElement!==overlay) overlay.append(panel);
+      panel.classList.remove('pe-commentary-completion');
       const tree=stage.querySelector('.pe-tree');
       const target=nodes.length===1
         ? (['expand','remaining'].includes(m.action)? expansionLink(nodes[0]):
@@ -237,7 +259,8 @@
       };
       panel.classList.remove('pe-commentary-docked');
       const o=overlay.getBoundingClientRect(), b=panel.getBoundingClientRect();
-      const v=viewport.getBoundingClientRect(), p=tree?.getBoundingClientRect();
+      const v=viewport.getBoundingClientRect();
+      let p=tree?.getBoundingClientRect();
       const gap=14, margin=12;
       const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi));
       const place=c=>{
@@ -255,12 +278,34 @@
       }
       if (!p || b.width>v.width-2*margin || b.height>v.height-2*margin ||
           viewport.clientWidth<620) {dock();return;}
-      const t=target?.getBoundingClientRect() || p;
+      let t=target?.getBoundingClientRect() || p;
       const inside=c=>c.x>=v.left+margin && c.y>=v.top+margin &&
         c.x+b.width<=v.right-margin && c.y+b.height<=v.bottom-margin;
       const clear=c=>c.x+b.width<=p.left-gap || c.x>=p.right+gap ||
         c.y+b.height<=p.top-gap || c.y>=p.bottom+gap;
       const valid=c=>inside(c)&&clear(c);
+      // In an introductory guide, keep a consistent left-hand region.
+      // Only a new step may move the proof to make room. Wheel/pointer
+      // interaction and resize callbacks never push the reader's view.
+      if (guided && ['expand','remaining','overview'].includes(m.action)) {
+        const saved=placements.get(index);
+        const x=v.left+margin;
+        const y=clamp(saved ? saved.y+o.top :
+          (!docked && displayedIndex>0 && old.top>=v.top ?
+            old.top : (t.top+t.bottom-b.height)/2),
+          v.top+margin,v.bottom-margin-b.height);
+        const c={x,y};
+        if(valid(c)){place(c);return;}
+        if(makeRoom && inside(c) && p.width+b.width+gap+2*margin<=v.width &&
+           p.height<=v.height-2*margin && typeof stage.proofExplorerPanBy==='function') {
+          const desiredLeft=clamp(p.left,c.x+b.width+gap,v.right-margin-p.width);
+          const desiredTop=clamp(p.top,v.top+margin,v.bottom-margin-p.height);
+          stage.proofExplorerPanBy(desiredLeft-p.left,desiredTop-p.top);
+          p=tree.getBoundingClientRect();
+          t=target?.getBoundingClientRect()||p;
+          if(valid(c)){place(c);return;}
+        }
+      }
       const saved=placements.get(index);
       if (saved) {
         const c={x:saved.x+o.left,y:saved.y+o.top};
@@ -337,13 +382,23 @@
       panel.style.opacity = '';
       panel.hidden = !open;
       toggle.setAttribute('aria-expanded', String(open));
-      if (!open) { clearHighlights(); resize(); }
-      else { displayedIndex = -1; refresh(true); }
+      if (!open) {
+        clearHighlights();
+        if(panel.parentElement!==overlay) overlay.append(panel);
+        panel.classList.remove('pe-commentary-completion');
+        resize();
+      } else { displayedIndex = -1; refresh(true); }
     }
     async function choose(i) {
       const nextIndex = Math.max(0, Math.min(notes.length - 1, i));
       if (nextIndex === index) return;
       const ticket = ++navigation;
+      // Back from completion must restore the unopened dependency step,
+      // including its highlighted control, even though its proof is the same.
+      if(guided && dependenciesOpen() && meta[nextIndex].action!=='finish') {
+        suppressDependencyRefresh=true;
+        try { deps()?.click(); } finally { suppressDependencyRefresh=false; }
+      }
       const saved=guided && visited.get(nextIndex);
       if(saved && stage.proofExplorerRestoreGuideState) {
         const live=stage.proofExplorerCaptureGuideState?.();
@@ -367,15 +422,24 @@
       index=nextIndex;
       refresh(false);
     }
-    const previous = button(guided ? '← Back' : '←', () => choose(index-1));
+    function backIndex() {
+      if(!guided) return index-1;
+      for(let i=index-1;i>=0;i--) if(visited.has(i)) return i;
+      return -1;
+    }
+    const previous = button(guided ? '← Back' : '←', () => {
+      const earlier=backIndex();
+      if(earlier>=0) choose(earlier);
+    });
     previous.setAttribute('aria-label','Previous note');
     const progress = document.createElement('span');
     progress.className = 'pe-commentary-progress';
     progress.setAttribute('aria-live','polite');
     const next = button('Next →', () => {
       if (index === notes.length-1) setOpen(false);
-      else choose(index+1);
+      else if(!guided) choose(index+1);
     });
+    if(guided) next.classList.add('pe-commentary-finish');
     const locate = button('Locate', () => {
       const nodes = targets(meta[index].anchor);
       if (nodes.length !== 1) return;
@@ -393,7 +457,7 @@
     function refresh(redrawn) {
       clearHighlights();
       if (panel.hidden) return;
-      // Explicit Back/Next changes only the note; the next real redraw
+      // Explicit Back restores a visited state; the next real redraw
       // (including Undo or Contract all) returns to proof-driven selection.
       if (redrawn) {
         navigation++;
@@ -421,8 +485,10 @@
       }
       notes.forEach((note,i) => {note.hidden = i !== index;});
       select.value = String(index);
-      previous.disabled = index === 0;
-      next.textContent = index === notes.length-1 ? 'Finish' : 'Next →';
+      previous.disabled = backIndex()<0;
+      next.hidden = guided && m.action!=='finish';
+      next.textContent = guided ? 'Finish introduction' :
+        index===notes.length-1 ? 'Finish' : 'Next →';
       locate.disabled = found.length !== 1 || ['overview','dependencies'].includes(m.action);
       const link = found.length === 1 && expansionLink(found[0]);
       controls.hidden = false;
@@ -433,7 +499,11 @@
         found.length > 1 ? 'This anchor occurs more than once in the current tree. Each occurrence is highlighted; choose an occurrence directly.' :
         m.action === 'expand' && !link ? 'No registered expansion is currently available at this inference.' : '';
       // Position before revealing the new card: no visible intermediate jump.
-      position(true);
+      position(true,true);
+      if(guided && redrawn && visited.has(index)) {
+        const saved=stage.proofExplorerCaptureGuideState?.();
+        if(saved) visited.set(index,saved);
+      }
       reveal();
     }
     select.addEventListener('change', () => choose(Number(select.value)));
@@ -448,11 +518,11 @@
     // The actual dependency panel is the last action in the guide.
     // Present the authored concluding note rather than abruptly dismissing it.
     deps()?.addEventListener('click', () => {
-      if (guided && !panel.hidden) refresh(true);
+      if (guided && !panel.hidden && !suppressDependencyRefresh) refresh(true);
     });
     if (new URLSearchParams(location.search).get('proof-guide') === '1') {
+      toolbar.querySelector('button[aria-label="Fit proof to window"]')?.click();
       setOpen(true);
-      requestAnimationFrame(() => toolbar.querySelector('button[aria-label="Fit proof to window"]')?.click());
     }
     return {refresh};
   }

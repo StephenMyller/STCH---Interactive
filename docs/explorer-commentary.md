@@ -37,10 +37,9 @@ points to the actual Dependencies control.
 Use the optional [guide] mode for a tutorial that responds to the current
 proof state. Give each step a witness anchor. The last step whose witness is
 present in the visible proof is displayed; contraction and undo naturally
-return to earlier steps. Back and Next allow independent manual note
-selection. For an already visited step, the guide restores its saved proof
-and camera position as an undoable action; an unvisited step can still be
-read independently. The next actual redraw resynchronizes to the proof state. There is no dropdown or missing-anchor
+return to earlier steps. Back restores a previously visited proof and
+camera state; forward progression comes from interacting with the actual
+Explorer controls. There is no Next button, dropdown or missing-anchor
 diagnostic in guide mode. For example:
 
     \begin{explorercommentary}[guide]{my-proof-id}
@@ -101,3 +100,8 @@ Mutual Inclusion directly expands to its two symmetrical branches. The
 optional binary proposition application remains available for other proofs.
 The toolbar uses the authored dependency trace and shows provisional grey
 slots through A8; these are not additional axioms or a fixed final count.
+
+The introductory guide prefers a stable left-hand position and may move a
+fitting tree on step changes to avoid overlap. It never automatically pans
+in response to reader zoom or drag. The conclusion is placed inside the open
+dependency panel, with a Finish introduction button that closes commentary.
