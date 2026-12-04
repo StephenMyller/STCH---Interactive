@@ -5,36 +5,95 @@
   if (!new URLSearchParams(location.search).has('proof-explorer')) return;
 
   const style = document.createElement('style');
-  style.textContent = [
-    '.pe-commentary-panel { flex: 0 0 auto; max-height: 36vh; overflow-y: auto;',
-    '  border-top: 1px solid #8886; padding: .8rem 1.25rem;',
-    '  background: inherit; box-sizing: border-box; }',
-    '.pe-commentary-panel[hidden], .pe-commentary-step[hidden] { display: none !important; }',
-    '.pe-commentary-inner { max-width: 62rem; margin: 0 auto; }',
-    '.pe-commentary-head, .pe-commentary-controls { display: flex; flex-wrap: wrap;',
-    '  align-items: center; gap: .55rem; }',
-    '.pe-commentary-head { justify-content: space-between; margin-bottom: .45rem; }',
-    '.pe-commentary-head h2 { font-size: .95rem; margin: 0; font-weight: 600; }',
-    '.pe-commentary-title { font-weight: 600; font-size: 1.02rem; }',
-    '.pe-commentary-title p { margin: .25rem 0; }',
-    '.pe-commentary-body { line-height: 1.5; font-size: .96rem; }',
-    '.pe-commentary-body p { margin: .35rem 0; max-width: none; }',
-    '.pe-commentary-controls { margin-top: .65rem; }',
-    '.pe-commentary-panel button, .pe-commentary-panel select { font: inherit;',
-    '  font-size: .83rem; color: inherit; background: transparent;',
-    '  border: 1px solid #8888; border-radius: .25rem; padding: .3rem .6rem; }',
-    '.pe-commentary-panel button { cursor: pointer; }',
-    '.pe-commentary-panel button:disabled { opacity: .4; cursor: default; }',
-    '.pe-commentary-panel select { max-width: 100%; }',
-    'html[data-book-theme="dark"] .pe-commentary-panel select option { background: #282d35; color: #e8e9ed; }',
-    '.pe-commentary-status { font-size: .82rem; opacity: .75; margin: .35rem 0 0; }',
-    '.pe-commentary-status:empty { display: none; }',
-    '.pe-node.pe-commentary-focus > .pe-step > .pe-conclusion,',
-    '.pe-node.pe-commentary-focus > .pe-step > .pe-rule-row > .pe-right-label,',
-    '.pe-node.pe-commentary-focus.pe-leaf > .pe-conclusion {',
-    '  background: #8ca5c833; outline: 1px solid #7d96b3; border-radius: .15rem; }',
-    '@media(max-width: 760px) { .pe-commentary-panel { max-height: 38vh; padding: .65rem .8rem; } }'
-  ].join('\n');
+  style.textContent = `
+    .pe-commentary-panel {
+      --pe-note-bg: #fdfcf8;
+      --pe-note-border: #bdb8ae;
+      --pe-note-accent: #305b83;
+      --pe-note-action-bg: #dceaf7;
+      position: absolute; z-index: 4; width: min(340px, calc(100% - 24px));
+      max-height: min(42vh, 360px); overflow: auto; box-sizing: border-box;
+      background: var(--pe-note-bg); color: inherit;
+      border: 1px solid var(--pe-note-border); border-radius: .55rem;
+      padding: .8rem 1rem .7rem;
+      box-shadow: 0 5px 20px #0002;
+      touch-action: auto;
+    }
+    html[data-book-theme="dark"] .pe-commentary-panel {
+      --pe-note-bg: #282e36;
+      --pe-note-border: #515c69;
+      --pe-note-accent: #b4d7fa;
+      --pe-note-action-bg: #354e67;
+      box-shadow: 0 5px 20px #0004;
+    }
+    .pe-commentary-panel.pe-commentary-docked {
+      position: relative; inset: auto !important; flex: 0 0 auto;
+      width: min(680px, calc(100% - 24px)); max-height: 34vh;
+      align-self: center; margin: .45rem auto .65rem;
+      box-shadow: none;
+    }
+    .pe-commentary-panel[hidden], .pe-commentary-step[hidden] { display: none !important; }
+    .pe-commentary-inner { position: relative; }
+    .pe-commentary-head { position: absolute; top: -.35rem; right: -.5rem; }
+    .pe-commentary-title { display: none; }
+    .pe-commentary-body { line-height: 1.5; font-size: .94rem; padding-right: .9rem; }
+    .pe-commentary-body p { margin: .15rem 0 .45rem; max-width: none; }
+    .pe-commentary-controls {
+      display: flex; flex-wrap: wrap; align-items: center; gap: .3rem;
+      margin-top: .55rem; padding-top: .5rem; border-top: 1px solid #8883;
+    }
+    .pe-commentary-panel button, .pe-commentary-panel select {
+      font: inherit; font-size: .78rem; color: inherit; background: transparent;
+      border: 1px solid #8885; border-radius: .25rem; padding: .25rem .4rem;
+      line-height: 1.25;
+    }
+    .pe-commentary-panel button { cursor: pointer; }
+    .pe-commentary-panel button:hover:not(:disabled) { background: #8882; }
+    .pe-commentary-panel button:disabled { opacity: .35; cursor: default; }
+    .pe-commentary-panel button[hidden] { display: none !important; }
+    .pe-commentary-panel .pe-commentary-close {
+      border: 0; font-size: 1.15rem; line-height: 1; padding: .2rem .35rem; opacity: .75;
+    }
+    .pe-commentary-panel select { max-width: 100%; min-width: 0; flex: 1 1 8rem; }
+    html[data-book-theme="dark"] .pe-commentary-panel select option { background: #282d35; color: #e8e9ed; }
+    .pe-commentary-panel .pe-commentary-action {
+      color: var(--pe-note-accent); background: var(--pe-note-action-bg);
+      border-color: var(--pe-note-accent); font-weight: 600;
+    }
+    .pe-commentary-status { font-size: .78rem; opacity: .75; margin: .3rem 0 0; }
+    .pe-commentary-status:empty { display: none; }
+    /* A quiet highlight for the inspected formula, not a clickable affordance. */
+    .pe-node.pe-commentary-focus > .pe-step > .pe-conclusion,
+    .pe-node.pe-commentary-focus.pe-leaf > .pe-conclusion {
+      background: #8ca5c821; outline: 1px solid #8195ac88; border-radius: .15rem;
+    }
+    .pe-node.pe-commentary-focus > .pe-step > .pe-rule-row > .pe-right-label {
+      color: inherit;
+    }
+    /* Emphasize only the actual clickable expansion link. No padding or
+       border changes: the proof renderer's line geometry remains intact. */
+    .proof-explorer-stage .pe-node.pe-commentary-expand
+      > .pe-step > .pe-rule-row > .pe-right-label a[href^="#proof-expand-"] {
+      display: inline-flex; align-items: center;
+      color: #234f78 !important; background: #dceaf7;
+      outline: 2px solid #537da7; box-shadow: 0 0 0 4px #537da725;
+      border-radius: .15rem; cursor: zoom-in; opacity: 1;
+    }
+    html[data-book-theme="dark"] .proof-explorer-stage .pe-node.pe-commentary-expand
+      > .pe-step > .pe-rule-row > .pe-right-label a[href^="#proof-expand-"] {
+      color: #eaf5ff !important; background: #38536e; outline-color: #9ec9f3;
+      box-shadow: 0 0 0 4px #9ec9f326;
+    }
+    .proof-explorer-stage .pe-node.pe-commentary-expand
+      > .pe-step > .pe-rule-row > .pe-right-label a[href^="#proof-expand-"]:hover,
+    .proof-explorer-stage .pe-node.pe-commentary-expand
+      > .pe-step > .pe-rule-row > .pe-right-label a[href^="#proof-expand-"]:focus-visible {
+      outline-width: 3px; opacity: 1;
+    }
+    @media(max-width: 760px) {
+      .pe-commentary-panel.pe-commentary-docked { max-height: 36vh; padding: .65rem .8rem; }
+    }
+  `;
   document.head.append(style);
 
   const read = (el, property) => el.style.getPropertyValue(property).trim();
@@ -65,7 +124,6 @@
     panel.hidden = true;
     const inner = document.createElement('div'); inner.className = 'pe-commentary-inner';
     const head = document.createElement('div'); head.className = 'pe-commentary-head';
-    const title = document.createElement('h2'); title.textContent = 'Commentary';
     const select = document.createElement('select');
     select.setAttribute('aria-label', 'Choose commentary note');
     const content = document.createElement('div');
@@ -73,13 +131,14 @@
     const status = document.createElement('p'); status.className = 'pe-commentary-status';
     status.setAttribute('role', 'status');
     let index = 0, priorTarget = false;
+    let positionFrame = 0, allowUndock = false;
 
     const meta = notes.map((note, i) => {
       const anchor = read(note, '--pe-note-anchor');
       const action = read(note, '--pe-note-action');
       const opt = document.createElement('option');
       opt.value = String(i);
-      opt.textContent = (i+1) + '. ' + (note.querySelector('.pe-commentary-title')?.textContent.trim() || 'Note');
+      opt.textContent = (i+1) + '/' + notes.length + ' · ' + (note.querySelector('.pe-commentary-title')?.textContent.trim() || 'Note');
       select.append(opt);
       return {anchor, action};
     });
@@ -93,7 +152,7 @@
     }
     const deps = () => toolbar.querySelector('button[aria-label="Toggle theorem dependencies"]');
     function clearHighlights() {
-      stage.querySelectorAll('.pe-commentary-focus').forEach(node => node.classList.remove('pe-commentary-focus'));
+      stage.querySelectorAll('.pe-commentary-focus, .pe-commentary-expand').forEach(node => node.classList.remove('pe-commentary-focus','pe-commentary-expand'));
     }
     function resize() {
       requestAnimationFrame(() => {
@@ -101,20 +160,93 @@
         stage.proofExplorerSyncLines?.();
       });
     }
+    // Screen-space placement: prefer empty space beside the inspected
+    // inference, then above or below the entire proof. Never overlap the
+    // proof bounding box. Dock when there is not enough room.
+    function position(reconsiderDock) {
+      if (panel.hidden) return;
+      const docked = panel.classList.contains('pe-commentary-docked');
+      if (docked && !reconsiderDock) return;
+      const nodes = targets(meta[index].anchor);
+      const tree = stage.querySelector('.pe-tree');
+      const target = nodes.length === 1
+        ? (nodes[0].querySelector(':scope > .pe-step, :scope > .pe-conclusion') || nodes[0])
+        : null;
+      const dock = () => {
+        if (panel.classList.contains('pe-commentary-docked')) return;
+        panel.classList.add('pe-commentary-docked');
+        resize();
+      };
+      if (!tree || !target || viewport.clientWidth < 760) { dock(); return; }
+      // Measure the floating card at its true width, before choosing a location.
+      panel.classList.remove('pe-commentary-docked');
+      panel.style.left = '0px'; panel.style.top = '0px';
+      const v = viewport.getBoundingClientRect();
+      const p = tree.getBoundingClientRect();
+      const t = target.getBoundingClientRect();
+      const b = panel.getBoundingClientRect();
+      const o = overlay.getBoundingClientRect();
+      const margin = 12, gap = 14;
+      const clamp = (x,lo,hi) => Math.max(lo,Math.min(x,hi));
+      if (b.width > v.width-2*margin || b.height > v.height-2*margin ||
+          t.right < v.left || t.left > v.right || t.bottom < v.top || t.top > v.bottom) {
+        dock(); return;
+      }
+      const centerX = clamp((t.left+t.right-b.width)/2, v.left+margin, v.right-margin-b.width);
+      const centerY = clamp((t.top+t.bottom-b.height)/2, v.top+margin, v.bottom-margin-b.height);
+      const candidates = [
+        {x:p.right+gap,y:centerY},
+        {x:p.left-gap-b.width,y:centerY},
+        {x:centerX,y:p.bottom+gap},
+        {x:centerX,y:p.top-gap-b.height}
+      ].filter(c=>c.x>=v.left+margin && c.y>=v.top+margin &&
+        c.x+b.width<=v.right-margin && c.y+b.height<=v.bottom-margin);
+      if (!candidates.length) { dock(); return; }
+      // Of the non-overlapping positions choose the closest to the inference,
+      // not necessarily the closest to the centre of the entire derivation.
+      const distance = c => {
+        const x=clamp((t.left+t.right)/2,c.x,c.x+b.width);
+        const y=clamp((t.top+t.bottom)/2,c.y,c.y+b.height);
+        return (x-(t.left+t.right)/2)**2+(y-(t.top+t.bottom)/2)**2;
+      };
+      candidates.sort((a,b)=>distance(a)-distance(b));
+      const c=candidates[0];
+      panel.style.left=(c.x-o.left)+'px';
+      panel.style.top=(c.y-o.top)+'px';
+      if (docked) stage.proofExplorerSyncLines?.();
+    }
+    function schedulePosition(reconsiderDock = false) {
+      allowUndock ||= reconsiderDock;
+      if (positionFrame) return;
+      positionFrame = requestAnimationFrame(() => {
+        positionFrame = 0;
+        const reconsider = allowUndock;
+        allowUndock = false;
+        position(reconsider);
+      });
+    }
+    stage.addEventListener('stch:proof-view-changed', () => schedulePosition());
+    window.addEventListener('resize', () => schedulePosition(true));
+    // Dependencies change the workspace width, even without a window resize.
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(() => schedulePosition());
+      observer.observe(viewport);
+    }
     function setOpen(open) {
       panel.hidden = !open;
       toggle.setAttribute('aria-expanded', String(open));
-      if (!open) clearHighlights();
-      else refresh(false);
-      resize();
+      if (!open) { clearHighlights(); resize(); }
+      else { refresh(false); schedulePosition(true); }
     }
     function choose(i) {
       index = Math.max(0, Math.min(notes.length - 1, i));
       priorTarget = false;
       refresh(false);
+      schedulePosition(true);
     }
-    const previous = button('Previous', () => choose(index-1));
-    const next = button('Next', () => {
+    const previous = button('←', () => choose(index-1));
+    previous.setAttribute('aria-label','Previous note');
+    const next = button('Next →', () => {
       if (index === notes.length-1) setOpen(false);
       else choose(index+1);
     });
@@ -125,7 +257,7 @@
       const b = n.getBoundingClientRect(), v = viewport.getBoundingClientRect();
       stage.proofExplorerPanBy?.(v.left+v.width/2-(b.left+b.width/2), v.top+v.height/2-(b.top+b.height/2));
     });
-    const action = button('Expand highlighted inference', () => {
+    const action = button('Expand ⊕', () => {
       const m = meta[index], found = targets(m.anchor);
       if (m.action === 'expand' && found.length === 1) expansionLink(found[0])?.click();
       if (m.action === 'dependencies') {
@@ -133,7 +265,10 @@
         if (control?.getAttribute('aria-expanded') === 'false') control.click();
       }
     });
-    const close = button('Close', () => setOpen(false));
+    action.className = 'pe-commentary-action';
+    const close = button('×', () => setOpen(false));
+    close.className = 'pe-commentary-close';
+    close.setAttribute('aria-label','Close commentary');
     const toggle = button('Commentary', () => setOpen(panel.hidden));
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-label', 'Toggle proof commentary');
@@ -149,27 +284,31 @@
           index+1 < notes.length && targets(meta[index+1].anchor).length) {
         index++; m = meta[index]; found = targets(m.anchor);
       }
-      found.forEach(node => node.classList.add('pe-commentary-focus'));
+      found.forEach(node => {
+        node.classList.add('pe-commentary-focus');
+        if (m.action === 'expand' && expansionLink(node)) node.classList.add('pe-commentary-expand');
+      });
       notes.forEach((note,i) => {note.hidden = i !== index;});
       select.value = String(index);
       previous.disabled = index === 0;
-      next.textContent = index === notes.length-1 ? 'Finish' : 'Next';
+      next.textContent = index === notes.length-1 ? 'Finish' : 'Next →';
       locate.disabled = found.length !== 1;
       const link = found.length === 1 && expansionLink(found[0]);
       action.hidden = !['expand','dependencies'].includes(m.action);
-      action.textContent = m.action === 'dependencies' ? 'Show dependencies' : 'Expand highlighted inference';
+      action.textContent = m.action === 'dependencies' ? 'Show dependencies' : 'Expand ⊕';
       action.disabled = m.action === 'expand' ? !link : !deps();
       priorTarget = Boolean(link);
       status.textContent = !m.anchor || m.anchor === '-' ? '' :
         found.length === 0 ? 'This part of the proof is not currently visible. Expand the relevant inference, or return to an earlier note.' :
         found.length > 1 ? 'This anchor occurs more than once in the current tree. Each occurrence is highlighted; choose an occurrence directly.' :
         m.action === 'expand' && !link ? 'No registered expansion is currently available at this inference.' : '';
+      schedulePosition(true);
     }
     select.addEventListener('change', () => choose(Number(select.value)));
-    head.append(title, select, close);
+    head.append(close);
     // Move the existing Lwarp HTML, rather than copying MathJax SVGs and IDs.
     notes.forEach(note => {note.hidden=true; content.append(note);});
-    controls.append(previous, next, locate, action);
+    controls.append(previous, select, next, locate, action);
     inner.append(head, content, status, controls); panel.append(inner);
     overlay.append(panel);
     (toolbar.querySelector('.pe-toolbar-actions .pe-toolbar-action-group:last-child') || toolbar).append(toggle);

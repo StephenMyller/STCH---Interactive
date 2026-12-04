@@ -327,6 +327,8 @@
     const paint = () => {
       stage.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
       paintLines();
+      // Optional commentary follows the screen-space position of the proof.
+      stage.dispatchEvent(new CustomEvent('stch:proof-view-changed', {bubbles:true}));
     };
     // Called after a proof is redrawn and its visible inference-line lengths
     // have been trimmed. Only positions are measured; nothing is reflowed.

@@ -66,3 +66,7 @@ query parameter plus &proof-guide=1 opens it automatically.
 
 Mutual Inclusion is the first example. See the Extensionality and Subclasses
 sections and the landing-page link.
+
+The note is shown in a small floating card in available space near its
+anchor, or in a compact dock below the canvas when space is insufficient.
+Step titles are used in the note selector, not repeated in the note body.
