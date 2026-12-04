@@ -4,34 +4,9 @@
         node scripts/test_explorer_commentary.js --registry
    No browser or third-party test package is required. */
 'use strict';
-const fs = require('node:fs');
-const path = require('node:path');
 const assert = require('node:assert/strict');
-const root = path.join(__dirname, '..');
-const read = p => fs.readFileSync(path.join(root,p),'utf8');
-
-const parts = [
-  '05-expansion-formulas.part.js',
-  '06-class-builder-and-restricted-rules.part.js',
-  '07-quantifier-expansion.part.js',
-  '08-rule-discovery.part.js',
-  '09-tree-transformation.part.js',
-  '10-explorer-expansion-interface.part.js'
-].map(p => read('scripts/gentzen-src/'+p));
-let engine = parts.join('');
-const last = parts.at(-1);
-const parserStart = last.indexOf('    function parseLayoutTree(tex)');
-const parserEnd = last.indexOf('    function fragmentTex(raw)');
-assert(parserStart >= 0 && parserEnd > parserStart,'Cannot locate layout parser');
-const parser = last.slice(parserStart, parserEnd);
-const boundary = "  if (document.readyState === 'loading') {\n    document.addEventListener('DOMContentLoaded', waitForExplorer, {once: true});";
-const cut = engine.lastIndexOf(boundary);
-assert(cut >= 0,'Cannot locate engine startup boundary');
-engine = engine.slice(0,cut)+'\n'+parser+'\nObject.assign(out,{parseLayoutTree,allApplications,expandWithForwarding,markExpandableRules,scanProofInferences,validateExpansion});\n})();';
-const out = {};
-new Function('document','location','URLSearchParams','out',engine)(
-  {createElement:()=>({}),head:{append(){}}},
-  {search:'?proof-explorer=mutual-inclusion'}, URLSearchParams, out);
+const {loadEngine,read}=require('./explorer-test-engine');
+const out=loadEngine();
 
 const ext = read('Chapters/01-NBG/03-extensionality.tex');
 const sub = read('Chapters/01-NBG/02-subclasses.tex');

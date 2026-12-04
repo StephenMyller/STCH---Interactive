@@ -550,6 +550,9 @@ jobs:
       - name: Test commentary against the generated proof registry
         run: node scripts/test_explorer_commentary.js --registry
 
+      - name: Verify every registered rule variant
+        run: node scripts/test_expansion_rules.js
+
       - name: Assemble Gentzen source modules
         run: python3 scripts/build_gentzen.py --write
 
