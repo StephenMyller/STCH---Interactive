@@ -1,3 +1,87 @@
+/* Home-page layout. Move the actual Lwarp TOC into the standard navigation
+   container before the existing theme and collapsible-TOC handlers run. */
+(() => {
+  const scriptURL = document.currentScript?.src;
+  function setupLandingPage() {
+    const main = document.querySelector('main.bodycontainer');
+    const shell = main?.parentElement;
+    if (!shell || !main.querySelector('.book-landing-intro')) return;
+    const source = main.querySelector('nav.toc');
+    if (!source || !source.querySelector('a[href]')) return;
+    // Do not change the manuscript if the expected Lwarp layout is absent.
+    if (shell.querySelector(':scope > .sidetoccontainer')) return;
+
+    const sidebar = document.createElement('div');
+    sidebar.className = 'sidetoccontainer';
+    const heading = document.createElement('div');
+    heading.className = 'sidetoctitle';
+    const label = document.createElement('span');
+    label.textContent = 'Contents';
+    heading.append(label);
+    const contents = document.createElement('div');
+    contents.className = 'sidetoccontents';
+    contents.id = 'book-landing-contents';
+    const mobile = document.createElement('button');
+    mobile.type = 'button';
+    mobile.className = 'book-landing-mobile-toggle';
+    mobile.setAttribute('aria-controls', contents.id);
+    heading.append(mobile);
+
+    // Lwarp puts an anchor between its Contents heading and the actual nav.
+    let previous = source.previousElementSibling;
+    while (previous?.matches('a:not([href])')) {
+      previous = previous.previousElementSibling;
+    }
+    if (previous?.matches('h1,h2,h3,h4,h5,h6') &&
+        previous.textContent.trim() === 'Contents') {
+      if (previous.id) heading.id = previous.id;
+      previous.remove();
+    }
+    // Move rather than reconstruct the TOC, preserving every generated link,
+    // number, hierarchy class and destination.
+    contents.append(...source.childNodes);
+    source.classList.remove('toc');
+    source.classList.add('sidetoc');
+    source.setAttribute('aria-label', 'Table of contents');
+    source.append(heading, contents);
+    sidebar.append(source);
+    main.before(sidebar);
+    shell.classList.remove('bodywithoutsidetoc');
+    shell.classList.add('bodyandsidetoc', 'book-landing-layout');
+    document.documentElement.classList.add('book-landing');
+
+    // Use the publisher's existing version query on the new stylesheet too.
+    const base = new URL(scriptURL || 'assets/gentzen.js', document.baseURI);
+    const cssURL = new URL('landing.css', base);
+    cssURL.search = base.search;
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = cssURL.href;
+    document.head.append(css);
+
+    const narrow = window.matchMedia('(max-width: 800px)');
+    let mobileOpen = false;
+    function updateDisclosure() {
+      const expanded = !narrow.matches || mobileOpen;
+      shell.classList.toggle('book-landing-mobile-closed', !expanded);
+      mobile.textContent = expanded ? '▾' : '▸';
+      mobile.setAttribute('aria-expanded', String(expanded));
+      mobile.setAttribute('aria-label', expanded ? 'Hide contents' : 'Show contents');
+    }
+    mobile.addEventListener('click', () => {
+      mobileOpen = !mobileOpen;
+      updateDisclosure();
+    });
+    narrow.addEventListener('change', updateDisclosure);
+    updateDisclosure();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupLandingPage, {once: true});
+  } else {
+    setupLandingPage();
+  }
+})();
+
 /* Place the existing theme toggle INSIDE the actual Contents header.
    Lwarp can wrap the heading in intermediate divs, so do not require it
    to be a direct child of the sidebar container. This code does not
@@ -8,9 +92,7 @@
       || document.querySelector('.sidetoctitle');
     const button = document.querySelector('.book-theme-toggle');
     if (!heading || !button) return false;
-
     if (button.parentElement !== heading) heading.appendChild(button);
-
     // Register the accessibility updater once, regardless of how often
     // other site scripts reconstruct their DOM.
     if (!button.dataset.contentsThemeReady) {
@@ -31,7 +113,6 @@
     }
     return true;
   }
-
   function initialize() {
     if (placeThemeToggle()) return;
     // The separate theme script may create the button only after our own
@@ -43,7 +124,6 @@
     observer.observe(document.documentElement, {childList: true, subtree: true});
     window.addEventListener('load', placeThemeToggle, {once: true});
   }
-
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initialize, {once: true});
   } else {
@@ -51,7 +131,7 @@
   }
 })();
 
-/* Collapsible Lwarp table of contents — unchanged. */
+/* Collapsible Lwarp table of contents. Home starts fully expanded. */
 document.addEventListener('DOMContentLoaded', () => {
   const nav = document.querySelector('nav.sidetoc');
   if (!nav) return;
@@ -61,7 +141,6 @@ document.addEventListener('DOMContentLoaded', () => {
     'tocsubsection', 'tocsubsubsection',
     'tocparagraph', 'tocsubparagraph'
   ];
-
   const entries = [...nav.querySelectorAll('a')]
     .map(link => ({
       link,
@@ -83,7 +162,6 @@ document.addEventListener('DOMContentLoaded', () => {
     entry.parents = [...stack];
     stack.push(entry);
   }
-
   const onThisPage = entry =>
     new URL(entry.link.href).pathname === location.pathname;
 
@@ -100,7 +178,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
   }
-
   for (const entry of entries) {
     const children = entries.filter(other =>
       other.parents.includes(entry));
@@ -109,13 +186,13 @@ document.addEventListener('DOMContentLoaded', () => {
     entry.row.style.setProperty(
       '--toc-level', Math.max(0, entry.level - 2));
 
-    entry.expanded =
+    // Home displays the entire outline initially; other pages are unchanged.
+    entry.expanded = document.documentElement.classList.contains('book-landing') ||
       onThisPage(entry) || children.some(onThisPage);
 
     const control = document.createElement(
       children.length ? 'button' : 'span'
     );
-
     control.className = children.length
       ? 'gentzen-toc-toggle'
       : 'gentzen-toc-placeholder';
@@ -134,7 +211,6 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       control.setAttribute('aria-hidden', 'true');
     }
-
     entry.link.before(control);
   }
 
@@ -155,7 +231,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Use the class expected by our existing CSS.
   pager.classList.add('book-pagination');
-
   // Remember the original footer before moving the navigation.
   const footer = pager.closest('footer');
 
@@ -168,7 +243,6 @@ document.addEventListener('DOMContentLoaded', () => {
       link.classList.add('book-pagination-next');
     }
   }
-
   // Remove Lwarp's now-empty full-width footer.
   if (footer && !footer.textContent.trim()) {
     footer.remove();
@@ -192,7 +266,6 @@ document.addEventListener('DOMContentLoaded', () => {
       reveal();
     }
   }
-
   if (document.readyState === 'loading') {
     document.addEventListener(
       'DOMContentLoaded',
@@ -203,6 +276,4 @@ document.addEventListener('DOMContentLoaded', () => {
     waitForMathJax();
   }
 })();
-
-
 
