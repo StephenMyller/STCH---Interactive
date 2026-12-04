@@ -1,4 +1,4 @@
-# Build an isolated, downloadable textbook preview, never deploy it.
+# Build an isolated textbook preview; optionally mirror it to a separate hosting repository.
 # The build steps are copied from publish.yml; keep the two in sync.
 # Deliberately use a different concurrency group and read-only permissions.
 name: Build textbook preview
@@ -719,3 +719,117 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The build above has no publishing credentials. This separate job consumes
+  # only its verified static artifact and can write only to the preview repo.
+  publish-online-preview:
+    name: Publish isolated online preview
+    needs: build-preview
+    if: github.repository == 'StephenMyller/STCH---Interactive' && github.ref == 'refs/heads/feature/explorer-commentary'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check preview hosting authorization
+        id: authorization
+        env:
+          PREVIEW_HOST_TOKEN: ${{ secrets.PREVIEW_HOST_TOKEN }}
+        run: |
+          if [ -n "$PREVIEW_HOST_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Online hosting is not yet configured; the downloadable preview is available." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Retrieve verified website artifact
+        if: steps.authorization.outputs.enabled == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: textbook-preview
+          path: ${{ runner.temp }}/stch-preview-site
+
+      - name: Mark the experimental website
+        if: steps.authorization.outputs.enabled == 'true'
+        env:
+          PREVIEW_SOURCE_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+
+          site = Path(os.environ["RUNNER_TEMP"]) / "stch-preview-site"
+          for required in ("index.html", "assets/gentzen.js", "assets/proof-rules.json"):
+              if not (site / required).is_file():
+                  raise SystemExit(f"Preview artifact missing {required}")
+          # Upload-artifact excludes hidden files by default. Restore the
+          # sentinel required for raw static GitHub Pages publication.
+          (site / ".nojekyll").touch()
+          (site / "START-PREVIEW.txt").unlink(missing_ok=True)
+          version = os.environ["PREVIEW_SOURCE_SHA"][:12]
+          if not re.fullmatch(r"[a-f0-9]{12}", version):
+              raise SystemExit("Unexpected source revision")
+          (site / "preview-version.txt").write_text(
+              os.environ["PREVIEW_SOURCE_SHA"] + "\n", encoding="utf-8")
+          meta = '<meta name="robots" content="noindex, nofollow">'
+          badge = (
+              '<span title="Experimental source revision ' + version + '" '
+              'style="position:fixed;right:12px;bottom:10px;z-index:90;'
+              'padding:4px 8px;border:1px solid #8887;border-radius:4px;'
+              'background:#333;color:#eee;font:12px system-ui,sans-serif;'
+              'opacity:.85;pointer-events:none">Development preview</span>'
+          )
+          pages = list(site.rglob("*.html"))
+          if not pages:
+              raise SystemExit("Preview contains no HTML pages")
+          for page in pages:
+              html = page.read_text(encoding="utf-8")
+              html, heads = re.subn(r"</head>", lambda m: meta + "\n" + m[0],
+                                    html, count=1, flags=re.I)
+              html, bodies = re.subn(r"</body>", lambda m: badge + "\n" + m[0],
+                                     html, count=1, flags=re.I)
+              if not heads or not bodies:
+                  # Auxiliary image HTML need not be complete page documents.
+                  if page == site / "index.html":
+                      raise SystemExit("Preview entry page is not a full HTML document")
+              page.write_text(html, encoding="utf-8")
+          print(f"Prepared {len(pages)} preview HTML files for isolated hosting.")
+          PY
+
+      - name: Check out dedicated preview hosting repository
+        if: steps.authorization.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: StephenMyller/STCH-Preview
+          ref: main
+          token: ${{ secrets.PREVIEW_HOST_TOKEN }}
+          path: preview-host
+          persist-credentials: true
+
+      - name: Update only the preview repository website
+        if: steps.authorization.outputs.enabled == 'true'
+        env:
+          PREVIEW_SOURCE_SHA: ${{ github.sha }}
+        working-directory: preview-host
+        run: |
+          set -euo pipefail
+          # Fail closed if checkout ever points anywhere unexpected.
+          test "$(git remote get-url origin)" = "https://github.com/StephenMyller/STCH-Preview"
+          test "$(git branch --show-current)" = "main"
+          test ! -L docs
+          mkdir -p docs
+          # The dedicated hosting repository's docs/ directory is generated.
+          # Root files, repository settings and production are not touched.
+          rsync -a --delete "$RUNNER_TEMP/stch-preview-site/" docs/
+          git add -A -- docs
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Preview manuscript ${PREVIEW_SOURCE_SHA:0:12}"
+            git push origin HEAD:refs/heads/main
+          fi
+          {
+            echo "## Online preview"
+            echo "Static files pushed to the dedicated hosting repository."
+            echo "Once Pages is enabled for main /docs there, the site is:"
+            echo "https://stephenmyller.github.io/STCH-Preview/"
+          } >> "$GITHUB_STEP_SUMMARY"
