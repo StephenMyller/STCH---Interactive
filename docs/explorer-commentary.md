@@ -38,8 +38,9 @@ Use the optional [guide] mode for a tutorial that responds to the current
 proof state. Give each step a witness anchor. The last step whose witness is
 present in the visible proof is displayed; contraction and undo naturally
 return to earlier steps. Back and Next allow independent manual note
-selection without changing the proof. The next actual redraw resynchronizes
-the guide to the proof state. There is no dropdown or missing-anchor
+selection. For an already visited step, the guide restores its saved proof
+and camera position as an undoable action; an unvisited step can still be
+read independently. The next actual redraw resynchronizes to the proof state. There is no dropdown or missing-anchor
 diagnostic in guide mode. For example:
 
     \begin{explorercommentary}[guide]{my-proof-id}

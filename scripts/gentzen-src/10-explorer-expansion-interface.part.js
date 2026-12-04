@@ -24,6 +24,7 @@
     const originSnapshots = []; // allow undoing Contract All and bulk operations exactly
     let busy = false;
     let bulkBusy = false;
+    let hasRendered = false;
 
     const undo = document.createElement('button');
     undo.type = 'button';
@@ -282,6 +283,52 @@
         reference || title || node.id;
     }
 
+    // Compact catalogue of indexed axioms. The active set comes only from
+    // the immutable authored dependency trace, never the displayed expansion.
+    function renderFoundationStrip() {
+      const strip = document.createElement('span');
+      strip.className = 'pe-foundation-strip';
+      strip.setAttribute('role','group');
+      strip.setAttribute('aria-label','Foundations used by the authored proof');
+      const prefix=document.createElement('span');
+      prefix.className='pe-foundation-prefix';
+      prefix.textContent='Foundations:';
+      strip.append(prefix);
+      const used=new Set(dependencyTrace.foundations.map(node=>node.number));
+      const numbers=[...new Set([...Object.keys(axiomLookup),
+        ...dependencyTrace.foundations.map(node=>String(node.number).replace(/^A/,''))])]
+        .filter(n=>/^\d+$/.test(n)).sort((a,b)=>Number(a)-Number(b));
+      const complete=dependencyTrace.problems.length===0;
+      for (const number of numbers) {
+        const node=dependencyRecord('axiom:number:'+number);
+        const symbol=document.createElement('span');
+        const active=used.has('A'+number);
+        symbol.className='pe-foundation-symbol'+(active?' is-used':'');
+        symbol.textContent=dependencyReference(node);
+        symbol.title=dependencyDisplayName(node)+' — '+(active?'used by this proof':
+          complete?'not used by this proof':'not established by the partial trace');
+        symbol.setAttribute('aria-label',symbol.title);
+        strip.append(symbol);
+      }
+      for (const extension of dependencyTrace.extensions) {
+        const symbol=document.createElement('span');
+        symbol.className='pe-foundation-symbol pe-foundation-extension is-used';
+        symbol.textContent=extension.id==='extension:class-builder'?'CB':dependencyReference(extension)||extension.title;
+        symbol.title=dependencyDisplayName(extension)+' — admitted defining principle used by this proof';
+        symbol.setAttribute('aria-label',symbol.title);
+        strip.append(symbol);
+      }
+      if (!complete) {
+        const warning=document.createElement('span');
+        warning.className='pe-foundation-unknown';
+        warning.textContent='?';
+        warning.title='Partial dependency trace; see Dependencies for unresolved paths';
+        strip.append(warning);
+      }
+      mainline.append(strip);
+    }
+    renderFoundationStrip();
+
     function dependencyLink(node, text) {
       if (!node.url) return document.createTextNode(text);
       const link = document.createElement('a');
@@ -383,7 +430,7 @@
       sidebar.replaceChildren();
       const header = document.createElement('div');
       header.className = 'pe-dependency-heading';
-      const title = document.createElement('h2'); title.textContent = 'Proof Foundations';
+      const title = document.createElement('h2'); title.textContent = 'Dependency Hierarchy';
       const help = document.createElement('details');
       help.className = 'pe-dependency-help';
       const helpToggle = document.createElement('summary');
@@ -401,31 +448,6 @@
         'to their prose justifications; particular instances may need separate indexing.';
       help.append(helpToggle, explanation);
       header.append(title, help); sidebar.append(header);
-      const summary = document.createElement('div');
-      summary.className = 'pe-foundations';
-      for (const axiom of dependencyTrace.foundations) {
-        const chip = document.createElement('span');
-        chip.className = 'pe-foundation-axiom';
-        chip.append(dependencyLink(axiom, dependencyDisplayName(axiom)));
-        chip.title = axiom.title || dependencyReference(axiom);
-        summary.append(chip);
-      }
-      for (const extension of dependencyTrace.extensions) {
-        const chip = document.createElement('span');
-        // Reuse existing foundation-chip styles; retain a distinct class for
-        // readers and future CSS without implying an NBG axiom.
-        chip.className = 'pe-foundation-axiom pe-foundation-extension';
-        chip.append(dependencyLink(extension, dependencyDisplayName(extension)));
-        chip.title = extension.description || extension.title;
-        summary.append(chip);
-      }
-      if (!dependencyTrace.foundations.length && !dependencyTrace.extensions.length) {
-        const empty = document.createElement('p');
-        empty.className = 'pe-dependency-empty';
-        empty.textContent = 'No axioms or defining principles identified in the indexed dependency paths.';
-        summary.append(empty);
-      }
-      sidebar.append(summary);
       if (dependencyTrace.problems.length) {
         const coverage = document.createElement('p');
         coverage.className = 'pe-dependency-coverage';
@@ -433,9 +455,6 @@
           ' unresolved ' + (dependencyTrace.problems.length === 1 ? 'path' : 'paths');
         sidebar.append(coverage);
       }
-      const hierarchyTitle = document.createElement('h3');
-      hierarchyTitle.textContent = 'Dependency Hierarchy';
-      sidebar.append(hierarchyTitle);
       const list = document.createElement('ul'); list.className = 'pe-dependency-tree';
       visibleDependencies(dependencyRoots).forEach(id => list.append(renderDependencyBranch(id)));
       if (list.children.length) sidebar.append(list);
@@ -464,7 +483,7 @@
       sidebar.hidden = !sidebar.hidden;
       depsToggle.setAttribute('aria-expanded', String(!sidebar.hidden));
       // The proof should stay at its existing scale and may be panned as usual.
-      stage.proofExplorerCenterIfFits?.();
+      stage.proofExplorerKeepVisible?.();
       stage.proofExplorerSyncLines?.();
     });
 
@@ -733,7 +752,7 @@
       }
     }
 
-    async function render() {
+    async function render(savedView = null) {
       const prepared = markExpandableRules(source, rules, propositions);
       let replacement;
       try {
@@ -751,7 +770,7 @@
         stage.dispatchEvent(new CustomEvent('stch:proof-will-render', {bubbles:true}));
         outgoing = [output, lineLayer].filter(el=>typeof el?.animate === 'function')
           .map(el=>el.animate([{opacity:1},{opacity:0}], {
-            duration:80,easing:'ease-in',fill:'forwards'}));
+            duration:150,easing:'ease-in-out',fill:'forwards'}));
         await Promise.allSettled(outgoing.map(animation=>animation.finished));
       }
       const oldBox = output.getBoundingClientRect();
@@ -770,13 +789,16 @@
           oldBox.bottom - newBox.bottom
         );
       }
-      stage.proofExplorerCenterIfFits?.();
+      if (savedView) stage.proofExplorerSetView?.(savedView);
+      else if (!hasRendered) stage.proofExplorerCenterIfFits?.();
+      else stage.proofExplorerKeepVisible?.();
+      hasRendered=true;
       // The screen-space inference strokes and formulas fade together.
       // Pan and zoom remain immediate; only actual proof redraws blend.
       const incoming = animate
         ? [replacement, lineLayer].filter(el=>typeof el?.animate === 'function')
             .map(el=>el.animate([{opacity:0},{opacity:1}], {
-              duration:155,easing:'ease-out'}))
+              duration:250,easing:'ease-in-out'}))
         : [];
       hint.textContent = registryIssue || (prepared.hits.length
         ? `Click ⊕ beside a derived rule or proposition to expand (${prepared.hits.length} available).`
@@ -793,7 +815,7 @@
       await Promise.allSettled(incoming.map(animation=>animation.finished));
     }
 
-    async function change(next, revert = false, origin = null, resetOrigins = false) {
+    async function change(next, revert = false, origin = null, resetOrigins = false, saved = null) {
       if (busy) return;
       busy = true;
       const before = source;
@@ -807,11 +829,12 @@
       } else {
         history.push(before);
         originSnapshots.push(previousOrigins);
-        if (resetOrigins) origins.splice(0);
+        if (saved) origins.splice(0,origins.length,...saved.origins);
+        else if (resetOrigins) origins.splice(0);
         else origins.push(origin);
       }
       try {
-        await render();
+        await render(saved?.view);
       } catch (error) {
         source = before;
         history.splice(0, history.length, ...previousHistory);
@@ -824,6 +847,22 @@
         busy = false;
       }
     }
+
+    // Only the optional guide controller captures/restores these snapshots.
+    // Restoration is an ordinary undoable history action. No synthetic rule
+    // expansion or dependency calculation is performed by commentary.
+    stage.proofExplorerCaptureGuideState = () => ({
+      source, origins: origins.slice(), view:stage.proofExplorerGetView?.()
+    });
+    stage.proofExplorerRestoreGuideState = async saved => {
+      if (busy || bulkBusy || !saved || typeof saved.source!=='string') return false;
+      if (saved.source===source) {
+        stage.proofExplorerSetView?.(saved.view);
+        return true;
+      }
+      await change(saved.source,false,null,false,saved);
+      return source===saved.source;
+    };
 
     // Expand All is recursive: newly revealed rules are eligible immediately.
     // Commit as ONE history action and redraw only when the batch finishes.

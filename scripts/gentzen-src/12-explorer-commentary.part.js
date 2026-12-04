@@ -174,6 +174,7 @@
     const status = document.createElement('p'); status.className = 'pe-commentary-status';
     status.setAttribute('role', 'status');
     let index = 0;
+    const visited = new Map(), placements = new Map();
     let positionFrame = 0, allowUndock = false;
     let displayedIndex = -1, pendingReveal = false, fade = null, navigation = 0;
     const motion = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof panel.animate === 'function';
@@ -203,86 +204,77 @@
     }
     function resize() {
       requestAnimationFrame(() => {
-        stage.proofExplorerCenterIfFits?.();
         stage.proofExplorerSyncLines?.();
       });
     }
-    // Screen-space placement: prefer empty space beside the inspected
-    // inference, then above or below the entire proof. Never overlap the
-    // proof bounding box. Dock when there is not enough room.
+    // Retain a stable position whenever it remains within the viewport and
+    // clear of the proof. Only relocate when necessary. In particular an
+    // overview note is not a request to dock or recenter the proof.
     function position(reconsiderDock) {
       if (panel.hidden) return;
-      const docked = panel.classList.contains('pe-commentary-docked');
+      const docked=panel.classList.contains('pe-commentary-docked');
       if (docked && !reconsiderDock) return;
-      const m = meta[index];
-      const nodes = targets(m.anchor);
-      const tree = stage.querySelector('.pe-tree');
-      const target = nodes.length === 1
-        ? (m.action === 'expand' ? expansionLink(nodes[0]) :
-            (nodes[0].querySelector(':scope > .pe-step, :scope > .pe-conclusion') || nodes[0]))
+      const m=meta[index], nodes=targets(m.anchor);
+      const tree=stage.querySelector('.pe-tree');
+      const target=nodes.length===1
+        ? (m.action==='expand'? expansionLink(nodes[0]):
+            nodes[0].querySelector(':scope > .pe-step, :scope > .pe-conclusion')||nodes[0])
         : null;
-      const dock = () => {
-        if (panel.classList.contains('pe-commentary-docked')) return;
-        panel.classList.add('pe-commentary-docked');
-        resize();
-      };
-      // The final guide note is about a toolbar control, not a formula.
-      if (m.action === 'dependencies' && deps()) {
-        panel.classList.remove('pe-commentary-docked');
-        panel.style.left = '0px'; panel.style.top = '0px';
-        const o = overlay.getBoundingClientRect();
-        const b = panel.getBoundingClientRect();
-        const t = deps().getBoundingClientRect();
-        const bar = toolbar.getBoundingClientRect();
-        const x = Math.max(o.left+12, Math.min(t.right-b.width, o.right-12-b.width));
-        const y = Math.max(t.bottom, bar.bottom)+8;
-        if (y+b.height <= o.bottom-12) {
-          panel.style.left = (x-o.left)+'px';
-          panel.style.top = (y-o.top)+'px';
-          if (docked) stage.proofExplorerSyncLines?.();
-          return;
+      const old=panel.getBoundingClientRect();
+      const dock=()=>{
+        if (!panel.classList.contains('pe-commentary-docked')) {
+          panel.classList.add('pe-commentary-docked');
+          resize();
         }
-        dock(); return;
-      }
-      if (m.action === 'overview' || !tree || !target || viewport.clientWidth < 760) {
-        dock(); return;
-      }
-      // Measure the floating card at its true width, before choosing a location.
+      };
       panel.classList.remove('pe-commentary-docked');
-      panel.style.left = '0px'; panel.style.top = '0px';
-      const v = viewport.getBoundingClientRect();
-      const p = tree.getBoundingClientRect();
-      const t = target.getBoundingClientRect();
-      const b = panel.getBoundingClientRect();
-      const o = overlay.getBoundingClientRect();
-      const margin = 12, gap = 14;
-      const clamp = (x,lo,hi) => Math.max(lo,Math.min(x,hi));
-      if (b.width > v.width-2*margin || b.height > v.height-2*margin ||
-          t.right < v.left || t.left > v.right || t.bottom < v.top || t.top > v.bottom) {
-        dock(); return;
+      const o=overlay.getBoundingClientRect(), b=panel.getBoundingClientRect();
+      const v=viewport.getBoundingClientRect(), p=tree?.getBoundingClientRect();
+      const gap=14, margin=12;
+      const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi));
+      const place=c=>{
+        panel.style.left=(c.x-o.left)+'px';
+        panel.style.top=(c.y-o.top)+'px';
+        placements.set(index,{x:c.x-o.left,y:c.y-o.top});
+        if(docked) stage.proofExplorerSyncLines?.();
+      };
+      if (m.action==='dependencies' && deps()) {
+        const t=deps().getBoundingClientRect(), bar=toolbar.getBoundingClientRect();
+        const c={x:clamp(t.right-b.width,o.left+margin,o.right-margin-b.width),
+                 y:Math.max(t.bottom,bar.bottom)+8};
+        if(c.y+b.height<=o.bottom-margin){place(c);return;}
+        dock();return;
       }
-      const centerX = clamp((t.left+t.right-b.width)/2, v.left+margin, v.right-margin-b.width);
-      const centerY = clamp((t.top+t.bottom-b.height)/2, v.top+margin, v.bottom-margin-b.height);
-      const candidates = [
-        {x:p.right+gap,y:centerY},
-        {x:p.left-gap-b.width,y:centerY},
-        {x:centerX,y:p.bottom+gap},
-        {x:centerX,y:p.top-gap-b.height}
-      ].filter(c=>c.x>=v.left+margin && c.y>=v.top+margin &&
-        c.x+b.width<=v.right-margin && c.y+b.height<=v.bottom-margin);
-      if (!candidates.length) { dock(); return; }
-      // Of the non-overlapping positions choose the closest to the inference,
-      // not necessarily the closest to the centre of the entire derivation.
-      const distance = c => {
-        const x=clamp((t.left+t.right)/2,c.x,c.x+b.width);
-        const y=clamp((t.top+t.bottom)/2,c.y,c.y+b.height);
-        return (x-(t.left+t.right)/2)**2+(y-(t.top+t.bottom)/2)**2;
+      if (!p || b.width>v.width-2*margin || b.height>v.height-2*margin ||
+          viewport.clientWidth<620) {dock();return;}
+      const t=target?.getBoundingClientRect() || p;
+      const inside=c=>c.x>=v.left+margin && c.y>=v.top+margin &&
+        c.x+b.width<=v.right-margin && c.y+b.height<=v.bottom-margin;
+      const clear=c=>c.x+b.width<=p.left-gap || c.x>=p.right+gap ||
+        c.y+b.height<=p.top-gap || c.y>=p.bottom+gap;
+      const valid=c=>inside(c)&&clear(c);
+      const saved=placements.get(index);
+      if (saved) {
+        const c={x:saved.x+o.left,y:saved.y+o.top};
+        if(valid(c)){place(c);return;}
+      }
+      // Prefer keeping the previous note in place, especially for general
+      // comments without a particular inference to point to.
+      const current={x:old.left,y:old.top};
+      if(!docked && valid(current)){place(current);return;}
+      const centerX=clamp((t.left+t.right-b.width)/2,v.left+margin,v.right-margin-b.width);
+      const centerY=clamp((t.top+t.bottom-b.height)/2,v.top+margin,v.bottom-margin-b.height);
+      const candidates=[
+        {x:p.right+gap,y:centerY},{x:p.left-gap-b.width,y:centerY},
+        {x:centerX,y:p.bottom+gap},{x:centerX,y:p.top-gap-b.height}
+      ].filter(valid);
+      if(!candidates.length){dock();return;}
+      const distance=c=>{
+        const tx=(t.left+t.right)/2,ty=(t.top+t.bottom)/2;
+        return (clamp(tx,c.x,c.x+b.width)-tx)**2+(clamp(ty,c.y,c.y+b.height)-ty)**2;
       };
       candidates.sort((a,b)=>distance(a)-distance(b));
-      const c=candidates[0];
-      panel.style.left=(c.x-o.left)+'px';
-      panel.style.top=(c.y-o.top)+'px';
-      if (docked) stage.proofExplorerSyncLines?.();
+      place(candidates[0]);
     }
     function cancelFade() {
       if (fade) { fade.cancel(); fade = null; }
@@ -299,7 +291,7 @@
       pendingReveal = false;
       panel.style.opacity = '';
       if (motion()) fade = panel.animate(
-        [{opacity:0},{opacity:1}], {duration:155,easing:'ease-out'});
+        [{opacity:0},{opacity:1}], {duration:250,easing:'ease-in-out'});
     }
     function schedulePosition(reconsiderDock = false) {
       allowUndock ||= reconsiderDock;
@@ -320,7 +312,7 @@
       navigation++;
       cancelFade();
       fade = panel.animate([{opacity:1},{opacity:0}], {
-        duration:80,easing:'ease-in',fill:'forwards'});
+        duration:150,easing:'ease-in-out',fill:'forwards'});
     });
     window.addEventListener('resize', () => schedulePosition(true));
     // Dependencies change the workspace width, even without a window resize.
@@ -345,11 +337,24 @@
       if (motion() && !panel.hidden) {
         cancelFade();
         fade = panel.animate([{opacity:1},{opacity:0}], {
-          duration:80,easing:'ease-in',fill:'forwards'});
+          duration:150,easing:'ease-in-out',fill:'forwards'});
         try { await fade.finished; } catch (_) { /* superseded */ }
       }
       if (ticket !== navigation || panel.hidden) return;
-      index = nextIndex;
+      // Back/Next replays an already visited proof state. A future note
+      // may still be read without performing an unvisited expansion.
+      const saved=guided && visited.get(nextIndex);
+      if(saved && stage.proofExplorerRestoreGuideState) {
+        const live=stage.proofExplorerCaptureGuideState?.();
+        if(live?.source!==saved.source) {
+          const restored=await stage.proofExplorerRestoreGuideState(saved);
+          if(restored || ticket!==navigation) return;
+        } else {
+          stage.proofExplorerSetView?.(saved.view);
+        }
+      }
+      if(ticket!==navigation || panel.hidden) return;
+      index=nextIndex;
       refresh(false);
     }
     const previous = button(guided ? '← Back' : '←', () => choose(index-1));
@@ -382,7 +387,13 @@
       // (including Undo or Contract all) returns to proof-driven selection.
       if (redrawn) {
         navigation++;
-        if (guided) index = guideIndex(meta, anchor => targets(anchor).length, index);
+        if (guided) {
+          index = guideIndex(meta, anchor => targets(anchor).length, index);
+          if(targets(meta[index].anchor).length>=meta[index].minimum) {
+            const saved=stage.proofExplorerCaptureGuideState?.();
+            if(saved) visited.set(index,saved);
+          }
+        }
       }
       if (redrawn || displayedIndex !== index) {
         conceal();
@@ -411,7 +422,9 @@
         found.length === 0 ? 'This part of the proof is not currently visible. Expand the relevant inference, or return to an earlier note.' :
         found.length > 1 ? 'This anchor occurs more than once in the current tree. Each occurrence is highlighted; choose an occurrence directly.' :
         m.action === 'expand' && !link ? 'No registered expansion is currently available at this inference.' : '';
-      schedulePosition(true);
+      // Position before revealing the new card: no visible intermediate jump.
+      position(true);
+      reveal();
     }
     select.addEventListener('change', () => choose(Number(select.value)));
     head.append(close);

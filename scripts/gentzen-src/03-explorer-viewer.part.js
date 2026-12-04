@@ -178,6 +178,20 @@
       background: #f8f9fa; color: #171717; box-shadow: 0 5px 14px #0003; }
     html[data-book-theme="dark"] .pe-dependency-help > p {
       background: #282d35; color: #f4f4f4; }
+    .pe-foundation-strip {
+      display: inline-flex; gap: .55rem; flex-wrap: wrap; align-items: baseline;
+      font-size: .79rem; font-weight: normal; margin-left: .5rem;
+    }
+    .pe-foundation-strip .pe-foundation-prefix { opacity: .67; font-size: .73rem; }
+    .pe-foundation-strip .pe-foundation-symbol { opacity: .42; color: inherit; }
+    .pe-foundation-strip .pe-foundation-symbol.is-used {
+      opacity: 1; color: #896622;
+    }
+    html[data-book-theme="dark"] .pe-foundation-strip .pe-foundation-symbol.is-used {
+      color: #d7bc77;
+    }
+    .pe-foundation-strip .pe-foundation-extension { font-size: .72rem; }
+    .pe-foundation-strip .pe-foundation-unknown { opacity: .7; }
     .pe-foundations { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
       margin: .6rem 0 .5rem; }
     .pe-foundation-axiom { border: 1px solid #8888; border-radius: .35rem;
@@ -357,6 +371,27 @@
     stage.proofExplorerPanBy = (dx, dy) => {
       x += dx;
       y += dy;
+      paint();
+    };
+    // Snapshots for explicit guide navigation; restore viewport only on
+    // request, not while the reader is freely exploring.
+    stage.proofExplorerGetView = () => ({x,y,scale});
+    stage.proofExplorerSetView = saved => {
+      if (!saved || ![saved.x,saved.y,saved.scale].every(Number.isFinite) || saved.scale<=0) return;
+      x=saved.x; y=saved.y; scale=saved.scale; paint();
+    };
+    stage.proofExplorerKeepVisible = () => {
+      const proof=stage.querySelector('.pe-tree');
+      if (!proof) return;
+      const v=viewport.getBoundingClientRect(), b=proof.getBoundingClientRect(), pad=20;
+      if (b.width<=v.width-2*pad) {
+        if (b.left<v.left+pad) x+=v.left+pad-b.left;
+        else if (b.right>v.right-pad) x+=v.right-pad-b.right;
+      }
+      if (b.height<=v.height-2*pad) {
+        if (b.top<v.top+pad) y+=v.top+pad-b.top;
+        else if (b.bottom>v.bottom-pad) y+=v.bottom-pad-b.bottom;
+      }
       paint();
     };
     // Expansion can alter the content width dramatically.  If the proof fits
