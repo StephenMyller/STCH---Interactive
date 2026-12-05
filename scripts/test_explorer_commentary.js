@@ -214,6 +214,24 @@ if(process.argv.includes('--corpus')) {
   const discoveryMs=[],rewriteMs=[];
   let checked=0,steps=0,maxSourceChars=0,authoredOccurrences=0;
   const kinds=new Set();
+  let recursiveOccurrences=0;
+  // Do not infer success from the list of advertised controls. Compare
+  // every relevant inference in the output with that list, including
+  // outputs on paths we don't follow recursively.
+  function auditExpandableOccurrences(id,parsed,candidates,authored=false){
+    const matched=new Set(candidates.map(hit=>hit.labelStart));
+    for(const inference of parsed.inferences){
+      if(!inference.label)continue;
+      const label=inference.label.value;
+      const prop=out.referencedProposition(label);
+      const isBuilderLabel=/(?:^|[^A-Za-z])B?CB(?:[^A-Za-z]|$)/.test(label) &&
+        /\\in|=/.test(label) && /-[IE]/.test(label);
+      if(!isBuilderLabel && !rules.some(rule=>out.applicationLabel(rule,label)) && !(prop&&props[prop]))continue;
+      if(authored)authoredOccurrences++;
+      else recursiveOccurrences++;
+      assert(matched.has(inference.label.start),id+': registered inference has no expansion: '+label+' → '+inference.arg.content);
+    }
+  }
   for(const id of Object.keys(manifest).sort()){
     let source=sources.get(id);
     assert(source,'Missing rendered proof '+id);
@@ -226,23 +244,7 @@ if(process.argv.includes('--corpus')) {
       const discoveryStart=performance.now();
       const candidates=out.allApplications(source,rules,props);
       discoveryMs.push(performance.now()-discoveryStart);
-      // A standalone rule fixture can pass while a particular authored
-      // occurrence silently lacks an expansion control. Audit both.
-      if(depth===0){
-        const matched=new Set(candidates.map(hit=>hit.labelStart));
-        for(const inference of parsed.inferences){
-          if(!inference.label)continue;
-          const label=inference.label.value;
-          const prop=out.referencedProposition(label);
-          // Independently identify CB-family labels so a broken matcher
-          // cannot silently exclude these from the coverage audit.
-          const isBuilderLabel=/(?:^|[^A-Za-z])B?CB(?:[^A-Za-z]|$)/.test(label) &&
-            /\\in|=/.test(label) && /-[IE]/.test(label);
-          if(!isBuilderLabel && !rules.some(rule=>out.applicationLabel(rule,label)) && !(prop&&props[prop]))continue;
-          authoredOccurrences++;
-          assert(matched.has(inference.label.start),id+': registered inference has no expansion: '+label+' → '+inference.arg.content);
-        }
-      }
+      auditExpandableOccurrences(id,parsed,candidates,depth===0);
       if(!candidates.length)break;
       let next=null;
       for(const hit of candidates.slice().reverse()){
@@ -256,6 +258,7 @@ if(process.argv.includes('--corpus')) {
           assert(!result.malformed&&result.roots.length===1,'Disconnected result');
           assert.equal(result.roots[0].formula,parsed.roots[0].formula,'Whole proof conclusion changed');
           assert(!/@@PE_(?:PREMISE|LOCAL|DISCHARGE)/.test(expanded.source),'Leaked template slot');
+          auditExpandableOccurrences(id+' / after '+key,result,out.allApplications(expanded.source,rules,props));
           kinds.add(key);checked++;
           if(!next&&expanded.source.length<100000)next=expanded.source;
         }catch(error){throw new Error(id+' / depth '+depth+' / '+key+': '+error.message)}
@@ -278,6 +281,7 @@ if(process.argv.includes('--corpus')) {
     propositions:Object.keys(props).length,expansionCandidates:checked,recursiveSteps:steps,
     maxSourceChars,discovery:stats(discoveryMs),expansion:stats(rewriteMs)};
   console.log('AUTHORED OCCURRENCES: '+authoredOccurrences+' registered occurrences all expandable');
+  console.log('RECURSIVE OCCURRENCES: '+recursiveOccurrences+' registered occurrences all expandable');
   fs.writeFileSync('expansion-benchmark.json',JSON.stringify(benchmark,null,2)+'\n');
   console.log('BENCHMARK '+JSON.stringify(benchmark));
   if(process.env.GITHUB_STEP_SUMMARY){

@@ -91,3 +91,14 @@ a logical proof checker, and the corpus explores bounded paths rather than
 all expansion orders. In particular, a new valid formula syntax can require
 a new matcher/fixture. Retain the fail-closed approach rather than accepting
 unsupported instances by guessing.
+
+## Recursive expansion coverage
+
+Every checked candidate's **output** is now audited for all registered
+inference occurrences, not just the original authored source. An available
+expansion must not silently introduce an unexpandable registered rule or
+proposition. The audit still follows bounded paths rather than exhaustively
+enumerating the exponential set of possible expansion orders. The explicit
+CB membership introduction → Membership Law → Restricted Membership
+Specification chain is a separate required regression, and preserves the
+actual authored proposition templates and their defining-principle citations.

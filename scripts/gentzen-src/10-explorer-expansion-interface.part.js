@@ -363,10 +363,22 @@
     typesetExplorerText(title.querySelector('.pe-current-result'));
 
     function typesetExplorerText(element) {
-      if (!element || !window.MathJax?.typesetPromise ||
-          !/\\\(|\\\[|\$/.test(element.textContent || '')) return;
-      Promise.resolve(window.MathJax.typesetPromise([element])).catch(error=>
-        console.warn('Proof Explorer label typesetting:',error));
+      if(!element||!/\\\(|\\\[|\$/.test(element.textContent||''))return;
+      // Use the very same mixed-mode parser as inference labels. This also
+      // handles dollar-delimited math if the page's MathJax scan does not.
+      // Defer until the per-proof math cache has been initialized.
+      Promise.resolve().then(async()=>{
+        const walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);
+        const nodes=[];let node;
+        while((node=walker.nextNode())){
+          if(/\\\(|\\\[|\$/.test(node.nodeValue||''))nodes.push(node);
+        }
+        for(const node of nodes){
+          const original=node.nodeValue;
+          const rendered=await proofLabel(original);
+          if(node.isConnected&&node.nodeValue===original)node.replaceWith(rendered);
+        }
+      }).catch(error=>console.warn('Proof Explorer label typesetting:',error));
     }
     function dependencyLink(node, text) {
       if (!node.url) return document.createTextNode(text);
