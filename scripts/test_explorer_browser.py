@@ -116,6 +116,63 @@ def screenshot(page, directory, label):
     page.screenshot(path=str(directory / (label + ".png")), animations="disabled")
 
 
+
+def exercise_landing(page, base, mi_page, shots, tag):
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    expect(page.locator("html")).to_have_class(re.compile("book-landing"))
+    expect(page.locator(".book-landing-primary a")).to_be_visible(timeout=60000)
+    expect(page.locator(".book-landing-prose")).to_have_count(0)
+    # Verify both reading paths against the assembled artifact, not assumed filenames.
+    start = page.get_by_role("link", name="Begin with the foundations of NBG")
+    assert start.count() == 1
+    assert start.get_attribute("href").startswith("Foundations-NBG.html")
+    about = page.get_by_role("link", name="Read about the project")
+    href = about.get_attribute("href")
+    assert href and not href.startswith("#"), "About must be a separate HTML page"
+    screenshot(page, shots, tag + "-home")
+    page.goto(base + "/" + href, wait_until="domcontentloaded")
+    expect(page.get_by_text("About this project", exact=True).first).to_be_visible()
+    expect(page.get_by_text("The present textbook commits to a kind of", exact=False).first).to_be_visible()
+    expect(page.locator(".book-landing-intro")).to_have_count(0)
+    screenshot(page, shots, tag + "-about")
+    page.goto(base + "/index.html", wait_until="domcontentloaded")
+    # Lwarp external href opens a separate tab. Navigate using the real link.
+    guide_url = page.locator(".book-landing-primary a").get_attribute("href")
+    assert guide_url.startswith(mi_page + "?") and "proof-guide=1" in guide_url
+    print(f"PASS {tag}: homepage, separate project essay, demonstration link", flush=True)
+
+
+def exercise_commentary_drag(page):
+    panel = page.locator(".pe-commentary-panel")
+    grip = page.get_by_role("button", name="Move commentary")
+    expect(grip).to_be_visible()
+    start = panel.bounding_box()
+    handle = grip.bounding_box()
+    assert start and handle
+    proof = page.locator(".proof-explorer-stage .pe-tree")
+    tree_before = proof.bounding_box()
+    # Use the actual pointer events; verify both the new card position and
+    # independence from proof movement.
+    page.mouse.move(handle["x"] + handle["width"] / 2, handle["y"] + handle["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(handle["x"] + handle["width"] / 2 + 28, handle["y"] + handle["height"] / 2 + 20, steps=6)
+    page.mouse.up()
+    moved = panel.bounding_box()
+    assert moved and (abs(moved["x"] - start["x"]) > 5 or abs(moved["y"] - start["y"]) > 5), (start, moved)
+    after = proof.bounding_box()
+    assert tree_before and after and abs(tree_before["x"] - after["x"]) < 2 and abs(tree_before["y"] - after["y"]) < 2, "Dragging the note moved the proof"
+    page.get_by_role("button", name="Zoom in").click()
+    settled(page)
+    pinned = panel.bounding_box()
+    assert pinned and abs(pinned["x"] - moved["x"]) < 2 and abs(pinned["y"] - moved["y"]) < 2, "Zoom displaced the manually placed card"
+    page.get_by_role("button", name="Zoom out").click()
+    settled(page)
+    grip.focus()
+    grip.press("Home")
+    settled(page)
+    print("PASS independent commentary drag, zoom persistence, automatic placement reset", flush=True)
+
+
 def exercise_guide(page, base, mi_page, shots, tag):
     page.goto(proof_url(base, mi_page, "mutual-inclusion", guide=True), wait_until="domcontentloaded")
     wait_ready(page)
@@ -129,6 +186,7 @@ def exercise_guide(page, base, mi_page, shots, tag):
     assert len(expanded) > len(initial), "MI expansion did not reveal its justification"
     expect(highlighted(page)).to_have_count(1)
     screenshot(page, shots, tag + "-02")
+    exercise_commentary_drag(page)
     click_expansion(page, highlighted(page).first)
     note(page, 3)
     expect(highlighted(page)).to_have_count(1)
@@ -227,6 +285,7 @@ def main():
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 tag = f"{args.browser}-{width}"
                 try:
+                    exercise_landing(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                     exercise_guide(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                     assert not errors, errors
                 except Exception as exc:

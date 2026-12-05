@@ -122,3 +122,13 @@ or resize the system never moves the proof automatically to fit a note.
 The dependency instruction and conclusion retain their dedicated placement
 under the Dependencies control and inside the open dependency panel,
 respectively. Finish introduction closes the commentary.
+
+## Reader-controlled placement
+
+A small grip at the top of a floating card supports mouse/touch dragging.
+Once moved, the card keeps its own position during proof panning and zooming;
+manual positions are kept per note and clamped to the available viewport.
+Double-click the grip or focus it and press Home to restore automatic
+placement; arrow keys move the card by 16 pixels. Docked cards on narrow
+screens and the concluding note within the dependency panel stay in their
+normal layout. The authored placement remains the default.
