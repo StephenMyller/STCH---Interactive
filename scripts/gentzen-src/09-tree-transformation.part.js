@@ -328,11 +328,46 @@ ${equivSecond}
     return result;
   }
 
+  // Instantiate the registered authored derivation, retaining its citations.
+  // Replace placeholders in one pass so inserted formulas are not rewritten.
+  function explicitBuilderLawProof(hit, substitutions) {
+    const data=hit.explicitBuilderLaw;
+    const template=hit.variant.template;
+    const commands=/\\(?:AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC)\b/g;
+    const found=[];let match;
+    while((match=commands.exec(template))){
+      const arg=braced(template,commands.lastIndex);
+      if(!arg)throw Error('Malformed builder-law template');
+      found.push(arg);commands.lastIndex=arg.end;
+    }
+    let result=template;
+    const slots=/\\\{\\xi\\mid\\varphi\\\}|\\varphi\[([au])\/\\xi\]|(?<![A-Za-z\\])[au](?![A-Za-z])/g;
+    for(let i=found.length-1;i>=0;i--){
+      const arg=found[i];
+      let formula;
+      if(i===found.length-1)formula=hit.originalConclusion;
+      else formula=arg.content.replace(slots,(whole,at)=>{
+        if(whole==='\\{\\xi\\mid\\varphi\\}')return data.term;
+        if(at){
+          const witness=substitutions[at];
+          if(!witness)throw Error('Unbound builder-law formula argument');
+          const body=instantiateBuilderBody(data.body,data.binder,witness);
+          if(body===null)throw Error('Unsafe builder-law substitution');
+          return ' '+body+' ';
+        }
+        return substitutions[whole]||whole;
+      });
+      result=result.slice(0,arg.start+1)+formula+result.slice(arg.end-1);
+    }
+    return result;
+  }
+
   function transformApplication(source, hit) {
     if (hit.type === 'proposition') {
       const substitutions = freshSubstitutions(source, hit);
       let replacement = hit.boundedSubclass
         ? boundedSubclassProof(hit, substitutions)
+        : hit.explicitBuilderLaw ? explicitBuilderLawProof(hit,substitutions)
         : instantiateTemplate(hit.variant.template, substitutions, hit.originalConclusion);
       replacement = freshenLocalDischarges(source, replacement, hit.variant.locals);
       if (hit.variant.kind === 'theorem') {

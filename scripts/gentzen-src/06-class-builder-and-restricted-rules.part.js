@@ -501,6 +501,37 @@
   // their T argument denotes a whole admitted class term, not one letter.
   // Recognize only the two declared law shapes. This is not general formula
   // matching; every occurrence of the term must agree syntactically.
+  // Match current explicit builder-law schemata. The defining body is a
+  // formula, not a one-letter term binding. Check every occurrence.
+  function matchExplicitBuilderLaw(proposition, variant, premise, conclusion) {
+    if(variant.kind!=='theorem'||builderFormulaKey(premise))return null;
+    const membership=proposition.id==='prop:class-builder-membership-law';
+    const restricted=proposition.id==='prop:class-builder-restricted-membership-specification';
+    if(!membership&&!restricted)return null;
+    if(!variant.conclusion.includes('\\varphi')||!variant.template.includes('\\{\\xi\\mid\\varphi\\}'))return null;
+    let tokens=builderStripGrouping(builderTokens(conclusion)), binder=null;
+    if(restricted){
+      const offset=tokens[0]==='\\forall_S'?1:
+        tokens[0]==='\\forall'&&tokens[1]==='_'&&tokens[2]==='S'?3:0;
+      if(!offset||!BINDER_VAR.test(tokens[offset]||''))return null;
+      binder=tokens[offset];tokens=tokens.slice(offset+1);
+    }
+    const pair=builderSplitBiconditional(tokens);
+    if(!pair)return null;
+    const data=parseBuilderMembership(builderJoin(pair[0]));
+    if(!data)return null;
+    if(restricted&&(data.witness!==binder||
+       (builderTokens(data.term).includes(binder)&&data.binder!==binder)))return null;
+    const instance=instantiateBuilderBody(data.body,data.binder,data.witness);
+    if(instance===null)return null;
+    if(membership){
+      const rhs=builderSplitBinary(pair[1],'\\land');
+      if(!rhs||builderFormulaKey(builderJoin(rhs[0]))!==builderFormulaKey('\\Set('+data.witness+')')||
+         builderFormulaKey(builderJoin(rhs[1]))!==builderFormulaKey(instance))return null;
+    }else if(builderFormulaKey(builderJoin(pair[1]))!==builderFormulaKey(instance))return null;
+    return {bindings:membership?{a:data.witness}:{u:binder},order:[0],explicitBuilderLaw:data};
+  }
+
   function matchClassTermLawInstance(proposition, variant, premise, conclusion) {
     const kind = proposition.id === 'prop:class-builder-membership-law'
       ? {op: '\\in', condition: 'Cond', variable: 'a'}

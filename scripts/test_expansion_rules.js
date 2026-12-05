@@ -226,6 +226,18 @@ assert.equal(JSON.stringify(expandedState.origins),'[["P1"]]','history transacti
 assert.throws(()=>out.proofHistoryTransition(expandedState,'wrong',{revert:true}),/Undo target/);
 console.log('PASS pure proof-history and provenance transactions');
 
+
+// Recursive contract: every step must reveal the next named justification.
+let cbChain="\\AxiomC{\\(\\Set(a)\\)}\n\\AxiomC{\\(a=a\\)}\n\\RightLabel{CB$\\in$-I}\n\\BinaryInfC{\\(a\\in\\{x\\mid x=x\\}\\)}";
+for(const id of ['rule:class-builder-membership-intro','prop:class-builder-membership-law','prop:class-builder-restricted-membership-specification']){
+  const hit=out.allApplications(cbChain,rules,props).find(h=>(h.proposition?.id||h.rule.id)===id);
+  assert(hit,'Missing recursive builder-law expansion '+id);
+  cbChain=out.expandWithForwarding(cbChain,hit.id,rules,props).source;
+}
+assert(cbChain.includes('def:class-builder-specification-principle'),'Recursive chain lost the defining principle');
+assert(!/\\varphi|\\xi|\\leftrightarrow[a-z]|\\land[a-z]/.test(cbChain),'Uninstantiated formula or fused TeX control word');
+console.log('PASS recursive CB membership-law and restricted-specification chain');
+
 console.log('RULE COVERAGE: '+rules.length+' entries, '+tested+' successful fixtures');
 if(failures.length){
   failures.forEach(f=>console.error('FAIL '+f));

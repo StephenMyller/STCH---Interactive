@@ -101,7 +101,7 @@
       const ruleId = ids.find(id => id.startsWith('rule:'));
       if (ruleId) {
         const registered = rules.find(rule => rule.id === ruleId);
-        const name = registered?.label?.replace(/\\\(|\\\)/g, '').trim() ||
+        const name = registered?.label?.trim() ||
           ruleId.slice('rule:'.length).replace(/-/g, ' ');
         return 'Derived Rule — ' + name;
       }
@@ -360,7 +360,14 @@
       statusRow.append(strip);
     }
     renderFoundationStrip();
+    typesetExplorerText(title.querySelector('.pe-current-result'));
 
+    function typesetExplorerText(element) {
+      if (!element || !window.MathJax?.typesetPromise ||
+          !/\\\(|\\\[|\$/.test(element.textContent || '')) return;
+      Promise.resolve(window.MathJax.typesetPromise([element])).catch(error=>
+        console.warn('Proof Explorer label typesetting:',error));
+    }
     function dependencyLink(node, text) {
       if (!node.url) return document.createTextNode(text);
       const link = document.createElement('a');
@@ -516,6 +523,7 @@
     depsToggle.addEventListener('click', () => {
       if(!dependencyPanelReady){
         renderDependencies();
+        typesetExplorerText(sidebar);
         dependencyPanelReady=true;
       }
       sidebar.hidden = !sidebar.hidden;

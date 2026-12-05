@@ -369,6 +369,7 @@
           const matched = (arity === 1 && (
             matchBoundedSubclassProposition(proposition, variant,
               branches[0].formula, arg.content) ||
+            matchExplicitBuilderLaw(proposition, variant, branches[0].formula, arg.content) ||
             matchClassTermLawInstance(proposition, variant,
               branches[0].formula, arg.content))) ||
             matchRule(schematic, branches.map(branch=>branch.formula), arg.content);
@@ -376,6 +377,7 @@
           hits.push({type: 'proposition', proposition, variant,
             rule: {fresh: proposition.fresh}, bindings: matched.bindings,
             boundedSubclass: matched.boundedSubclass,
+            explicitBuilderLaw: matched.explicitBuilderLaw,
             premiseSources: (arity === 1 ? [0] : matched.order)
               .map(i=>source.slice(branches[i].start,branches[i].end)),
             start: branches[0].start, end: arg.end,
