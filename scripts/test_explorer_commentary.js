@@ -1,0 +1,297 @@
+/* Regression test for authored commentary anchors through actual expansion code.
+   Run: node scripts/test_explorer_commentary.js
+   Optionally, after building the registry:
+        node scripts/test_explorer_commentary.js --registry
+   No browser or third-party test package is required. */
+'use strict';
+const assert = require('node:assert/strict');
+const {loadEngine,read}=require('./explorer-test-engine');
+const out=loadEngine();
+
+const ext = read('Chapters/01-NBG/03-extensionality.tex');
+const sub = read('Chapters/01-NBG/02-subclasses.tex');
+function sourceAfter(text,marker) {
+  const from = text.indexOf(marker);
+  assert(from >= 0,'Source missing '+marker);
+  const a = text.indexOf('\\begin{prooftree}',from);
+  const b = text.indexOf('\\end{prooftree}',a)+'\\end{prooftree}'.length;
+  assert(a >= 0 && b > a,'Missing tree');
+  return text.slice(a,b);
+}
+function template(s,formulas) {
+  let t = s.replace(/\\begin\{prooftree\}|\\end\{prooftree\}/g,'');
+  for (let i=0;i<formulas.length;i++) {
+    const needle = '\\AxiomC{'+formulas[i]+'}';
+    assert.equal(t.split(needle).length,2,'Unique premise required: '+needle);
+    t = t.replace(needle,'@@PE_PREMISE_'+i+'@@');
+  }
+  return t;
+}
+const initial = sourceAfter(ext,'\\begin{explorerderivation}{mutual-inclusion}');
+const miPremises = ['\\(A\\subseteq B\\)','\\(B\\subseteq A\\)'];
+const subPremises = ['\\(A\\subseteq B\\)','\\(a\\in A\\)'];
+let miTemplate = template(sourceAfter(ext,'% proof-explorer-expansion: rule:mutual-inclusion;'),miPremises);
+miTemplate = miTemplate.replace(/\\RightLabel\{([^{}]*)\}/g,
+  (_,label) => '\\RightLabel{'+label.replace(/\b([12])\b/g,'@@PE_LOCAL_$1@@')+'}');
+const mi = {id:'rule:mutual-inclusion',label:'\\(\\mathrm{MI}\\)',kind:'ordinary',
+  vars:['A','B'],fresh:['a','x'],locals:['1','2'],premises:miPremises,
+  conclusion:'\\(A=B\\)',template:miTemplate};
+const subset = {id:'rule:subset-e',label:'\\(\\subseteq\\)-E',kind:'ordinary',
+  vars:['A','B','a'],fresh:['x'],locals:[],premises:subPremises,
+  conclusion:'\\(a\\in B\\)',template:template(sourceAfter(sub,'% proof-explorer-expansion: rule:subset-e;'),subPremises)
+    .replace('D\\ref{def:subclass}','D\\href{Subclasses.html#def:subclass}{1.3.1}')};
+let rules = [mi,subset], props = {};
+if (process.argv.includes('--registry')) {
+  const data = JSON.parse(read('assets/proof-rules.json'));
+  rules = Object.values(data.rules);
+  props = data.propositions;
+}
+const anchors = node => [...(node.anchor?[node.anchor]:[]),...node.children.flatMap(anchors)];
+const check = (cond,name) => {assert(cond,name);console.log('PASS: '+name)};
+const a = out.parseLayoutTree(initial);
+check(a.anchor==='mi-root'&&a.children.length===2,'MI root anchor and two premises');
+const first = out.allApplications(initial,rules,props);
+check(first.length===1&&first[0].rule.id==='rule:mutual-inclusion','MI is expandable');
+const expansion = out.expandWithForwarding(initial,first[0].id,rules,props).source;
+const a2 = anchors(out.parseLayoutTree(out.markExpandableRules(expansion,rules,props).tex));
+check(a2.includes('mi-subclass-left')&&a2.includes('mi-subclass-right')&&
+      a2.includes('mi-extensionality')&&!a2.includes('mi-root'),'MI reveals its three anchors');
+const hits = out.allApplications(expansion,rules,props);
+check(hits.length===2&&hits.every(x=>x.rule.id==='rule:subset-e'),'Both subclass inferences expand independently');
+const expLeft = out.expandWithForwarding(expansion,hits[0].id,rules,props).source;
+const a3 = anchors(out.parseLayoutTree(out.markExpandableRules(expLeft,rules,props).tex));
+check(a3.includes('subset-e-definition')&&a3.includes('mi-subclass-right')&&
+      a3.includes('mi-extensionality')&&!a3.includes('mi-subclass-left'),'Nested expansion preserves other branch');
+const expBoth = out.expandWithForwarding(expLeft,out.allApplications(expLeft,rules,props)[0].id,rules,props).source;
+const a4 = anchors(out.parseLayoutTree(expBoth));
+check(a4.filter(x=>x==='subset-e-definition').length===2&&a4.includes('mi-extensionality'),
+  'Repeated rule copies preserve shared anchor');
+check(anchors(out.parseLayoutTree(initial.replace(/\\exploreranchor\{[^{}]*\}/g,''))).length===0,
+  'Unannotated trees remain unannotated');
+// The guide follows the rendered proof state in either direction.
+const commentary = read('scripts/gentzen-src/12-explorer-commentary.part.js');
+const guideStart = commentary.indexOf('  function guideIndex(');
+const guideEnd = commentary.indexOf('\n  function mount(',guideStart);
+assert(guideStart >= 0 && guideEnd > guideStart,'Cannot locate guide state function');
+const guideIndex = new Function(commentary.slice(guideStart,guideEnd)+'\nreturn guideIndex;')();
+const steps = [
+  {anchor:'mi-root',minimum:1},
+  {anchor:'mi-subclass-left',minimum:1},
+  {anchor:'subset-e-definition',minimum:1},
+  {anchor:'subset-e-definition',minimum:2}
+];
+const guideAt = (list,prev) => guideIndex(steps,anchor => list.filter(x=>x===anchor).length,prev);
+check(guideAt(anchors(a),3)===0,'Contract all resets guide from final stage');
+check(guideAt(a2,3)===1,'Undo to MI justification resets guide');
+check(guideAt(a3,1)===2,'Either nested expansion reaches overview');
+const expRight = out.expandWithForwarding(expansion,hits[1].id,rules,props).source;
+check(guideAt(anchors(out.parseLayoutTree(expRight)),1)===2,'Right branch first also reaches overview');
+check(guideAt(a4,2)===3,'Both expansions reach Dependencies note');
+check(guideAt(a3,3)===2,'Undo from Dependencies restores overview');
+// The last step requires both expanded branches AND an open dependency panel.
+const completionSteps=[...steps,{anchor:'subset-e-definition',minimum:2,action:'finish'}];
+check(guideIndex(completionSteps,anchor=>a4.filter(x=>x===anchor).length,3,false)===3,
+  'Dependencies note remains until panel opens');
+check(guideIndex(completionSteps,anchor=>a4.filter(x=>x===anchor).length,3,true)===4,
+  'Opening Dependencies reveals the concluding note');
+check(guideIndex(completionSteps,anchor=>anchors(a).filter(x=>x===anchor).length,4,true)===0,
+  'Contract all resets even after completion');
+
+if (process.argv.includes('--registry')) {
+  const data=JSON.parse(read('assets/proof-rules.json'));
+  const propId='prop:subclasshood-antisymmetric';
+  const prop=data.propositions[propId];
+  assert(prop.variants.some(v=>v.premises.length===2),'Missing binary proposition variant');
+  assert(prop.variants.some(v=>v.premises.length===1 && v.kind==='direct'),'Existing unary proposition variant lost');
+  assert(!data.dependencies.rules['rule:mutual-inclusion'].requires.includes(propId),
+    'Direct MI must not claim an unused proposition dependency');
+  const label='P\\href{Axiom-Extensionality.html#'+propId+'}{1.4.1}';
+  const invocation=initial.replace('\\(\\mathrm{MI}\\)',label);
+  const hits=out.allApplications(invocation,rules,props);
+  check(hits.length===1&&hits[0].type==='proposition'&&hits[0].premiseSources.length===2,
+    'Binary proposition invocation remains supported independently of MI');
+  const expanded=out.expandWithForwarding(invocation,hits[0].id,rules,props).source;
+  check(out.allApplications(expanded,rules,props).filter(x=>x.rule.id==='rule:subset-e').length===2,
+    'Binary proposition expansion preserves both subclass inferences');
+}
+// Responsive composition uses viewport coordinates, not screen edges.
+const layoutStart=commentary.indexOf('  function composeCommentary(');
+const layoutEnd=commentary.indexOf('  // Guided steps describe',layoutStart);
+assert(layoutStart>=0&&layoutEnd>layoutStart,'Cannot locate composition helper');
+const compose=new Function(commentary.slice(layoutStart,layoutEnd)+'\nreturn composeCommentary;')();
+const rect=(left,top,width,height)=>({left,top,right:left+width,bottom:top+height,width,height});
+const view=rect(100,80,1400,800),tree=rect(550,250,450,300),anchor=rect(580,280,15,15),card={width:340,height:220};
+const left=compose(view,tree,anchor,card,'left-of-anchor');
+check(left && left.x>view.left+20 && left.x+card.width+28===tree.left+left.dx,
+  'Left commentary sits next to centered proof, not screen edge');
+const combinedCenter=(left.x+tree.right+left.dx)/2;
+check(Math.abs(combinedCenter-(view.left+view.right)/2)<1,'Combined horizontal composition is centered');
+const right=compose(view,tree,anchor,card,'right-of-anchor');
+check(right && right.x===tree.right+right.dx+28,'Right preference respects gap');
+const below=compose(view,tree,anchor,card,'below-tree');
+check(below && below.y===tree.bottom+below.dy+28,'Below preference respects gap');
+const narrow=rect(100,80,650,800);
+check(compose(narrow,tree,anchor,card,'left-of-anchor')===null,'Narrow screen rejects impossible side composition');
+const small=rect(100,80,500,350);
+check(compose(small,tree,anchor,card,'below-tree')===null,'Short screen rejects impossible vertical composition');
+check(compose(view,tree,anchor,card,'auto')===null,'Automatic placement retains its own fallback');
+const checkThrows=(fn,name)=>{let threw=false;try{fn()}catch(_){threw=true}check(threw,name)};
+const initialHit=first[0];
+const splice=replacement=>initial.slice(0,initialHit.start)+replacement+initial.slice(initialHit.end);
+check(out.allApplications(initial+'\\AxiomC{\\(a=a\\)}',rules,props).length===0,
+  'Disconnected source is not offered for expansion');
+checkThrows(()=>out.validateExpansion(initial,initialHit,splice('\\AxiomC{\\(A=B\\)}\\AxiomC{\\(A=B\\)}')),
+  'Disconnected replacement rejected');
+checkThrows(()=>out.validateExpansion(initial,initialHit,splice('\\AxiomC{\\(A\\ne B\\)}')),
+  'Changed conclusion rejected');
+checkThrows(()=>out.validateExpansion(initial,initialHit,splice('@@PE_PREMISE_0@@\\AxiomC{\\(A=B\\)}')),
+  'Unresolved placeholder rejected');
+checkThrows(()=>out.validateExpansion(initial,initialHit,'outside'+expansion),
+  'Modification outside inference span rejected');
+check(out.validateExpansion(initial,initialHit,expansion)===expansion,
+  'Valid MI expansion preserved exactly');
+// Concrete identity applications, including the builder's own bound name.
+// These are intentionally independent of the guide and the corpus.
+if(process.argv.includes('--registry')){
+  const cbI='rule:class-builder-identity-intro',cbE='rule:class-builder-identity-elim';
+  const identity=String.raw`A=\{x\mid x=x\}`;
+  const spec=String.raw`\forall_S x(x\in A\leftrightarrow x=x)`;
+  const freshSpec=String.raw`\forall_S u(u\in A\leftrightarrow u=u)`;
+  const unary=(premise,conclusion,label)=>'\\AxiomC{\\('+premise+'\\)}\n\\RightLabel{'+label+'}\n\\UnaryInfC{\\('+conclusion+'\\)}';
+  for(const specification of [spec,freshSpec]){
+    for(const [id,premise,conclusion] of [[cbI,specification,identity],[cbE,identity,specification]]){
+      const rule=rules.find(r=>r.id===id);
+      assert(rule,'Missing registry rule '+id);
+      const source=unary(premise,conclusion,rule.label);
+      const hits=out.allApplications(source,rules,props);
+      check(hits.length===1&&hits[0].rule.id===id,id+' recognizes '+specification);
+      const expanded=out.expandWithForwarding(source,hits[0].id,rules,props).source;
+      check(out.scanProofInferences(expanded).roots[0].formula===out.scanProofInferences(source).roots[0].formula,
+        id+' preserves the conclusion');
+      check(expanded.includes(rule.lawLabel),id+' cites its actual defining principle');
+    }
+  }
+  const badIdentity=String.raw`A=\{x\mid x\in u\}`;
+  const badSpec=String.raw`\forall_S u(u\in A\leftrightarrow u\in u)`;
+  check(out.allApplications(unary(badSpec,badIdentity,rules.find(r=>r.id===cbI).label),rules,props).length===0,
+    'CB identity rejects capture of a free builder parameter');
+  const trans=rules.find(r=>r.id==='rule:subset-trans');
+  assert(trans,'Subclass Transitivity not registered');
+  const transSource=String.raw`\AxiomC{\(A\subseteq B\)}
+\AxiomC{\(B\subseteq C\)}
+\RightLabel{\(\subseteq\)-Trans}
+\BinaryInfC{\(A\subseteq C\)}`;
+  const transHit=out.allApplications(transSource,rules,props).find(h=>h.rule.id===trans.id);
+  check(!!transHit,'Subclass transitivity is expandable');
+  const transExpansion=out.expandWithForwarding(transSource,transHit.id,rules,props).source;
+  check(transExpansion.includes('prop:subclasshood-transitive'),'Subclass transitivity cites its authored proposition');
+  check(out.allApplications(transExpansion,rules,props).some(h=>h.type==='proposition'&&h.proposition.id==='prop:subclasshood-transitive'),
+    'Subclass transitivity proposition expands recursively');
+}
+
+// Cover all complete authored proofs from the exact published HTML and
+// reference-aware registry. Every advertised expansion at the current
+// state must succeed; follow a bounded deterministic recursive path.
+if(process.argv.includes('--corpus')) {
+  assert(process.argv.includes('--registry'),'--corpus requires --registry');
+  const manifest=JSON.parse(read('staging-coverage.json'));
+  const decode=s=>s.replace(/&(?:amp|lt|gt|quot|apos|#\d+|#x[\da-f]+);/gi,x=>
+    ({"&amp;":"&","&lt;":"<","&gt;":">","&quot;":'"',"&apos;":"'"}[x] ??
+      String.fromCodePoint(x.startsWith("&#x")?parseInt(x.slice(3,-1),16):parseInt(x.slice(2,-1),10))));
+  const sources=new Map();
+  for(const page of new Set(Object.values(manifest).map(record=>record.page))){
+    const html=read('site/'+page);
+    const pattern=/<div\s+class="explorerderivation"\s+style="--explorer-id:\s*([^;"]+);\s*"\s*>[\s\S]*?(\\begin\{prooftree\}[\s\S]*?\\end\{prooftree\})/g;
+    for(const m of html.matchAll(pattern)){
+      const id=m[1].trim();
+      assert(!sources.has(id),'Duplicate corpus proof '+id);
+      sources.set(id,decode(m[2]));
+    }
+  }
+  assert.equal(sources.size,Object.keys(manifest).length,'Corpus and authored manifest differ');
+  const {performance}=require('node:perf_hooks');
+  const fs=require('node:fs');
+  const discoveryMs=[],rewriteMs=[];
+  let checked=0,steps=0,maxSourceChars=0,authoredOccurrences=0;
+  const kinds=new Set();
+  let recursiveOccurrences=0;
+  // Do not infer success from the list of advertised controls. Compare
+  // every relevant inference in the output with that list, including
+  // outputs on paths we don't follow recursively.
+  function auditExpandableOccurrences(id,parsed,candidates,authored=false){
+    const matched=new Set(candidates.map(hit=>hit.labelStart));
+    for(const inference of parsed.inferences){
+      if(!inference.label)continue;
+      const label=inference.label.value;
+      const prop=out.referencedProposition(label);
+      const isBuilderLabel=/(?:^|[^A-Za-z])B?CB(?:[^A-Za-z]|$)/.test(label) &&
+        /\\in|=/.test(label) && /-[IE]/.test(label);
+      if(!isBuilderLabel && !rules.some(rule=>out.applicationLabel(rule,label)) && !(prop&&props[prop]))continue;
+      if(authored)authoredOccurrences++;
+      else recursiveOccurrences++;
+      assert(matched.has(inference.label.start),id+': registered inference has no expansion: '+label+' → '+inference.arg.content);
+    }
+  }
+  for(const id of Object.keys(manifest).sort()){
+    let source=sources.get(id);
+    assert(source,'Missing rendered proof '+id);
+    // Bounded recursive exploration, with every candidate at each visited
+    // state checked individually, not just the chosen path.
+    for(let depth=0;depth<8;depth++){
+      const parsed=out.scanProofInferences(source);
+      assert(!parsed.malformed&&parsed.roots.length===1,id+': malformed tree');
+      maxSourceChars=Math.max(maxSourceChars,source.length);
+      const discoveryStart=performance.now();
+      const candidates=out.allApplications(source,rules,props);
+      discoveryMs.push(performance.now()-discoveryStart);
+      auditExpandableOccurrences(id,parsed,candidates,depth===0);
+      if(!candidates.length)break;
+      let next=null;
+      for(const hit of candidates.slice().reverse()){
+        const key=hit.type==='proposition'?hit.proposition.id:hit.rule.id;
+        try{
+          const rewriteStart=performance.now();
+          const expanded=out.expandWithForwarding(source,hit.id,rules,props);
+          rewriteMs.push(performance.now()-rewriteStart);
+          assert(expanded?.source&&expanded.source!==source,'No expansion produced');
+          const result=out.scanProofInferences(expanded.source);
+          assert(!result.malformed&&result.roots.length===1,'Disconnected result');
+          assert.equal(result.roots[0].formula,parsed.roots[0].formula,'Whole proof conclusion changed');
+          assert(!/@@PE_(?:PREMISE|LOCAL|DISCHARGE)/.test(expanded.source),'Leaked template slot');
+          auditExpandableOccurrences(id+' / after '+key,result,out.allApplications(expanded.source,rules,props));
+          kinds.add(key);checked++;
+          if(!next&&expanded.source.length<100000)next=expanded.source;
+        }catch(error){throw new Error(id+' / depth '+depth+' / '+key+': '+error.message)}
+      }
+      if(!next)break;
+      source=next;steps++;
+    }
+    console.log('PASS corpus: '+id);
+  }
+  console.log('CORPUS: '+sources.size+' proofs, '+checked+' expansion candidates, '+steps+
+    ' recursive steps, '+kinds.size+' distinct rule/proposition IDs');
+  const stats=samples=>{
+    const sorted=samples.slice().sort((a,b)=>a-b);
+    const q=p=>sorted.length?Number(sorted[Math.floor((sorted.length-1)*p)].toFixed(3)):null;
+    return {samples:samples.length,medianMs:q(.5),p95Ms:q(.95),maxMs:q(1),
+      totalMs:Number(samples.reduce((a,b)=>a+b,0).toFixed(3))};
+  };
+  const benchmark={schema:1,revision:process.env.GITHUB_SHA||null,
+    node:process.version,proofs:sources.size,ruleVariants:rules.length,
+    propositions:Object.keys(props).length,expansionCandidates:checked,recursiveSteps:steps,
+    maxSourceChars,discovery:stats(discoveryMs),expansion:stats(rewriteMs)};
+  console.log('AUTHORED OCCURRENCES: '+authoredOccurrences+' registered occurrences all expandable');
+  console.log('RECURSIVE OCCURRENCES: '+recursiveOccurrences+' registered occurrences all expandable');
+  fs.writeFileSync('expansion-benchmark.json',JSON.stringify(benchmark,null,2)+'\n');
+  console.log('BENCHMARK '+JSON.stringify(benchmark));
+  if(process.env.GITHUB_STEP_SUMMARY){
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+      '\n## Expansion corpus performance\n\n'+
+      '| Operation | Samples | Median | p95 | Maximum |\n|---|---:|---:|---:|---:|\n'+
+      ['discovery','expansion'].map(key=>{
+        const s=benchmark[key];
+        return '| '+key+' | '+s.samples+' | '+s.medianMs+' ms | '+s.p95Ms+' ms | '+s.maxMs+' ms |';
+      }).join('\n')+'\n\nTimings include matching, instantiation and validation, not browser rendering. No timing threshold is enforced.\n');
+  }
+}
+console.log('All commentary expansion, guide-state, composition and structural checks passed.');

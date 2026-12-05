@@ -30,7 +30,7 @@ For repeated use, we extract the following rule.
 \end{prooftree}
 \end{derivedrule}
 
-% proof-explorer-expansion: rule:containment; vars=a,b
+% proof-explorer-expansion: rule:containment; vars=a,b; fresh=x,y
 \begin{formalderivation}
 \begin{prooftree}
     \AxiomC{}
@@ -105,6 +105,7 @@ applications of Subclass Introduction and Universal Introduction:
 after the marked assumptions are discharged, neither variable may
 occur free in any remaining undischarged assumption.
 
+% proof-explorer-expansion: rule:transitivity-intro; vars=A,y,z; kind=scoped; discharge=n,m; eigen=y,z
 \begin{formalderivation}
 \begin{prooftree}
     \AxiomC{}
@@ -140,7 +141,7 @@ occur free in any remaining undischarged assumption.
 \end{prooftree}
 \end{derivedrule}
 
-% proof-explorer-expansion: rule:transitivity-elim; vars=A,y,z
+% proof-explorer-expansion: rule:transitivity-elim; vars=A,y,z; fresh=x
 \begin{formalderivation}
 \begin{prooftree}
     \AxiomC{\(\operatorname{Trans}(A)\)}
@@ -202,6 +203,7 @@ undischarged assumptions, so that both universal introductions are
 legitimate. Here the conjunctive assumption is discharged as a
 single assumption by implication introduction.
 
+% proof-explorer-expansion: rule:downward-closure-intro; vars=A,x,y; kind=scoped; discharge=n; eigen=x,y
 \begin{formalderivation}
 \begin{prooftree}
     \AxiomC{}
@@ -234,7 +236,7 @@ single assumption by implication introduction.
 \end{prooftree}
 \end{derivedrule}
 
-% proof-explorer-expansion: rule:downward-closure-elim; vars=A,x,y
+% proof-explorer-expansion: rule:downward-closure-elim; vars=A,x,y; fresh=u,v
 \begin{formalderivation}
 \begin{prooftree}
     \AxiomC{\(\operatorname{Down}(A)\)}

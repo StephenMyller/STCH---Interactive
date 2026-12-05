@@ -9,3 +9,4 @@
 09-tree-transformation.part.js
 10-explorer-expansion-interface.part.js
 11-standalone-links.part.js
+12-explorer-commentary.part.js

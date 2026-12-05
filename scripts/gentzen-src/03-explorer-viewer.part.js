@@ -138,12 +138,18 @@
     .pe-toolbar-mainline .proof-explorer-title { margin-right: 0; }
     .pe-current-result { font-size: .98rem; font-weight: 600; line-height: 1.3;
       overflow-wrap: anywhere; }
-    .pe-toolbar-actions { justify-content: space-between; }
-    .pe-toolbar-action-group { display: inline-flex; gap: .35rem; align-items: center; }
+    .pe-toolbar-actions { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+      gap: .7rem; }
+    .pe-toolbar-action-group { display: inline-flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
+    .pe-toolbar-expansion-group { justify-self: start; }
+    .pe-toolbar-navigation-group { justify-self: center; }
+    .pe-toolbar-dependency-group { justify-self: end; justify-content: flex-end; }
+    @media (max-width: 900px) {
+      .pe-toolbar-actions { display: flex; justify-content: space-between; }
+    }
     .pe-toolbar-status { min-height: 1.1em; font-size: .85rem; opacity: .75; }
     .pe-toolbar-status .proof-explorer-expansion-note,
     .pe-toolbar-status .proof-explorer-provenance { font-size: inherit; margin: 0; }
-    .pe-expanded-count { font-size: .78rem; opacity: .7; margin-left: .4rem; }
     .pe-workspace { display: flex; flex: 1 1 auto; min-height: 0; }
     .pe-workspace > .proof-explorer-viewport { flex: 1 1 auto; min-width: 0; }
     .pe-dependency-panel { box-sizing: border-box; width: 325px; min-width: 250px;
@@ -178,6 +184,22 @@
       background: #f8f9fa; color: #171717; box-shadow: 0 5px 14px #0003; }
     html[data-book-theme="dark"] .pe-dependency-help > p {
       background: #282d35; color: #f4f4f4; }
+    .pe-foundation-strip {
+      display: inline-flex; gap: .55rem; flex-wrap: wrap; align-items: baseline;
+      font-size: .79rem; font-weight: normal; margin-left: auto;
+      justify-content: flex-end;
+    }
+    .pe-foundation-strip .pe-foundation-prefix { opacity: .67; font-size: .73rem; }
+    .pe-foundation-strip .pe-foundation-symbol { opacity: .52; color: inherit; }
+    .pe-foundation-strip .pe-foundation-symbol.is-reserved { opacity: .36; }
+    .pe-foundation-strip .pe-foundation-symbol.is-used {
+      opacity: 1; color: #896622;
+    }
+    html[data-book-theme="dark"] .pe-foundation-strip .pe-foundation-symbol.is-used {
+      color: #d7bc77;
+    }
+    .pe-foundation-strip .pe-foundation-extension { font-size: .72rem; }
+    .pe-foundation-strip .pe-foundation-unknown { opacity: .7; }
     .pe-foundations { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
       margin: .6rem 0 .5rem; }
     .pe-foundation-axiom { border: 1px solid #8888; border-radius: .35rem;
@@ -211,6 +233,7 @@
   const originalPageURL = () => {
     const url = new URL(window.location.href);
     url.searchParams.delete(PARAM);
+    url.searchParams.delete('proof-guide');
     return url;
   };
 
@@ -326,6 +349,8 @@
     const paint = () => {
       stage.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
       paintLines();
+      // Optional commentary follows the screen-space position of the proof.
+      stage.dispatchEvent(new CustomEvent('stch:proof-view-changed', {bubbles:true}));
     };
     // Called after a proof is redrawn and its visible inference-line lengths
     // have been trimmed. Only positions are measured; nothing is reflowed.
@@ -354,6 +379,27 @@
     stage.proofExplorerPanBy = (dx, dy) => {
       x += dx;
       y += dy;
+      paint();
+    };
+    // Snapshots for explicit guide navigation; restore viewport only on
+    // request, not while the reader is freely exploring.
+    stage.proofExplorerGetView = () => ({x,y,scale});
+    stage.proofExplorerSetView = saved => {
+      if (!saved || ![saved.x,saved.y,saved.scale].every(Number.isFinite) || saved.scale<=0) return;
+      x=saved.x; y=saved.y; scale=saved.scale; paint();
+    };
+    stage.proofExplorerKeepVisible = () => {
+      const proof=stage.querySelector('.pe-tree');
+      if (!proof) return;
+      const v=viewport.getBoundingClientRect(), b=proof.getBoundingClientRect(), pad=20;
+      if (b.width<=v.width-2*pad) {
+        if (b.left<v.left+pad) x+=v.left+pad-b.left;
+        else if (b.right>v.right-pad) x+=v.right-pad-b.right;
+      }
+      if (b.height<=v.height-2*pad) {
+        if (b.top<v.top+pad) y+=v.top+pad-b.top;
+        else if (b.bottom>v.bottom-pad) y+=v.bottom-pad-b.bottom;
+      }
       paint();
     };
     // Expansion can alter the content width dramatically.  If the proof fits
@@ -436,6 +482,7 @@
       if (destination.origin === location.origin &&
           destination.pathname === location.pathname) {
         destination.searchParams.delete(PARAM);
+        destination.searchParams.delete('proof-guide');
         event.preventDefault();
         location.assign(destination.href);
       }

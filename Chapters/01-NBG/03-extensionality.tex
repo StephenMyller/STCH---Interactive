@@ -234,6 +234,7 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
     \RightLabel{1}
     \UnaryInfC{\(a\in A\)}
     %
+    \exploreranchor{mi-subclass-left}
     \RightLabel{\(\subseteq\)-E}
     \BinaryInfC{\(a\in B\)}
     \RightLabel{\(\to\)-I, 1}
@@ -245,6 +246,7 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
     \RightLabel{2}
     \UnaryInfC{\(a\in B\)}
     %
+    \exploreranchor{mi-subclass-right}
     \RightLabel{\(\subseteq\)-E}
     \BinaryInfC{\(a\in A\)}
     \RightLabel{\(\to\)-I, 2}
@@ -254,6 +256,7 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
     \BinaryInfC{\(a\in A\leftrightarrow a\in B\)}
     \RightLabel{\(\forall\)-I}
     \UnaryInfC{\(\forall x(x\in A\leftrightarrow x\in B)\)}
+    \exploreranchor{mi-extensionality}
     \RightLabel{\(\mathrm{Ext}\)}
     \UnaryInfC{\(A=B\)}
 \end{prooftree}
@@ -264,10 +267,66 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
 \begin{prooftree}
     \AxiomC{\(A\subseteq B\)}
     \AxiomC{\(B\subseteq A\)}
+    \exploreranchor{mi-root}
     \RightLabel{\(\mathrm{MI}\)}
     \BinaryInfC{\(A=B\)}
 \end{prooftree}
 \end{explorerderivation}
+
+\begin{explorercommentary}[guide]{mutual-inclusion}
+    \begin{explorerstep}[expand]{mi-root}{Mutual Inclusion}[below-tree]
+        Mutual inclusion is a familiar proof strategy in set theory:
+        to establish that two sets are identical, one shows that each
+        is a subset of the other. The argument naturally falls into
+        two parts.
+
+        You can zoom and move the tree around as you wish.
+        Click the highlighted \(\oplus\) beside MI to inspect its
+        justification in the Proof Explorer.
+    \end{explorerstep}
+
+    \begin{explorerstep}[expand]{mi-subclass-left}{Further expansion}[left-of-anchor]
+        Expanding MI reveals two symmetrical branches. To show that
+        \(A\) is a subset of \(B\), we ordinarily take an arbitrary
+        element of \(A\) and show that it belongs to \(B\).
+
+        Here the inclusions are already given, and each branch
+        makes use of one to pass from membership in one class to
+        membership in the other. This is Subclass Elimination,
+        labelled \(\subseteq\)-E. Like MI, it can be expanded.
+        Try the highlighted \(\oplus\).
+    \end{explorerstep}
+
+    \begin{explorerstep}[remaining]{subset-e-definition}{Further exploration}[previous]
+        In this branch, we have reached the definition of
+        subclasshood and elementary rules of predicate logic.
+        The other branch makes use of exactly the same reasoning,
+        with the roles of the two classes interchanged.
+
+        Click the remaining highlighted \(\oplus\).
+    \end{explorerstep}
+
+    \begin{explorerstep}[dependencies]{subset-e-definition:2}{Deductive dependencies}
+        The dependency hierarchy shows which earlier results
+        a proof draws upon, and what those results in turn
+        depend upon. Here the hierarchy is particularly simple:
+        the only non-logical axiom used is Extensionality.
+
+        The gold \(A_1\) in the toolbar records this dependence,
+        independently of how far the proof is expanded.
+        Click Dependencies to see the hierarchy.
+    \end{explorerstep}
+
+    \begin{explorerstep}[finish]{subset-e-definition:2}{Looking closer}
+        Throughout the book, you can investigate proofs in much
+        the same way: reason at whatever level of detail is
+        comfortable, and look a little closer whenever you wish.
+
+        Some of the more involved proofs in the book may also
+        be accompanied by commentary, accessible through the
+        Commentary button.
+    \end{explorerstep}
+\end{explorercommentary}
 
 Unlike the derived subclass rules introduced earlier, Mutual Inclusion (\(\mathrm{MI}\)) depends on a non-logical axiom: Extensionality.
 

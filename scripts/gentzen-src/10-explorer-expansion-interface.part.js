@@ -8,6 +8,28 @@
     return null;
   }
 
+  // A history transition is pure data. The renderer either accepts the
+  // next state or the UI reinstalls its previous snapshot.
+  function proofHistoryTransition(previous,next,{revert=false,origin=null,resetOrigins=false,saved=null}={}){
+    if(typeof next!=='string')throw Error('Missing proof state');
+    const history=previous.history.slice();
+    const origins=previous.origins.slice();
+    const originSnapshots=previous.originSnapshots.map(s=>s.slice());
+    if(history.length!==originSnapshots.length)throw Error('Inconsistent proof history');
+    if(revert){
+      if(!history.length||history.at(-1)!==next)throw Error('Undo target does not match proof history');
+      history.pop();
+      origins.splice(0,origins.length,...originSnapshots.pop());
+    }else{
+      history.push(previous.source);
+      originSnapshots.push(origins.slice());
+      if(saved)origins.splice(0,origins.length,...saved.origins);
+      else if(resetOrigins)origins.splice(0);
+      else origins.push(origin);
+    }
+    return {source:next,history,origins,originSnapshots};
+  }
+
   function initialize(stage, item, rules, propositions, dependencies = {}, registryIssue = '') {
     const texEngine = window.MathJax;
     if (typeof texEngine?.tex2svgPromise !== 'function') {
@@ -16,6 +38,7 @@
     const toolbar = document.querySelector('.proof-explorer-toolbar');
     if (!toolbar) return;
     const fit = toolbar.querySelector('button[aria-label="Fit proof to window"]');
+    const initializationStart=performance.now();
     let output = item.typesetRoot;
     let source = item.math;
     const initialSource = source; // Immutable: the mathematical dependency view is not expansion-dependent.
@@ -24,6 +47,7 @@
     const originSnapshots = []; // allow undoing Contract All and bulk operations exactly
     let busy = false;
     let bulkBusy = false;
+    let hasRendered = false;
 
     const undo = document.createElement('button');
     undo.type = 'button';
@@ -49,8 +73,7 @@
     const contractAll = makeButton('Contract all rules', 'Contract all');
     const depsToggle = makeButton('Toggle theorem dependencies', 'Dependencies');
     depsToggle.setAttribute('aria-expanded', 'false');
-    const count = document.createElement('span');
-    count.className = 'pe-expanded-count';
+
 
     // Display the *authored result*, not the last proposition unfolded inside
     // its proof.  The source marker survives moving to the sidebar and swapping
@@ -78,7 +101,7 @@
       const ruleId = ids.find(id => id.startsWith('rule:'));
       if (ruleId) {
         const registered = rules.find(rule => rule.id === ruleId);
-        const name = registered?.label?.replace(/\\\(|\\\)/g, '').trim() ||
+        const name = registered?.label?.trim() ||
           ruleId.slice('rule:'.length).replace(/-/g, ' ');
         return 'Derived Rule — ' + name;
       }
@@ -88,7 +111,7 @@
     const head = document.createElement('div'); head.className = 'pe-toolbar-head';
     const title = document.createElement('div'); title.className = 'pe-toolbar-title-block';
     const mainline = document.createElement('div'); mainline.className = 'pe-toolbar-mainline';
-    if (heading) mainline.append(heading, count);
+    if (heading) mainline.append(heading);
     title.append(mainline);
     const resultName = currentResultName();
     if (resultName) {
@@ -106,8 +129,12 @@
     if (minus) navigationGroup.append(minus);
     if (plus) navigationGroup.append(plus);
     if (fit) navigationGroup.append(fit);
-    navigationGroup.append(depsToggle);
-    actions.append(expansionGroup, navigationGroup);
+    expansionGroup.classList.add('pe-toolbar-expansion-group');
+    navigationGroup.classList.add('pe-toolbar-navigation-group');
+    const dependencyGroup=document.createElement('div');
+    dependencyGroup.className='pe-toolbar-action-group pe-toolbar-dependency-group';
+    dependencyGroup.append(depsToggle);
+    actions.append(expansionGroup, navigationGroup, dependencyGroup);
     const statusRow = document.createElement('div'); statusRow.className = 'pe-toolbar-status';
     statusRow.append(hint, provenance);
     toolbar.replaceChildren(head, actions, statusRow);
@@ -282,6 +309,77 @@
         reference || title || node.id;
     }
 
+    // Compact catalogue of indexed axioms. The active set comes only from
+    // the immutable authored dependency trace, never the displayed expansion.
+    function renderFoundationStrip() {
+      const strip = document.createElement('span');
+      strip.className = 'pe-foundation-strip';
+      strip.setAttribute('role','group');
+      strip.setAttribute('aria-label','Foundations used by the authored proof');
+      const prefix=document.createElement('span');
+      prefix.className='pe-foundation-prefix';
+      prefix.textContent='Foundations:';
+      strip.append(prefix);
+      const used=new Set(dependencyTrace.foundations.map(node=>node.number));
+      // Provisional visual slots, not a declaration of the final axiom count.
+      // Real indexed axioms always take precedence and extend the strip.
+      const provisionalSlots=Array.from({length:8},(_,i)=>String(i+1));
+      const numbers=[...new Set([...provisionalSlots,...Object.keys(axiomLookup),
+        ...dependencyTrace.foundations.map(node=>String(node.number).replace(/^A/,''))])]
+        .filter(n=>/^\d+$/.test(n)).sort((a,b)=>Number(a)-Number(b));
+      const complete=dependencyTrace.problems.length===0;
+      for (const number of numbers) {
+        const node=dependencyRecord('axiom:number:'+number);
+        const symbol=document.createElement('span');
+        const active=used.has('A'+number);
+        symbol.className='pe-foundation-symbol'+(active?' is-used':'');
+        symbol.textContent=dependencyReference(node);
+        const reserved=!axiomLookup[number]&&!active;
+        if(reserved) symbol.classList.add('is-reserved');
+        symbol.title=reserved?dependencyReference(node)+' — provisional slot; not yet introduced':
+          dependencyDisplayName(node)+' — '+(active?'used by this proof':
+            complete?'not used by this proof':'not established by the partial trace');
+        symbol.setAttribute('aria-label',symbol.title);
+        strip.append(symbol);
+      }
+      for (const extension of dependencyTrace.extensions) {
+        const symbol=document.createElement('span');
+        symbol.className='pe-foundation-symbol pe-foundation-extension is-used';
+        symbol.textContent=extension.id==='extension:class-builder'?'CB':dependencyReference(extension)||extension.title;
+        symbol.title=dependencyDisplayName(extension)+' — admitted defining principle used by this proof';
+        symbol.setAttribute('aria-label',symbol.title);
+        strip.append(symbol);
+      }
+      if (!complete) {
+        const warning=document.createElement('span');
+        warning.className='pe-foundation-unknown';
+        warning.textContent='?';
+        warning.title='Partial dependency trace; see Dependencies for unresolved paths';
+        strip.append(warning);
+      }
+      statusRow.append(strip);
+    }
+    renderFoundationStrip();
+    typesetExplorerText(title.querySelector('.pe-current-result'));
+
+    function typesetExplorerText(element) {
+      if(!element||!/\\\(|\\\[|\$/.test(element.textContent||''))return;
+      // Use the very same mixed-mode parser as inference labels. This also
+      // handles dollar-delimited math if the page's MathJax scan does not.
+      // Defer until the per-proof math cache has been initialized.
+      Promise.resolve().then(async()=>{
+        const walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);
+        const nodes=[];let node;
+        while((node=walker.nextNode())){
+          if(/\\\(|\\\[|\$/.test(node.nodeValue||''))nodes.push(node);
+        }
+        for(const node of nodes){
+          const original=node.nodeValue;
+          const rendered=await proofLabel(original);
+          if(node.isConnected&&node.nodeValue===original)node.replaceWith(rendered);
+        }
+      }).catch(error=>console.warn('Proof Explorer label typesetting:',error));
+    }
     function dependencyLink(node, text) {
       if (!node.url) return document.createTextNode(text);
       const link = document.createElement('a');
@@ -383,7 +481,7 @@
       sidebar.replaceChildren();
       const header = document.createElement('div');
       header.className = 'pe-dependency-heading';
-      const title = document.createElement('h2'); title.textContent = 'Proof Foundations';
+      const title = document.createElement('h2'); title.textContent = 'Dependency Hierarchy';
       const help = document.createElement('details');
       help.className = 'pe-dependency-help';
       const helpToggle = document.createElement('summary');
@@ -401,31 +499,6 @@
         'to their prose justifications; particular instances may need separate indexing.';
       help.append(helpToggle, explanation);
       header.append(title, help); sidebar.append(header);
-      const summary = document.createElement('div');
-      summary.className = 'pe-foundations';
-      for (const axiom of dependencyTrace.foundations) {
-        const chip = document.createElement('span');
-        chip.className = 'pe-foundation-axiom';
-        chip.append(dependencyLink(axiom, dependencyDisplayName(axiom)));
-        chip.title = axiom.title || dependencyReference(axiom);
-        summary.append(chip);
-      }
-      for (const extension of dependencyTrace.extensions) {
-        const chip = document.createElement('span');
-        // Reuse existing foundation-chip styles; retain a distinct class for
-        // readers and future CSS without implying an NBG axiom.
-        chip.className = 'pe-foundation-axiom pe-foundation-extension';
-        chip.append(dependencyLink(extension, dependencyDisplayName(extension)));
-        chip.title = extension.description || extension.title;
-        summary.append(chip);
-      }
-      if (!dependencyTrace.foundations.length && !dependencyTrace.extensions.length) {
-        const empty = document.createElement('p');
-        empty.className = 'pe-dependency-empty';
-        empty.textContent = 'No axioms or defining principles identified in the indexed dependency paths.';
-        summary.append(empty);
-      }
-      sidebar.append(summary);
       if (dependencyTrace.problems.length) {
         const coverage = document.createElement('p');
         coverage.className = 'pe-dependency-coverage';
@@ -433,9 +506,6 @@
           ' unresolved ' + (dependencyTrace.problems.length === 1 ? 'path' : 'paths');
         sidebar.append(coverage);
       }
-      const hierarchyTitle = document.createElement('h3');
-      hierarchyTitle.textContent = 'Dependency Hierarchy';
-      sidebar.append(hierarchyTitle);
       const list = document.createElement('ul'); list.className = 'pe-dependency-tree';
       visibleDependencies(dependencyRoots).forEach(id => list.append(renderDependencyBranch(id)));
       if (list.children.length) sidebar.append(list);
@@ -459,12 +529,19 @@
         details.append(list); sidebar.append(details);
       }
     }
-    renderDependencies();
+    // The foundation trace is needed immediately, but the complete hierarchy
+    // need not be materialized until the reader opens the dependency panel.
+    let dependencyPanelReady=false;
     depsToggle.addEventListener('click', () => {
+      if(!dependencyPanelReady){
+        renderDependencies();
+        typesetExplorerText(sidebar);
+        dependencyPanelReady=true;
+      }
       sidebar.hidden = !sidebar.hidden;
       depsToggle.setAttribute('aria-expanded', String(!sidebar.hidden));
       // The proof should stay at its existing scale and may be panned as usual.
-      stage.proofExplorerCenterIfFits?.();
+      stage.proofExplorerKeepVisible?.();
       stage.proofExplorerSyncLines?.();
     });
 
@@ -489,9 +566,9 @@
     // formula.  MathJax bussproofs can overlap branches with deep descendants.
     const fragmentCache = new Map();
     function parseLayoutTree(tex) {
-      const nodes = []; let label = '', leftLabel = '', line = 'solid';
+      const nodes = []; let label = '', leftLabel = '', line = 'solid', anchor = '';
       const arity = {UnaryInfC:1,BinaryInfC:2,TrinaryInfC:3,QuaternaryInfC:4,QuinaryInfC:5};
-      const commands = /\\(AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC|RightLabel|RL|LeftLabel|LL|noLine|dashedLine|solidLine|singleLine|alwaysNoLine|alwaysDashedLine|alwaysSolidLine|alwaysSingleLine)\b/g;
+      const commands = /\\(exploreranchor|AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC|RightLabel|RL|LeftLabel|LL|noLine|dashedLine|solidLine|singleLine|alwaysNoLine|alwaysDashedLine|alwaysSolidLine|alwaysSingleLine)\b/g;
       let m;
       while ((m = commands.exec(tex))) {
         const name = m[1];
@@ -501,15 +578,20 @@
         const arg = braced(tex,commands.lastIndex);
         if (!arg) throw new Error('Malformed proof-tree argument: '+name);
         commands.lastIndex=arg.end;
+        if (name==='exploreranchor') {
+          const candidate=arg.content.trim();
+          anchor=/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(candidate)?candidate:'';
+          continue;
+        }
         if (name==='RightLabel'||name==='RL') {label=arg.content;continue;}
         if (name==='LeftLabel'||name==='LL') {leftLabel=arg.content;continue;}
         if (name==='AxiomC') {
-          nodes.push({formula:arg.content,children:[],leaf:true});label=leftLabel='';continue;
+          nodes.push({formula:arg.content,children:[],leaf:true,anchor});label=leftLabel=anchor='';continue;
         }
         const n=arity[name];
         if (!n||nodes.length<n) throw new Error('Disconnected or malformed proof tree');
         nodes.push({formula:arg.content,children:nodes.splice(-n,n),leaf:false,
-                    label,leftLabel,line});label=leftLabel='';line='solid';
+                    label,leftLabel,line,anchor});label=leftLabel=anchor='';line='solid';
       }
       if (nodes.length!==1) throw new Error('Malformed proof tree: '+nodes.length+' roots');
       return nodes[0];
@@ -597,6 +679,7 @@
     async function proofBranch(node) {
       const container=document.createElement('span');
       container.className='pe-node'+(node.leaf?' pe-leaf':'');
+      if (node.anchor) container.dataset.peAnchor=node.anchor;
       if (node.children.length) {
         const premises=document.createElement('span');premises.className='pe-premises';
         for (const child of node.children) premises.append(await proofBranch(child));
@@ -727,8 +810,11 @@
       }
     }
 
-    async function render() {
+    async function render(savedView = null) {
+      const firstRender=!hasRendered;
+      const renderStart=performance.now();
       const prepared = markExpandableRules(source, rules, propositions);
+      const discoveryDone=performance.now();
       let replacement;
       try {
         replacement = await drawProof(prepared.tex);
@@ -737,9 +823,25 @@
         console.warn('Proof Explorer: full-subtree layout unavailable; using MathJax', layoutError);
         replacement = await texEngine.tex2svgPromise(prepared.tex, {display: true});
       }
+      const drawDone=performance.now();
+      const lineLayer = viewport?.querySelector('.pe-inference-lines');
+      // Opening the Explorer is not a transition between two proof states.
+      // Show its first interactive tree immediately; retain fades on expansion.
+      const animate = !firstRender && !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+        typeof output.animate === 'function' && typeof replacement.animate === 'function';
+      let outgoing = [];
+      if (animate) {
+        stage.dispatchEvent(new CustomEvent('stch:proof-will-render', {bubbles:true}));
+        outgoing = [output, lineLayer].filter(el=>typeof el?.animate === 'function')
+          .map(el=>el.animate([{opacity:1},{opacity:.45}], {
+            duration:150,easing:'ease-in-out',fill:'forwards'}));
+        await Promise.allSettled(outgoing.map(animation=>animation.finished));
+      }
       const oldBox = output.getBoundingClientRect();
       output.replaceWith(replacement);
       output = replacement;
+      // The line layer is reused, so remove the old fade before redrawing it.
+      outgoing.forEach(animation=>animation.cancel());
       if (replacement.classList.contains('pe-tree')) trimInferenceLines(replacement);
       // Update viewport-level inference strokes from their freshly trimmed geometry.
       // The SVG stays outside the scaled stage throughout all zoom and pan events.
@@ -751,12 +853,17 @@
           oldBox.bottom - newBox.bottom
         );
       }
-      stage.proofExplorerCenterIfFits?.();
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
-          typeof replacement.animate === 'function') {
-        replacement.animate([{opacity: .15}, {opacity: 1}],
-          {duration: 200, easing: 'ease-out'});
-      }
+      if (savedView) stage.proofExplorerSetView?.(savedView);
+      else if (!hasRendered) stage.proofExplorerCenterIfFits?.();
+      else stage.proofExplorerKeepVisible?.();
+      hasRendered=true;
+      // The screen-space inference strokes and formulas fade together.
+      // Pan and zoom remain immediate; only actual proof redraws blend.
+      const incoming = animate
+        ? [replacement, lineLayer].filter(el=>typeof el?.animate === 'function')
+            .map(el=>el.animate([{opacity:.45},{opacity:1}], {
+              duration:250,easing:'ease-in-out'}))
+        : [];
       hint.textContent = registryIssue || (prepared.hits.length
         ? `Click ⊕ beside a derived rule or proposition to expand (${prepared.hits.length} available).`
         : history.length ? 'No further registered expansions in this tree.'
@@ -764,41 +871,92 @@
       undo.disabled = history.length === 0;
       expandAll.disabled = prepared.hits.length === 0;
       contractAll.disabled = source === initialSource;
-      count.textContent = `${history.length} action${history.length === 1 ? '' : 's'}`;
+      stage.dataset.peHistoryDepth=String(history.length);
+      if(firstRender){
+        const ready=performance.now();
+        stage.dataset.peReadyMs=ready.toFixed(2);
+        stage.dataset.peInitializeMs=(ready-initializationStart).toFixed(2);
+        stage.dataset.peDiscoveryMs=(discoveryDone-renderStart).toFixed(2);
+        stage.dataset.peDrawMs=(drawDone-discoveryDone).toFixed(2);
+        stage.dataset.peLayoutMs=(ready-drawDone).toFixed(2);
+      }
       showProvenance();
+      // Optional presentation modules may observe a successful redraw.
+      // No commentary metadata participates in the mathematical expansion.
+      stage.dispatchEvent(new CustomEvent('stch:proof-rendered', {bubbles:true}));
+      await Promise.allSettled(incoming.map(animation=>animation.finished));
     }
 
-    async function change(next, revert = false, origin = null, resetOrigins = false) {
+    function snapshotHistory(){
+      return {source,history:history.slice(),origins:origins.slice(),
+        originSnapshots:originSnapshots.map(s=>s.slice())};
+    }
+    function installHistory(state){
+      source=state.source;
+      history.splice(0,history.length,...state.history);
+      origins.splice(0,origins.length,...state.origins);
+      originSnapshots.splice(0,originSnapshots.length,...state.originSnapshots);
+    }
+
+    async function change(next, revert = false, origin = null, resetOrigins = false, saved = null) {
       if (busy) return;
       busy = true;
-      const before = source;
-      const previousHistory = history.slice();
-      const previousOrigins = origins.slice();
-      const previousOriginSnapshots = originSnapshots.map(snapshot => snapshot.slice());
-      source = next;
-      if (revert) {
-        history.pop();
-        origins.splice(0, origins.length, ...(originSnapshots.pop() || []));
-      } else {
-        history.push(before);
-        originSnapshots.push(previousOrigins);
-        if (resetOrigins) origins.splice(0);
-        else origins.push(origin);
-      }
+      const previous=snapshotHistory();
+      const previousOutput=output;
+      const previousView=stage.proofExplorerGetView?.();
+      const previousRendered=hasRendered;
       try {
-        await render();
+        const proposed=proofHistoryTransition(previous,next,{revert,origin,resetOrigins,saved});
+        installHistory(proposed);
+        await render(saved?.view);
       } catch (error) {
-        source = before;
-        history.splice(0, history.length, ...previousHistory);
-        origins.splice(0, origins.length, ...previousOrigins);
-        originSnapshots.splice(0, originSnapshots.length, ...previousOriginSnapshots);
-        undo.disabled = history.length === 0;
+        installHistory(previous);
+        hasRendered=previousRendered;
+        // A post-swap layout failure must not leave the displayed tree
+        // ahead of its source/history. The old node is retained until the
+        // transaction commits; restore that exact DOM rather than guessing
+        // at a second mathematical transformation.
+        try{
+          if(output!==previousOutput && stage.contains(output)){
+            output.replaceWith(previousOutput);
+            output=previousOutput;
+          }
+          for(const el of [output,viewport?.querySelector('.pe-inference-lines')]){
+            el?.getAnimations?.().forEach(animation=>animation.cancel());
+          }
+          stage.proofExplorerSetView?.(previousView);
+          stage.proofExplorerSyncLines?.();
+          stage.dataset.peHistoryDepth=String(history.length);
+          showProvenance();
+          stage.dispatchEvent(new CustomEvent('stch:proof-rendered',{bubbles:true}));
+        }catch(rollbackError){
+          console.error('Proof Explorer layout rollback:',rollbackError);
+        }
+        undo.disabled=history.length===0;
+        contractAll.disabled=source===initialSource;
+        expandAll.disabled=allApplications(source,rules,propositions).length===0;
         hint.textContent = 'Could not redraw the tree; original kept.';
         console.error('Proof Explorer expansion:', error);
       } finally {
         busy = false;
       }
     }
+
+    // Only the optional guide controller captures/restores these snapshots.
+    // Restoration is an ordinary undoable history action. No synthetic rule
+    // expansion or dependency calculation is performed by commentary.
+    stage.proofExplorerCaptureGuideState = () => ({
+      source, origins: origins.slice(), view:stage.proofExplorerGetView?.()
+    });
+    stage.proofExplorerRestoreGuideState = async saved => {
+      if (busy || bulkBusy || !saved || typeof saved.source!=='string') return false;
+      if (saved.source===source) {
+        stage.proofExplorerSetView?.(saved.view);
+        return true;
+      }
+      await change(saved.source,false,null,false,saved);
+      return source===saved.source;
+    };
 
     // Expand All is recursive: newly revealed rules are eligible immediately.
     // Commit as ONE history action and redraw only when the batch finishes.
@@ -819,7 +977,7 @@
           let replacement = null;
           for (const candidate of candidates.slice().reverse()) {
             try {
-              const proposed = expandWithForwarding(next, candidate.id, rules, propositions);
+              const proposed = expandMatchedWithForwarding(next, candidate, rules, propositions);
               if (proposed && proposed.source !== next) {
                 replacement = proposed; break;
               }
@@ -930,7 +1088,7 @@
     let data = {rules: {}, propositions: {}, dependencies: {}};
     let registryIssue = '';
     try {
-      const response = await fetch(url, {cache: 'no-store'});
+      const response = await fetch(url, {cache: 'no-cache'});
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const candidate = await response.json();
       if (candidate.version !== 7 || !candidate.rules || !candidate.propositions) {
