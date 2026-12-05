@@ -126,6 +126,7 @@ def exercise_landing(page, base, mi_page, shots, tag):
     start = page.get_by_role("link", name="Begin with the foundations of NBG")
     assert start.count() == 1
     assert start.get_attribute("href").startswith("Foundations-NBG.html")
+    expect(page.locator(".book-landing-prerequisites a")).to_have_attribute("href", re.compile(r"Technical-Appendix\.html"))
     about = page.get_by_role("link", name="Read about the project")
     href = about.get_attribute("href")
     assert href and not href.startswith("#"), "About must be a separate HTML page"
@@ -150,6 +151,13 @@ def exercise_commentary_drag(page):
     handle = grip.bounding_box()
     assert start and handle
     proof = page.locator(".proof-explorer-stage .pe-tree")
+    # Even before a manual override, the camera must not shove the card.
+    page.get_by_role("button", name="Zoom in").click()
+    settled(page)
+    untouched = panel.bounding_box()
+    assert untouched and abs(untouched["x"] - start["x"]) < 2 and abs(untouched["y"] - start["y"]) < 2, "Zoom displaced the automatic card"
+    page.get_by_role("button", name="Zoom out").click()
+    settled(page)
     tree_before = proof.bounding_box()
     # Use the actual pointer events; verify both the new card position and
     # independence from proof movement.

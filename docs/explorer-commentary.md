@@ -131,4 +131,6 @@ manual positions are kept per note and clamped to the available viewport.
 Double-click the grip or focus it and press Home to restore automatic
 placement; arrow keys move the card by 16 pixels. Docked cards on narrow
 screens and the concluding note within the dependency panel stay in their
-normal layout. The authored placement remains the default.
+normal layout. The authored placement remains the default on each new note and is
+reconsidered on viewport resizing. Ordinary proof-camera movements do not
+push a floating note, even before the reader has moved it manually.

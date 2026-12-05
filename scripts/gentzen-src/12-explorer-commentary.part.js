@@ -425,7 +425,7 @@
       if(grip.hasPointerCapture(pointerId))grip.releasePointerCapture(pointerId);
     }
     function restoreAutomaticPlacement(){
-      stopDrag();manualPositions.delete(index);
+      stopDrag();manualPositions.delete(index);placements.delete(index);
       position(true,true);
     }
     function cancelFade() {
@@ -457,7 +457,8 @@
         reveal();
       });
     }
-    stage.addEventListener('stch:proof-view-changed', () => schedulePosition());
+    // Camera movements must not push an already positioned note around.
+    // Note transitions and viewport resize still run authored placement.
     // The old note disappears with the old proof. The new note is revealed
     // only after it has been positioned, avoiding a visible spatial jump.
     stage.addEventListener('stch:proof-will-render', () => {
