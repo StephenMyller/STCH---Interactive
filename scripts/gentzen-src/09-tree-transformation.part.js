@@ -353,7 +353,8 @@ ${equivSecond}
           if(!witness)throw Error('Unbound builder-law formula argument');
           const body=instantiateBuilderBody(data.body,data.binder,witness);
           if(body===null)throw Error('Unsafe builder-law substitution');
-          return ' '+body+' ';
+          // Preserve grouping of formula-valued substitution slots.
+          return ' ('+body+') ';
         }
         return substitutions[whole]||whole;
       });

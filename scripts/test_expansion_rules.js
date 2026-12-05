@@ -238,6 +238,21 @@ assert(cbChain.includes('def:class-builder-specification-principle'),'Recursive 
 assert(!/\\varphi|\\xi|\\leftrightarrow[a-z]|\\land[a-z]/.test(cbChain),'Uninstantiated formula or fused TeX control word');
 console.log('PASS recursive CB membership-law and restricted-specification chain');
 
+
+const compoundSource='\\AxiomC{\\(\\Set(a)\\)}\n'+
+  '\\AxiomC{\\(a\\in A\\land a=a\\)}\n'+
+  '\\RightLabel{CB$\\in$-I}\n'+
+  '\\BinaryInfC{\\(a\\in\\{x\\mid(x\\in A\\land x=x)\\}\\)}';
+let compoundChain=compoundSource;
+for(const id of ['rule:class-builder-membership-intro','prop:class-builder-membership-law','prop:class-builder-restricted-membership-specification']){
+  const hit=out.allApplications(compoundChain,rules,props).find(h=>(h.proposition?.id||h.rule.id)===id);
+  assert(hit,'Missing compound builder-law expansion '+id);
+  compoundChain=out.expandWithForwarding(compoundChain,hit.id,rules,props).source;
+}
+assert(/\\Set\([a-z]\)\\land\s*\(/.test(compoundChain),'Compound defining condition lost its grouping');
+assert(compoundChain.includes('def:class-builder-specification-principle'),'Compound builder chain lost its actual justification');
+console.log('PASS compound defining condition in recursive builder-law chain');
+
 console.log('RULE COVERAGE: '+rules.length+' entries, '+tested+' successful fixtures');
 if(failures.length){
   failures.forEach(f=>console.error('FAIL '+f));
