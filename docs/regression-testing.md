@@ -181,3 +181,16 @@ Derived-rule placement also recognizes ordinary explanatory paragraphs
 between the rule and its formal justification, stopping at section boundaries
 or earlier sidebar derivations. Automatic placements are recomputed from
 absolute anchors when the page reflows, including after Home's CSS loads.
+
+### Minimal derivation controls
+
+Formal derivations use a small, unboxed inference-tree symbol instead of a
+separate text-button row. When a theorem or rule is associated with a
+sidebar derivation, the symbol is placed at the right of that statement's
+existing heading. Otherwise it is placed in the associated proof/prose
+paragraph (with a standalone fallback only if no suitable host exists).
+The symbol retains a Show/Hide accessible name, a tooltip and aria-expanded;
+its active state replaces the old grey proof highlight. Homepage placement
+is deliberately centered on the explanatory passage. The established
+vertical alignment modes and offsets remain available. Standalone full
+Explorer links and illustration/note controls are unchanged.
