@@ -122,14 +122,38 @@ def exercise_landing(page, base, mi_page, shots, tag):
     expect(page.locator("html")).to_have_class(re.compile("book-landing"))
     expect(page.locator(".book-landing-primary a")).to_be_visible(timeout=60000)
     expect(page.locator(".book-landing-prose")).to_have_count(0)
-    # Lwarp inserts a hidden seteqnumber MathJax container before the
-    # actual proof paragraph. Test the proof, not that bookkeeping node.
-    tree = page.locator(".book-landing-tree p mjx-container")
+    # The real contextual panel, rather than a static homepage illustration,
+    # opens by default and contains the existing authored tree.
+    panel = page.locator("#gentzen-panel")
+    expect(panel).to_have_attribute("aria-hidden", "false", timeout=60000)
+    tree = panel.locator('.formalderivation[data-landing-demo="true"] > p > mjx-container')
     expect(tree).to_have_count(1, timeout=60000)
     expect(tree).to_be_visible(timeout=60000)
     expect(tree.locator("svg")).to_be_visible(timeout=60000)
     box = tree.bounding_box()
     assert box and box["width"] > 100 and box["height"] > 60, box
+    if page.viewport_size["width"] >= 1360:
+        expect(page.locator(".book-landing-layout > #gentzen-panel")).to_have_count(1)
+        main = page.locator("main.bodycontainer").bounding_box()
+        side = panel.bounding_box()
+        assert main and side and side["x"] >= main["x"] + main["width"] - 2, (main, side)
+    else:
+        expect(page.locator(".book-landing-demo > #gentzen-panel")).to_have_count(1)
+        assert panel.evaluate("(p) => getComputedStyle(p).position") == "static"
+    # Both authentic controls operate on that same example.
+    trigger = page.locator(".book-landing-demo .derivation-trigger button")
+    expect(trigger).to_have_text("Hide formal derivation")
+    launch = panel.get_by_role("link", name="Open in Proof Explorer")
+    expect(launch).to_be_visible()
+    assert launch.get_attribute("href") == page.locator(".book-landing-primary a").evaluate("(a) => a.href")
+    panel.get_by_role("button", name="Close", exact=True).click()
+    expect(panel).to_have_attribute("aria-hidden", "true")
+    expect(tree).to_be_hidden()
+    expect(trigger).to_have_text("Show formal derivation")
+    trigger.click()
+    expect(panel).to_have_attribute("aria-hidden", "false")
+    expect(tree).to_be_visible()
+    page.evaluate("window.scrollTo(0, 0)")
     # The mathematical outline is open; the appendix is deliberately closed.
     for target, state in [("Foundations-NBG.html", "true"), ("Arithmetic.html", "true"), ("Technical-Appendix.html", "false")]:
         row = page.locator(f'nav.sidetoc a.tocsection[href^="{target}"]').locator("xpath=..")

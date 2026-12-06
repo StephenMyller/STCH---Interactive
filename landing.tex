@@ -41,21 +41,29 @@ the ideas behind the textbook.
 
 \begin{BlockClass}{book-landing-explorer}
 \begin{BlockClass}{book-landing-heading}
-The Proof Explorer
+The Gentzen Derivations
 \end{BlockClass}
 
+\begin{BlockClass}{book-landing-panel-explanation}
 Gentzen-style proof trees are a central part of the mathematical
-presentation. Derived inference rules and applications of earlier
-propositions give concrete form to the idea of mathematical
-modularity. In the interactive Proof Explorer, these modules can
-be unfolded one inference at a time to reveal their justifications.
-One can also investigate not merely which axioms a result follows
-from, but which axioms enter into the particular argument by which
-it has been established here.
+presentation. The ordinary mathematical argument is accompanied,
+where appropriate, by a formal derivation in a contextual side
+panel, such as the one displayed here. The panel can be opened or
+closed by means of the \emph{Show formal derivation} and
+\emph{Hide formal derivation} controls in the text. Illustrations
+and supplementary notes can be consulted in much the same way.
 
-\begin{BlockClass}{book-landing-tree}
-% A static illustration of the authored justification of Mutual Inclusion.
-% The guided demonstration begins with the compact rule and unfolds it.
+The derivation shown here establishes the identity of two classes
+from their mutual inclusion. It already draws on several modules
+of reasoning: for instance, the two applications of Subclass
+Elimination (\(\subseteq\)-E) are themselves abbreviations of
+more elementary inferences.
+\end{BlockClass}
+
+\begin{BlockClass}{book-landing-demo}
+% Demonstration of the actual contextual side panel. Its full Explorer
+% destination is the authored guided proof in the Extensionality section.
+\begin{formalderivation}
 \begin{prooftree}
     \AxiomC{\(A\subseteq B\)}
     \AxiomC{}
@@ -82,18 +90,28 @@ it has been established here.
     \RightLabel{\(\mathrm{Ext}\)}
     \UnaryInfC{\(A=B\)}
 \end{prooftree}
+\end{formalderivation}
 \end{BlockClass}
 
-\begin{BlockClass}{book-landing-tree-caption}
-A partially unfolded derivation: the two applications of Subclass
-Elimination can themselves be expanded.
+\begin{BlockClass}{book-landing-explorer-heading}
+The Proof Explorer
 \end{BlockClass}
+
+The contextual side panel presents a derivation at a fixed level
+of detail, alongside the prose. In the Proof Explorer, by contrast,
+one can unfold the modules of an argument interactively: derived
+rules and applications of earlier propositions can be expanded to
+reveal their internal logical structure. One can also investigate
+not merely which axioms a result follows from, but which axioms
+enter into the particular argument by which it has been established
+here.
 
 \begin{BlockClass}{book-landing-primary}
 \href{Axiom-Extensionality.html?proof-explorer=mutual-inclusion&proof-guide=1}{A Guided Introduction to the Proof Explorer}
 \end{BlockClass}
-The guided example illustrates how to move between levels of logical
-detail and examine the axioms used in a proof.
+The guided introduction begins with the compact inference whose
+justification is displayed in the side panel, and illustrates how
+to move between levels of logical detail.
 \end{BlockClass}
 
 \begin{BlockClass}{book-landing-reading}
@@ -102,19 +120,9 @@ detail and examine the axioms used in a proof.
 The Textbook
 \end{BlockClass}
 
-The mathematical prose can be read independently of its formal
-derivations. The \emph{Show formal derivation} controls in the text
-open a contextual side panel, where one can inspect a compact
-Gentzen derivation alongside the ordinary mathematical argument.
-The panel also accommodates illustrations and supplementary notes,
-accessible from links or controls in the text. Where a proof is
-available for further exploration, \emph{Open in Proof Explorer}
-opens it in a separate, interactive view.
-
 \href{Foundations-NBG.html}{Begin with the Foundations of NBG},
 or select a section from the table of contents.
 \end{BlockClass}
-
 \end{BlockClass}
 
 \begin{BlockClass}{book-landing-prerequisites}

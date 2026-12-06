@@ -518,6 +518,15 @@
       const show = Boolean(active && panel.classList.contains('is-open'));
       if (launch.hidden === show) launch.hidden = !show;
       if (!show) return;
+      // The homepage snippet illustrates an authored proof on another page.
+      // Route its ordinary panel launcher to the same guided entry as the
+      // manuscript link, rather than inventing a second Explorer proof.
+      if (active.dataset.landingDemo === 'true') {
+        const guide = document.querySelector('.book-landing-primary a[href]');
+        if (guide) launch.href = guide.href;
+        else launch.hidden = true;
+        return;
+      }
       const url = originalPageURL();
       url.searchParams.set(PARAM, String(proofs.indexOf(active) + 1));
       url.hash = '';

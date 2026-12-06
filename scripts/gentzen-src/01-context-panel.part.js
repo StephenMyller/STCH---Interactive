@@ -13,6 +13,13 @@ function setupGentzenPanels() {
   )];
   if (items.length === 0) return;
 
+  // Home demonstrates the actual panel with one opt-in authored derivation.
+  // Capture its identity before it is moved out of the manuscript.
+  const landingSlot = main.querySelector('.book-landing-demo');
+  const landingDemo = landingSlot?.querySelector('.formalderivation');
+  const landingExplanation = main.querySelector('.book-landing-panel-explanation');
+  if (landingDemo) landingDemo.dataset.landingDemo = 'true';
+
   // Save the original mathematical context BEFORE moving derivations into the
   // contextual side panel.  Later, the full-window Explorer can retrieve the
   // result's numbered reference and title from proof-rules.json, even when the
@@ -207,6 +214,7 @@ function setupGentzenPanels() {
       button.addEventListener('click', () => toggleItem(item, anchor));
     }
 
+    if (item === landingDemo && landingExplanation) anchor = landingExplanation;
     anchors.set(item, anchor || item);
     content.append(item);
     item.hidden = true;
@@ -216,6 +224,21 @@ function setupGentzenPanels() {
         img.addEventListener('load', alignWithContext);
       }
     }
+  }
+
+  if (landingDemo) {
+    // At desktop widths retain the regular third-column panel. On narrow
+    // screens move the same live panel into the demonstration, so opening
+    // it by default never obscures the introduction. Preserve open state.
+    const wide = window.matchMedia('(min-width: 1360px)');
+    const placeLandingPanel = () => {
+      const host = wide.matches ? shell : landingSlot;
+      if (panel.parentElement !== host) host.append(panel);
+      requestAnimationFrame(alignWithContext);
+    };
+    placeLandingPanel();
+    wide.addEventListener('change', placeLandingPanel);
+    toggleItem(landingDemo, anchors.get(landingDemo));
   }
 
   close.addEventListener('click', hidePanel);
