@@ -490,7 +490,13 @@ def exercise_guide(page, base, mi_page, shots, tag):
     scale = page.locator(".proof-explorer-stage").evaluate("(e)=>e.proofExplorerGetView().scale")
     assert abs(scale - 1.45) <= .02, f"Opening zoom reset: {scale}; final geometry: {geometry}"
     paragraphs=opening_panel.locator(".pe-commentary-step:not([hidden]) .pe-commentary-body p")
+    expect(paragraphs).to_have_count(2)
     expect(paragraphs.first).to_be_visible()
+    grip = opening_panel.get_by_role("button", name="Move commentary")
+    grip_box = grip.bounding_box()
+    first_text = paragraphs.first.bounding_box()
+    assert grip_box and first_text
+    assert first_text["y"] - grip_box["y"] - grip_box["height"] >= 12, (grip_box, first_text)
     for paragraph in paragraphs.all():
         assert paragraph.evaluate("(e)=>getComputedStyle(e).textAlign")=="justify"
         assert paragraph.evaluate("(e)=>parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)")>=1.6
