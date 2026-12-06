@@ -474,7 +474,8 @@ def exercise_guide(page, base, mi_page, shots, tag):
         const v=document.querySelector('.proof-explorer-viewport')?.getBoundingClientRect();
         return c&&t&&v&&Math.abs((c.left+c.right-t.left-t.right)/2)<=2 &&
           Math.abs((t.left+t.right-v.left-v.right)/2)<=2 &&
-          Math.abs(c.top-t.bottom-28)<=2 && c.bottom<=v.bottom-12;
+          Math.abs(c.top-t.bottom-28)<=2 && c.bottom<=v.bottom-12 &&
+          Math.abs(document.querySelector('.proof-explorer-stage').proofExplorerGetView().scale-1.45)<=.02;
     }""", timeout=10000)
     settled(page)
     opening_panel = page.locator(".pe-commentary-panel")
@@ -487,7 +488,7 @@ def exercise_guide(page, base, mi_page, shots, tag):
     assert abs(tree_box["x"]+tree_box["width"]/2-view_box["x"]-view_box["width"]/2)<=2, geometry
     assert abs(panel_box["y"]-tree_box["y"]-tree_box["height"]-28)<=2, geometry
     scale = page.locator(".proof-explorer-stage").evaluate("(e)=>e.proofExplorerGetView().scale")
-    assert scale >= 1.35, scale
+    assert abs(scale - 1.45) <= .02, f"Opening zoom reset: {scale}; final geometry: {geometry}"
     paragraphs=opening_panel.locator(".pe-commentary-step:not([hidden]) .pe-commentary-body p")
     expect(paragraphs.first).to_be_visible()
     for paragraph in paragraphs.all():

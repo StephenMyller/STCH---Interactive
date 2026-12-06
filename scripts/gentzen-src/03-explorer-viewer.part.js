@@ -488,7 +488,12 @@
       }
     });
 
-    requestAnimationFrame(fit);
+    // The basic viewer may start before or after the enhanced renderer.
+    // Once that renderer has installed its tree, its camera (including
+    // an optional guide's opening zoom) takes precedence over startup Fit.
+    requestAnimationFrame(() => {
+      if (!stage.querySelector('.pe-tree')) fit();
+    });
   }
 
   function initialize() {

@@ -284,6 +284,7 @@
     let displayedIndex = -1, pendingReveal = false, fade = null, navigation = 0;
     let suppressDependencyRefresh = false;
     let openingZoomPending = guided && new URLSearchParams(location.search).get('proof-guide')==='1';
+    let openingCameraSettled = false;
     const motion = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof panel.animate === 'function';
 
     const meta = notes.map((note, i) => {
@@ -386,18 +387,20 @@
       // Raise the initial guide zoom only once, after the actual proof and
       // note have been rendered. Fit the pair when space is constrained.
       if(openingZoomPending && index===0 && makeRoom){
-        openingZoomPending=false;
         const saved=stage.proofExplorerGetView?.();
         if(saved && typeof stage.proofExplorerSetView==='function'){
           const ratio=Math.min(1.45/saved.scale,(v.width-40)/p.width,
             (v.height-40-28-b.height)/p.height);
           if(Number.isFinite(ratio)&&ratio>0){
-            stage.proofExplorerSetView({...saved,scale:saved.scale*ratio});
-            p=tree.getBoundingClientRect();
-            // The first camera/layout change can coincide with toolbar
-            // wrapping or MathJax completing the note's inline formulas.
-            b=panel.getBoundingClientRect();
-            v=viewport.getBoundingClientRect();
+            if(Math.abs(ratio-1)>.0001){
+              stage.proofExplorerSetView({...saved,scale:saved.scale*ratio});
+              p=tree.getBoundingClientRect();
+              b=panel.getBoundingClientRect();
+              v=viewport.getBoundingClientRect();
+            }
+            // Keep the opening request until the post-mount layout pass.
+            // A premature fit or measurement must not consume it.
+            if(openingCameraSettled) openingZoomPending=false;
           }
         }
       }
@@ -518,7 +521,13 @@
           !panel.classList.contains('pe-commentary-docked');
         allowUndock = false;
         recomposeOpening = false;
+        if(recompose && openingZoomPending) openingCameraSettled=true;
         position(reconsider,recompose);
+        // Keep Back's snapshot consistent with the final opening camera.
+        if(recompose && visited.has(index)){
+          const saved=stage.proofExplorerCaptureGuideState?.();
+          if(saved) visited.set(index,saved);
+        }
         reveal();
       });
     }
@@ -730,11 +739,20 @@
       if (guided && !panel.hidden && !suppressDependencyRefresh) refresh(true);
     });
     if (new URLSearchParams(location.search).get('proof-guide') === '1') {
-      toolbar.querySelector('button[aria-label="Fit proof to window"]')?.click();
+      // The enhanced renderer has already positioned the tree. Do not
+      // simulate a user Fit click here: the opening guide owns this camera.
       setOpen(true);
       // Re-evaluate the opening after the first browser layout, before
       // relying on its measured note and canvas dimensions.
       schedulePosition(false,true);
+    }
+    // A real user camera interaction always takes precedence over a
+    // pending automatic opening zoom, including during startup.
+    const relinquishOpeningZoom=()=>{ openingZoomPending=false; };
+    viewport.addEventListener('wheel',relinquishOpeningZoom,{capture:true,passive:true});
+    viewport.addEventListener('pointerdown',relinquishOpeningZoom,{capture:true});
+    for(const name of ['Zoom in','Zoom out','Fit proof to window']){
+      toolbar.querySelector('button[aria-label="'+name+'"]')?.addEventListener('click',relinquishOpeningZoom,true);
     }
     return {refresh};
   }
