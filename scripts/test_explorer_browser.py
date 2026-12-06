@@ -120,7 +120,7 @@ def screenshot(page, directory, label):
 def exercise_landing(page, base, mi_page, shots, tag):
     page.goto(base + "/index.html", wait_until="domcontentloaded")
     expect(page.locator("html")).to_have_class(re.compile("book-landing"))
-    expect(page.locator(".book-landing-primary a")).to_be_visible(timeout=60000)
+    expect(page.locator(".book-landing-primary")).to_have_count(0)
     expect(page.locator(".book-landing-prose")).to_have_count(0)
     # The real contextual panel, rather than a static homepage illustration,
     # opens by default and contains the existing authored tree.
@@ -170,7 +170,19 @@ def exercise_landing(page, base, mi_page, shots, tag):
     }""")
     if ink["width"] + 12 < ink["areaWidth"]:
         assert abs(ink["offset"]) <= 5, ink
-    assert launch.get_attribute("href") == page.locator(".book-landing-primary a").evaluate("(a) => a.href")
+    from urllib.parse import urlparse, parse_qs
+    guide_url = urlparse(launch.get_attribute("href"))
+    assert guide_url.path.endswith("/" + mi_page), guide_url
+    assert parse_qs(guide_url.query) == {"proof-explorer": ["mutual-inclusion"], "proof-guide": ["1"]}
+    settled(page)
+    if page.viewport_size["width"] >= 1360:
+        card = panel.locator(".gentzen-context-card:not([hidden])")
+        explanation = page.locator(".book-landing-panel-explanation")
+        def center_error():
+            a, b = card.bounding_box(), explanation.bounding_box()
+            assert a and b
+            return abs(a["y"] + a["height"]/2 - b["y"] - b["height"]/2)
+        assert center_error() <= 4, center_error()
     panel.get_by_role("button", name="Close", exact=True).click()
     expect(panel).to_have_attribute("aria-hidden", "true")
     expect(tree).to_be_hidden()
@@ -178,6 +190,9 @@ def exercise_landing(page, base, mi_page, shots, tag):
     trigger.click()
     expect(panel).to_have_attribute("aria-hidden", "false")
     expect(tree).to_be_visible()
+    settled(page)
+    if page.viewport_size["width"] >= 1360:
+        assert center_error() <= 4, center_error()
     page.evaluate("window.scrollTo(0, 0)")
     # The mathematical outline is open; the appendix is deliberately closed.
     for target, state in [("Foundations-NBG.html", "true"), ("Arithmetic.html", "true"), ("Technical-Appendix.html", "false")]:
@@ -200,11 +215,41 @@ def exercise_landing(page, base, mi_page, shots, tag):
     expect(page.get_by_text("The present textbook commits to a kind of", exact=False).first).to_be_visible()
     expect(page.locator(".book-landing-intro")).to_have_count(0)
     screenshot(page, shots, tag + "-about")
-    page.goto(base + "/index.html", wait_until="domcontentloaded")
-    # Lwarp external href opens a separate tab. Navigate using the real link.
-    guide_url = page.locator(".book-landing-primary a").get_attribute("href")
-    assert guide_url.startswith(mi_page + "?") and "proof-guide=1" in guide_url
-    print(f"PASS {tag}: homepage, separate project essay, demonstration link", flush=True)
+    print(f"PASS {tag}: homepage, separate About page, centered panel and guided launcher", flush=True)
+
+
+def exercise_context_placement(page, base, tag):
+    page.goto(base + "/Sets-Proper-Classes.html", wait_until="domcontentloaded")
+    theorem = page.locator('[class*="amsthmbody"]:has([id="rule:set-I"])')
+    expect(theorem).to_have_count(1)
+    # The first derivation in this section is the justification of Set-I.
+    trigger = page.get_by_role("button", name="Show formal derivation", exact=True).first
+    expect(trigger).to_be_visible(timeout=60000)
+    trigger.click()
+    card = page.locator("#gentzen-panel .gentzen-context-card:not([hidden])")
+    expect(card).to_have_count(1)
+    expect(card.locator(".formalderivation")).to_have_attribute("data-pe-context-id", "rule:set-I")
+    settled(page)
+    header = card.locator(".gentzen-panel-header")
+    def alignment():
+        return header.evaluate("(h)=>h.getBoundingClientRect().bottom") - theorem.evaluate("(t)=>t.getBoundingClientRect().top")
+    assert abs(alignment()) <= 4, alignment()
+    # Exercise the author override and signed CSS-length conversion using
+    # the same live card and Home command that readers use to reset it.
+    grip = card.get_by_role("button", name="Move formal derivation")
+    item = card.locator(".formalderivation")
+    item.evaluate("(el)=>{el.style.setProperty('--gentzen-placement','top');el.style.setProperty('--gentzen-vertical-offset','1rem')}")
+    grip.focus()
+    grip.press("Home")
+    settled(page)
+    rem = page.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)")
+    assert abs(alignment()-rem) <= 4, (alignment(), rem)
+    item.evaluate("(el)=>{el.style.setProperty('--gentzen-placement','center');el.style.setProperty('--gentzen-vertical-offset','0pt')}")
+    grip.press("Home")
+    settled(page)
+    a, b = card.bounding_box(), theorem.bounding_box()
+    assert a and b and abs(a["y"]+a["height"]/2-b["y"]-b["height"]/2) <= 4, (a,b)
+    print(f"PASS {tag}: theorem-top delimiter, author vertical offset, centered override", flush=True)
 
 
 def exercise_context_workspace(page, base, mi_page, shots, tag):
@@ -432,6 +477,7 @@ def main():
                     exercise_landing(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                     if not args.landing_only:
                         if width >= 1360:
+                            exercise_context_placement(page, base, tag)
                             exercise_context_workspace(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                         exercise_guide(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                     assert not errors, errors

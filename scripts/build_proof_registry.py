@@ -1318,7 +1318,7 @@ _METATHEORY_LINE = re.compile(
     r'^[ \t]*%[ \t]*proof-explorer-justification:[^\r\n]*(?:\r)?$', re.M)
 
 _PROOF_ENV = re.compile(r'\\begin\s*\{proof\}(?:\[[^\]]*\])?(.*?)\\end\s*\{proof\}', re.S)
-_FORMAL_ENV = re.compile(r'\\begin\s*\{formalderivation\}(?:\[[^\]]*\]){0,2}(.*?)\\end\s*\{formalderivation\}', re.S)
+_FORMAL_ENV = re.compile(r'\\begin\s*\{formalderivation\}(?:\[[^\]]*\]){0,4}(.*?)\\end\s*\{formalderivation\}', re.S)
 _EXPLORER_ENV = re.compile(r'\\begin\s*\{explorerderivation\}\s*\{([^{}]+)\}(.*?)\\end\s*\{explorerderivation\}', re.S)
 _STRUCTURE_BREAK = re.compile(r'\\(?:section|subsection|subsubsection|nbgpara|nbgparar)\b')
 _AXIOM_LABEL = re.compile(r'^A_?\{?(\d+)\}?$')
@@ -1798,7 +1798,7 @@ def main():
             location = f"{path.relative_to(ROOT)}:{content.count(chr(10), 0, match.start()) + 1}"
             key, vars_, fresh, kind, tag, eigen, locals_, mode = annotation(match.group(1), location)
             after = content[match.end():]
-            env = re.match(r"\s*\\begin\s*\{formalderivation\}(?:\[[^\]]*\]){0,2}", after)
+            env = re.match(r"\s*\\begin\s*\{formalderivation\}(?:\[[^\]]*\]){0,4}", after)
             if not env:
                 error(f"{location}: annotation must be immediately before a formalderivation")
             form = after[env.end():]

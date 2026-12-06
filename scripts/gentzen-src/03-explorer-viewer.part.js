@@ -514,9 +514,11 @@
       launch.className='proof-explorer-launch';
       launch.target='_blank';launch.rel='noopener';
       if(proof.dataset.landingDemo==='true'){
-        const guide=document.querySelector('.book-landing-primary a[href]');
-        if(!guide) return;
-        launch.href=guide.href;
+        // The normal contextual launcher is the sole guided entry on Home.
+        const url=new URL('Axiom-Extensionality.html',originalPageURL());
+        url.searchParams.set(PARAM,'mutual-inclusion');
+        url.searchParams.set('proof-guide','1');
+        launch.href=url.href;
       }else{
         const url=originalPageURL();
         url.searchParams.set(PARAM,String(index+1));url.hash='';launch.href=url.href;

@@ -142,3 +142,34 @@ ordinals remain tied to authored DOM order.
 `node scripts/test_context_panel_layout.js` exercises the pure solver.
 Browser coverage checks multiple authored derivations, real controls,
 independent launchers, bounded movement, dragging and closing.
+
+
+### Authoring Default Vertical Placement
+
+The first two optional arguments of the existing sidebar environment are
+unchanged (horizontal shift and full Explorer ID). Two further optional
+arguments control the initial vertical alignment:
+
+```latex
+\begin{formalderivation}[0rem][my-proof-id][center][-1rem]
+    % existing derivation
+\end{formalderivation}
+```
+
+- auto (default): align the panel's header separator with the top of
+  the associated theorem or derived rule; if only a prose proof is
+  immediately associated, align to its top. Otherwise use the existing
+  visual alignment against the contextual anchor.
+- top: align the header separator with the theorem/rule top, falling
+  back to the proof or contextual anchor.
+- proof: prefer the prose proof's top rather than the theorem statement.
+- center: center the entire panel against the associated prose proof
+  (or theorem/rule when there is no prose proof). On Home, center against
+  the full explanatory paragraph block.
+- visual: align the derivation's visible math with the contextual anchor
+  as before.
+
+The last optional argument is a signed CSS length, e.g. 1rem or -12px.
+Positive values move the panel down. The collision solver and workspace
+bounds still apply; manual placement takes precedence after opening.
+These settings affect the web presentation, not the mathematics.
