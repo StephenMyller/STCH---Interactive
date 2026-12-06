@@ -121,9 +121,12 @@ without changing zoom. "previous" first tries the existing position, then
 the left-side composition. If a preference cannot be satisfied, automatic
 placement and ultimately docking remain available. On ordinary pan, zoom
 or resize the system never moves the proof automatically to fit a note.
-The dependency instruction and conclusion retain their dedicated placement
-under the Dependencies control and inside the open dependency panel,
-respectively. Finish introduction closes the commentary.
+The dependency instruction reserves a region underneath the Dependencies
+control. On entry, the proof is centered in the remaining region to its
+left and zoomed out only if necessary to keep the full tree visible.
+Constrained windows use the docked fallback. The concluding note remains
+inside the open dependency panel. Finish introduction closes the commentary.
+Manual positioning and zoom remain available.
 
 ## Reader-controlled placement
 

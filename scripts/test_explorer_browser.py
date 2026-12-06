@@ -537,6 +537,22 @@ def exercise_guide(page, base, mi_page, shots, tag):
     expect(deps(page)).to_have_class(re.compile("pe-commentary-deps"))
     foundation = page.locator(".pe-foundation-strip .is-used").all_text_contents()
     assert foundation == ["A₁"], foundation
+    # The dependency note remains near its toolbar button, but must never
+    # cover the fully expanded proof in the initial guided composition.
+    dep_geometry = page.evaluate("""() => {
+        const c=document.querySelector('.pe-commentary-panel').getBoundingClientRect();
+        const t=document.querySelector('.proof-explorer-stage .pe-tree').getBoundingClientRect();
+        const v=document.querySelector('.proof-explorer-viewport').getBoundingClientRect();
+        const button=document.querySelector('button[aria-label="Toggle theorem dependencies"]').getBoundingClientRect();
+        const docked=document.querySelector('.pe-commentary-panel').classList.contains('pe-commentary-docked');
+        return {docked, gap:c.left-t.right, right:button.right-c.right,
+                top:t.top-v.top, bottom:v.bottom-t.bottom, left:t.left-v.left,
+                noteTop:c.top-v.top, noteBottom:v.bottom-c.bottom};
+    }""")
+    assert not dep_geometry["docked"], dep_geometry
+    assert dep_geometry["gap"] >= 26 and abs(dep_geometry["right"]) <= 2, dep_geometry
+    assert min(dep_geometry["top"], dep_geometry["bottom"], dep_geometry["left"],
+               dep_geometry["noteTop"], dep_geometry["noteBottom"]) >= 18, dep_geometry
     screenshot(page, shots, tag + "-04")
     deps(page).click()
     note(page, 5)

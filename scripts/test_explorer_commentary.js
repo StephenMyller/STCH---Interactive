@@ -118,7 +118,7 @@ if (process.argv.includes('--registry')) {
 const layoutStart=commentary.indexOf('  function composeCommentary(');
 const layoutEnd=commentary.indexOf('  // Guided steps describe',layoutStart);
 assert(layoutStart>=0&&layoutEnd>layoutStart,'Cannot locate composition helper');
-const {compose,opening}=new Function(commentary.slice(layoutStart,layoutEnd)+'\nreturn {compose:composeCommentary,opening:composeOpeningCommentary};')();
+const {compose,opening,dependency}=new Function(commentary.slice(layoutStart,layoutEnd)+'\nreturn {compose:composeCommentary,opening:composeOpeningCommentary,dependency:composeDependencyCommentary};')();
 const rect=(left,top,width,height)=>({left,top,right:left+width,bottom:top+height,width,height});
 const view=rect(100,80,1400,800),tree=rect(550,250,450,300),anchor=rect(580,280,15,15),card={width:340,height:220};
 const left=compose(view,tree,anchor,card,'left-of-anchor');
@@ -170,6 +170,25 @@ for(const [width,height] of [[1440,900],[1100,800]]){
     fixed.y===measuredTree.bottom+fixed.dy+28,
     'Final measured opening layout fits at '+width+'x'+height);
 }
+// The fully expanded proof must not be obscured by the dependency note.
+for(const [width,height] of [[1440,900],[1100,800]]){
+  const canvas=rect(0,107,width,height-107);
+  const proof=rect(150,270,1000,360);
+  const note={width:440,height:290};
+  const button=rect(width-240,48,110,32);
+  const plan=dependency(canvas,proof,note,button);
+  check(plan && plan.ratio<1 && plan.ratio>0,'Dependency instruction fits without covering proof at '+width);
+  check(plan.treeX>=20 && plan.treeX+proof.width*plan.ratio<=plan.x-28+.01,
+    'Complete proof remains left of note');
+  check(plan.treeY>=canvas.top+20 && plan.treeY+proof.height*plan.ratio<=canvas.bottom-20+.01,
+    'Complete proof fits vertically');
+  check(plan.x+note.width===button.right && plan.y>=canvas.top+20 &&
+    plan.y+note.height<=canvas.bottom-20,'Dependency note stays below its toolbar control');
+  const smallProof=rect(0,0,180,120);
+  check(dependency(canvas,smallProof,note,button).ratio===1,'Never zoom in to fill available space');
+}
+check(dependency(rect(0,100,620,600),tree,{width:440,height:290},rect(380,30,110,32))===null,
+  'Narrow canvas uses docked fallback');
 const narrow=rect(100,80,650,800);
 check(compose(narrow,tree,anchor,card,'left-of-anchor')===null,'Narrow screen rejects impossible side composition');
 const small=rect(100,80,500,350);
