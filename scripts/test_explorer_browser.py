@@ -145,6 +145,31 @@ def exercise_landing(page, base, mi_page, shots, tag):
     expect(trigger).to_have_text("Hide formal derivation")
     launch = panel.get_by_role("link", name="Open in Proof Explorer")
     expect(launch).to_be_visible()
+    header_box = panel.locator(".gentzen-panel-header").bounding_box()
+    launch_box = launch.bounding_box()
+    assert header_box and launch_box
+    assert abs(header_box["x"] + header_box["width"] / 2 -
+               launch_box["x"] - launch_box["width"] / 2) <= 3, (header_box, launch_box)
+    # The ink measurement must have run, rather than relying on the
+    # asymmetric original MathJax SVG box.
+    page.wait_for_function("""() => {
+        const math = document.querySelector('#gentzen-panel .formalderivation > p > mjx-container');
+        return math && parseFloat(math.style.getPropertyValue('--landing-proof-ink-width')) > 0;
+    }""")
+    ink = tree.evaluate("""math => {
+        const svg = math.querySelector('svg');
+        const rects = [...svg.querySelectorAll('path, use, rect, line, polyline, polygon, circle, ellipse, text')]
+            .filter(el => !el.closest('defs, clipPath, mask, symbol') &&
+                getComputedStyle(el).visibility !== 'hidden')
+            .map(el => el.getBoundingClientRect()).filter(r => r.width > 0 || r.height > 0);
+        const area = math.closest('.formalderivation').getBoundingClientRect();
+        const left = Math.min(...rects.map(r => r.left));
+        const right = Math.max(...rects.map(r => r.right));
+        return {width: right-left, areaWidth: area.width,
+                offset: (left+right-area.left-area.right)/2};
+    }""")
+    if ink["width"] + 12 < ink["areaWidth"]:
+        assert abs(ink["offset"]) <= 5, ink
     assert launch.get_attribute("href") == page.locator(".book-landing-primary a").evaluate("(a) => a.href")
     panel.get_by_role("button", name="Close", exact=True).click()
     expect(panel).to_have_attribute("aria-hidden", "true")
@@ -159,12 +184,14 @@ def exercise_landing(page, base, mi_page, shots, tag):
         row = page.locator(f'nav.sidetoc a.tocsection[href^="{target}"]').locator("xpath=..")
         expect(row.locator(".gentzen-toc-toggle")).to_have_attribute("aria-expanded", state)
 
-    # Verify both reading paths against the assembled artifact, not assumed filenames.
-    start = page.get_by_role("link", name="Begin with the Foundations of NBG")
-    assert start.count() == 1
-    assert start.get_attribute("href").startswith("Foundations-NBG.html")
+    # Reading navigation lives in the existing contents, not a redundant
+    # final section or a second About link in the prose.
+    expect(page.locator(".book-landing-reading")).to_have_count(0)
+    expect(page.locator(".book-landing-panel-explanation.gentzen-linked-proof")).to_have_count(0)
+    start = page.locator('nav.sidetoc a.tocsection[href^="Foundations-NBG.html"]')
+    expect(start).to_have_count(1)
     expect(page.locator(".book-landing-prerequisites a")).to_have_attribute("href", re.compile(r"Technical-Appendix\.html"))
-    about = page.get_by_role("link", name="Read the Essay")
+    about = page.locator("nav.sidetoc").get_by_role("link", name="About", exact=True)
     href = about.get_attribute("href")
     assert href and not href.startswith("#"), "About must be a separate HTML page"
     screenshot(page, shots, tag + "-home")
