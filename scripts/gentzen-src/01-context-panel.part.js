@@ -423,6 +423,17 @@ function setupGentzenPanels() {
   function addDerivationSymbol(item,button,proof){
     const context=placementContexts.get(item)||{};
     const theorem=context.theorem;
+    // On Home attach the control to the title, not to running prose.
+    if(item===landingDemo){
+      const heading=main.querySelector('.book-landing-heading > p');
+      if(heading){
+        const group=document.createElement('span');
+        group.className='gentzen-derivation-controls book-landing-heading-control';
+        group.append(button);heading.append(group);
+        controlHosts.set(item,heading);
+        return heading;
+      }
+    }
     // The title is an existing Lwarp span. Wrapping its existing nodes
     // preserves anchors, inline MathJax and the authored heading text.
     const marker=theorem?.querySelector(':scope > ul.list > li > p:first-child > .listmarker');
@@ -438,9 +449,7 @@ function setupGentzenPanels() {
       marker.append(text,group);
     }
     if(!group){
-      host=item===landingDemo
-        ? landingExplanation?.querySelector('p')
-        : proof?.querySelector('p') || proseBefore.get(item);
+      host=proof?.querySelector('p') || proseBefore.get(item);
       if(!addProseSymbol(host,button)) return null;
     }else group.append(button);
     controlHosts.set(item,theorem||host);

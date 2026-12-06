@@ -141,7 +141,12 @@ def exercise_landing(page, base, mi_page, shots, tag):
         expect(page.locator(".book-landing-demo > #gentzen-panel")).to_have_count(1)
         assert panel.evaluate("(p) => getComputedStyle(p).position") == "static"
     # Both authentic controls operate on that same example.
-    trigger = page.locator(".book-landing-panel-explanation > p:first-child button.gentzen-derivation-toggle")
+    trigger = page.locator(".book-landing-heading .book-landing-heading-control button.gentzen-derivation-toggle")
+    expect(page.locator(".book-landing-panel-explanation .gentzen-prose-control-host")).to_have_count(0)
+    expect(page.locator(".book-landing-panel-explanation button")).to_have_count(0)
+    expect(page.locator(".book-landing-principles li")).to_have_count(2)
+    assert page.locator(".book-landing-lead p").evaluate("(e)=>getComputedStyle(e).textAlign") == "center"
+    assert page.locator(".book-landing-panel-explanation > p").first.evaluate("(e)=>getComputedStyle(e).textAlign") == "justify"
     heading = page.locator(".book-landing-heading > p")
     explorer_heading = page.locator(".book-landing-explorer-heading > p")
     assert heading.evaluate("(e)=>getComputedStyle(e).fontSize") == explorer_heading.evaluate("(e)=>getComputedStyle(e).fontSize")
@@ -183,6 +188,12 @@ def exercise_landing(page, base, mi_page, shots, tag):
     guide_url = urlparse(launch.get_attribute("href"))
     assert guide_url.path.endswith("/" + mi_page), guide_url
     assert parse_qs(guide_url.query) == {"proof-explorer": ["mutual-inclusion"], "proof-guide": ["1"]}
+    microscope = page.locator(".book-landing-explorer-heading a.gentzen-microscope-link")
+    expect(microscope).to_have_count(1)
+    expect(microscope).to_have_attribute("aria-label", "Open in Proof Explorer")
+    expect(microscope.locator("svg path")).to_have_count(1)
+    expect(microscope).to_have_text("")
+    assert microscope.get_attribute("href") == launch.get_attribute("href")
     settled(page)
     if page.viewport_size["width"] >= 1360:
         card = panel.locator(".gentzen-context-card:not([hidden])")
