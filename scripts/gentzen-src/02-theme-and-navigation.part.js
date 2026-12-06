@@ -131,7 +131,7 @@
   }
 })();
 
-/* Collapsible Lwarp table of contents. Home starts fully collapsed. */
+/* Collapsible Lwarp table of contents. Home expands the mathematical outline. */
 document.addEventListener('DOMContentLoaded', () => {
   const nav = document.querySelector('nav.sidetoc');
   if (!nav) return;
@@ -186,10 +186,15 @@ document.addEventListener('DOMContentLoaded', () => {
     entry.row.style.setProperty(
       '--toc-level', Math.max(0, entry.level - 2));
 
-    // On Home, show only the top-level outline. On reading pages,
-    // retain the existing automatic expansion of the current branch.
-    entry.expanded = !document.documentElement.classList.contains('book-landing') &&
-      (onThisPage(entry) || children.some(onThisPage));
+    // On Home, expand the mathematical outline, but keep the Technical
+    // Appendix and its descendants collapsed. Reading pages retain their
+    // current-branch behaviour.
+    const isAppendix = item => /\/Technical-Appendix\.html$/i.test(
+      new URL(item.link.href).pathname);
+    const onHome = document.documentElement.classList.contains('book-landing');
+    entry.expanded = onHome
+      ? ![...entry.parents, entry].some(isAppendix)
+      : (onThisPage(entry) || children.some(onThisPage));
 
     const control = document.createElement(
       children.length ? 'button' : 'span'

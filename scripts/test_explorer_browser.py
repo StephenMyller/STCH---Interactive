@@ -122,17 +122,23 @@ def exercise_landing(page, base, mi_page, shots, tag):
     expect(page.locator("html")).to_have_class(re.compile("book-landing"))
     expect(page.locator(".book-landing-primary a")).to_be_visible(timeout=60000)
     expect(page.locator(".book-landing-prose")).to_have_count(0)
+    expect(page.locator(".book-landing-tree mjx-container").first).to_be_visible(timeout=60000)
+    # The mathematical outline is open; the appendix is deliberately closed.
+    for target, state in [("Foundations-NBG.html", "true"), ("Arithmetic.html", "true"), ("Technical-Appendix.html", "false")]:
+        row = page.locator(f'nav.sidetoc a.tocsection[href^="{target}"]').locator("xpath=..")
+        expect(row.locator(".gentzen-toc-toggle")).to_have_attribute("aria-expanded", state)
+
     # Verify both reading paths against the assembled artifact, not assumed filenames.
-    start = page.get_by_role("link", name="Begin with the foundations of NBG")
+    start = page.get_by_role("link", name="Begin with the Foundations of NBG")
     assert start.count() == 1
     assert start.get_attribute("href").startswith("Foundations-NBG.html")
     expect(page.locator(".book-landing-prerequisites a")).to_have_attribute("href", re.compile(r"Technical-Appendix\.html"))
-    about = page.get_by_role("link", name="Read about the project")
+    about = page.get_by_role("link", name="Read the Essay")
     href = about.get_attribute("href")
     assert href and not href.startswith("#"), "About must be a separate HTML page"
     screenshot(page, shots, tag + "-home")
     page.goto(base + "/" + href, wait_until="domcontentloaded")
-    expect(page.get_by_text("About this project", exact=True).first).to_be_visible()
+    expect(page.get_by_role("heading", name="About", exact=True).first).to_be_visible()
     expect(page.get_by_text("The present textbook commits to a kind of", exact=False).first).to_be_visible()
     expect(page.locator(".book-landing-intro")).to_have_count(0)
     screenshot(page, shots, tag + "-about")
