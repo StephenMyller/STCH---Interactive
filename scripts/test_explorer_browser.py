@@ -263,12 +263,37 @@ def exercise_subclass_placement(page, base, tag):
         img = figure.locator("img.lateximage")
         expect(img).to_be_visible()
         assert img.evaluate("(i)=>i.getBoundingClientRect().width <= 21*parseFloat(getComputedStyle(document.documentElement).fontSize)+1")
-    expect(page.locator("a.side-panel-link[aria-expanded=true]")).to_have_count(2)
-    # Verify a real dismissal doesn't cause automatic reopening.
+    # One illustration can have several references, including figure
+    # numbers elsewhere in the prose. Check every linked control against
+    # its own card, not the global number of expanded links.
+    figure_links = []
+    for figure in figures.all():
+        card_id = figure.get_attribute("id")
+        assert card_id
+        links = page.locator(f'a.side-panel-link[aria-controls="{card_id}"]')
+        assert links.count() >= 1, card_id
+        for link in links.all():
+            expect(link).to_have_attribute("aria-expanded", "true")
+            expect(link).to_have_class(re.compile(r"\bside-panel-link-active\b"))
+        figure_links.append(links)
+    # Verify a real dismissal changes all associated links, leaves the
+    # other illustration and its links alone, and does not reopen it.
     figures.first.get_by_role("button", name="Close", exact=True).click()
     expect(figures.first).to_be_hidden()
+    expect(figures.nth(1)).to_be_visible()
+    for link in figure_links[0].all():
+        expect(link).to_have_attribute("aria-expanded", "false")
+        expect(link).not_to_have_class(re.compile(r"\bside-panel-link-active\b"))
+    for link in figure_links[1].all():
+        expect(link).to_have_attribute("aria-expanded", "true")
+        expect(link).to_have_class(re.compile(r"\bside-panel-link-active\b"))
     figures.nth(1).get_by_role("button", name="Close", exact=True).click()
     expect(figures.nth(1)).to_be_hidden()
+    expect(figures.first).to_be_hidden()
+    for links in figure_links:
+        for link in links.all():
+            expect(link).to_have_attribute("aria-expanded", "false")
+            expect(link).not_to_have_class(re.compile(r"\bside-panel-link-active\b"))
     theorem = page.locator('[class*="amsthmbody"]:has([id="rule:subset-i"])')
     item = panel.locator('.formalderivation[data-pe-context-id="rule:subset-i"]')
     expect(item).to_have_count(1)
