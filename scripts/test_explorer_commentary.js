@@ -126,6 +126,19 @@ check(left && left.x>view.left+20 && left.x+card.width+28===tree.left+left.dx,
   'Left commentary sits next to centered proof, not screen edge');
 const combinedCenter=(left.x+tree.right+left.dx)/2;
 check(Math.abs(combinedCenter-(view.left+view.right)/2)<1,'Combined horizontal composition is centered');
+for(const side of ['left-of-tree','right-of-tree']){
+  const plan=compose(view,tree,anchor,card,side);
+  check(plan && Math.abs(plan.y+card.height/2-(tree.top+plan.dy+tree.height/2))<.01,
+    side+' shares the tree vertical centerline, not the eccentric anchor');
+  check(side==='left-of-tree'?plan.x+card.width+28===tree.left+plan.dx:
+    plan.x===tree.right+plan.dx+28,side+' respects the horizontal gap');
+}
+const tallCard={width:440,height:420};
+const topTree=rect(550,85,450,180);
+const tallSide=compose(view,topTree,anchor,tallCard,'left-of-tree');
+check(tallSide && tallSide.y>=view.top+20 &&
+  Math.abs(tallSide.y+tallCard.height/2-(topTree.top+tallSide.dy+topTree.height/2))<.01,
+  'Taller card moves tree just enough to preserve vertical alignment');
 const right=compose(view,tree,anchor,card,'right-of-anchor');
 check(right && right.x===tree.right+right.dx+28,'Right preference respects gap');
 const below=compose(view,tree,anchor,card,'below-tree');

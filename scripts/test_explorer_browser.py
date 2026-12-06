@@ -506,11 +506,31 @@ def exercise_guide(page, base, mi_page, shots, tag):
     expanded = signature(page)
     assert len(expanded) > len(initial), "MI expansion did not reveal its justification"
     expect(highlighted(page)).to_have_count(1)
+    side_geometry = page.evaluate("""() => {
+        const c=document.querySelector('.pe-commentary-panel').getBoundingClientRect();
+        const t=document.querySelector('.proof-explorer-stage .pe-tree').getBoundingClientRect();
+        const v=document.querySelector('.proof-explorer-viewport').getBoundingClientRect();
+        return {fits:t.width+c.width+28<=v.width-40 && Math.max(t.height,c.height)<=v.height-40,
+                gap:t.left-c.right, dy:(c.top+c.bottom-t.top-t.bottom)/2};
+    }""")
+    if side_geometry["fits"]:
+        assert abs(side_geometry["gap"]-28)<=2, side_geometry
+        assert abs(side_geometry["dy"])<=2, side_geometry
     screenshot(page, shots, tag + "-02")
     exercise_commentary_drag(page)
     click_expansion(page, highlighted(page).first)
     note(page, 3)
     expect(highlighted(page)).to_have_count(1)
+    side_geometry = page.evaluate("""() => {
+        const c=document.querySelector('.pe-commentary-panel').getBoundingClientRect();
+        const t=document.querySelector('.proof-explorer-stage .pe-tree').getBoundingClientRect();
+        const v=document.querySelector('.proof-explorer-viewport').getBoundingClientRect();
+        return {fits:t.width+c.width+28<=v.width-40 && Math.max(t.height,c.height)<=v.height-40,
+                gap:t.left-c.right, dy:(c.top+c.bottom-t.top-t.bottom)/2};
+    }""")
+    if side_geometry["fits"]:
+        assert abs(side_geometry["gap"]-28)<=2, side_geometry
+        assert abs(side_geometry["dy"])<=2, side_geometry
     screenshot(page, shots, tag + "-03")
     click_expansion(page, highlighted(page).first)
     note(page, 4)

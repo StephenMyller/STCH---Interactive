@@ -268,7 +268,8 @@
 % In a guide, an anchor may specify an occurrence count (e.g. anchor:2).
 % Use "-" for no anchor.
 % Optional placement after the title: auto, left-of-anchor, right-of-anchor,
-% below-tree, above-tree, or previous. It is a responsive preference.
+% left-of-tree, right-of-tree, below-tree, above-tree, or previous.
+% It is a responsive preference.
 \NewDocumentEnvironment{explorerstep}{O{none} m m O{auto} +b}{%
     \begin{BlockClass}[--pe-note-action: #1; --pe-note-anchor: #2; --pe-note-placement: #4;]{pe-commentary-step}%
         \begin{BlockClass}{pe-commentary-title}#3\end{BlockClass}%

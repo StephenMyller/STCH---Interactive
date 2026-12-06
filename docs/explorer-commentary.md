@@ -111,9 +111,11 @@ over the preferred arrangement, without prescribing absolute screen coordinates:
     \end{explorerstep}
 
 Supported preferences: auto (default), left-of-anchor, right-of-anchor,
-below-tree, above-tree, previous. The side preferences place the card
-outside the tree's bounding rectangle and align it vertically with the
-anchor; above/below align it horizontally. In a guide, a new step can
+left-of-tree, right-of-tree, below-tree, above-tree, previous. The side
+preferences place the card outside the tree's bounding rectangle.
+The anchor variants align vertically with the indicated inference;
+the tree variants align the card's vertical midpoint with the entire
+tree. Above/below align horizontally. In a guide, a new step can
 translate the proof and card as a centered composition when both fit,
 without changing zoom. "previous" first tries the existing position, then
 the left-side composition. If a preference cannot be satisfied, automatic
