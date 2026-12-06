@@ -7,16 +7,36 @@ Stephen M\"uller
 
 \begin{BlockClass}{book-landing-lead}
 A textbook on the foundations of mathematics, beginning with
-von Neumann--Bernays--G\"odel set theory.
+von Neumann--Bernays--G\"odel set theory and developed within a
+Gentzen-style natural deduction system.
 \end{BlockClass}
 
 \begin{BlockClass}{book-landing-overview}
-Mathematical exposition necessarily suppresses much of the logical
-detail of an argument. In a digital textbook, however, there is no
-reason why the amount of detail made available to the reader should
-coincide with the amount actually presented. Here the reader can
-choose how closely to examine an argument, independently of the level
-of detail at which it is presented in the text.
+Two ideas underlie this textbook: \emph{mathematical maximalism}
+and \emph{mathematical modularity}. By the former I mean the
+ambition to make every logical detail of a mathematical argument
+available for inspection. As a principle of mathematical
+presentation, this would be a terrible idea were it not for the latter.
+
+Much of mathematical expertise consists in knowing which leaps of
+reasoning one may take. Each such leap can be thought of as a module
+with an internal logical structure, which may in turn consist of
+further modules. The hope is that one can reason comfortably at any
+given level of abstraction while retaining the possibility of looking
+beneath it. In a digital textbook, there is no reason why the amount
+of detail made available to the reader should coincide with the amount
+actually presented. How closely to examine an argument is left to the
+reader's preference.
+
+The mathematical development is deliberately systematic and sparing
+in what it presupposes. Even familiar devices such as class-builder
+notation are earned rather than taken for granted. The presentation
+is perhaps of particular interest to someone who already knows a
+piece of mathematics and is curious about what, logically speaking,
+is going on in it.
+
+\hyperref[page:about-project]{Read the Essay} for a fuller account of
+the ideas behind the textbook.
 \end{BlockClass}
 
 \begin{BlockClass}{book-landing-explorer}
@@ -25,11 +45,13 @@ The Proof Explorer
 \end{BlockClass}
 
 Gentzen-style proof trees are a central part of the mathematical
-presentation. They make explicit the logical structure of arguments
-given in the text. In the interactive Proof Explorer, the reader can
-unfold derived inference rules and applications of earlier
-propositions, and inspect the deductive dependencies of a particular
-proof.
+presentation. Derived inference rules and applications of earlier
+propositions give concrete form to the idea of mathematical
+modularity. In the interactive Proof Explorer, these modules can
+be unfolded one inference at a time to reveal their justifications.
+One can also investigate not merely which axioms a result follows
+from, but which axioms enter into the particular argument by which
+it has been established here.
 
 \begin{BlockClass}{book-landing-tree}
 % A static illustration of the authored justification of Mutual Inclusion.
@@ -80,32 +102,19 @@ detail and examine the axioms used in a proof.
 The Textbook
 \end{BlockClass}
 
+The mathematical prose can be read independently of its formal
+derivations. The \emph{Show formal derivation} controls in the text
+open a contextual side panel, where one can inspect a compact
+Gentzen derivation alongside the ordinary mathematical argument.
+The panel also accommodates illustrations and supplementary notes,
+accessible from links or controls in the text. Where a proof is
+available for further exploration, \emph{Open in Proof Explorer}
+opens it in a separate, interactive view.
+
 \href{Foundations-NBG.html}{Begin with the Foundations of NBG},
 or select a section from the table of contents.
 \end{BlockClass}
 
-\begin{BlockClass}{book-landing-reading-option}
-\begin{BlockClass}{book-landing-heading}
-About
-\end{BlockClass}
-
-Two ideas underlie the presentation: \emph{mathematical maximalism}
-and \emph{mathematical modularity}. Readers differ in how much
-detail they prefer, and a mathematical argument may be understood
-at several levels of abstraction. The ambition here is to make its
-logical details accessible without burdening the ordinary exposition,
-and to treat familiar leaps of reasoning as modules whose internal
-structure remains open to inspection.
-
-The development is deliberately systematic and sparing in what it
-presupposes. Even familiar devices such as class-builder notation
-are introduced and justified rather than taken for granted. The book
-may be of particular interest to readers who already know some of
-the mathematics and are curious about what is going on in it,
-logically speaking.
-
-\hyperref[page:about-project]{Read the Essay}.
-\end{BlockClass}
 \end{BlockClass}
 
 \begin{BlockClass}{book-landing-prerequisites}
