@@ -133,6 +133,13 @@ def check_contents_order(page):
 def exercise_landing(page, base, mi_page, shots, tag):
     page.goto(base + "/index.html", wait_until="domcontentloaded")
     expect(page.locator("html")).to_have_class(re.compile("book-landing"))
+    title = page.locator("main.bodycontainer .titlepage h1")
+    expect(title).to_have_text("Math Through a Logical Microscope")
+    page.wait_for_function("""() => {
+        const title=document.querySelector('main.bodycontainer .titlepage');
+        return title && getComputedStyle(title,'::before').borderTopWidth==='1px' &&
+          getComputedStyle(title.querySelector('h1'),'::after').borderTopWidth==='1px';
+    }""")
     expect(page.locator(".book-landing-primary")).to_have_count(0)
     expect(page.locator(".book-landing-prose")).to_have_count(0)
     # The real contextual panel, rather than a static homepage illustration,
