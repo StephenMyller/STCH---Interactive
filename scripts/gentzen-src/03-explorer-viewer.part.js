@@ -502,40 +502,28 @@
     }
     if (!panel || !proofs.length) return;
 
-    const header = panel.querySelector('.gentzen-panel-header');
-    const close = header?.querySelector('.gentzen-close');
-    if (!header || !close) return;
-    const launch = document.createElement('a');
-    launch.textContent = 'Open in Proof Explorer';
-    launch.className = 'proof-explorer-launch';
-    launch.target = '_blank';
-    launch.rel = 'noopener';
-    launch.hidden = true;
-    header.insertBefore(launch, close);
-
-    const refresh = () => {
-      const active = proofs.find(proof => !proof.hidden);
-      const show = Boolean(active && panel.classList.contains('is-open'));
-      if (launch.hidden === show) launch.hidden = !show;
-      if (!show) return;
-      // The homepage snippet illustrates an authored proof on another page.
-      // Route its ordinary panel launcher to the same guided entry as the
-      // manuscript link, rather than inventing a second Explorer proof.
-      if (active.dataset.landingDemo === 'true') {
-        const guide = document.querySelector('.book-landing-primary a[href]');
-        if (guide) launch.href = guide.href;
-        else launch.hidden = true;
-        return;
+    // Each card has its own launcher; its ordinal remains the authored
+    // DOM order, independent of the current vertical placement.
+    proofs.forEach((proof,index)=>{
+      const card=proof.closest('.gentzen-panel-card');
+      const header=card?.querySelector('.gentzen-panel-header');
+      const close=header?.querySelector('.gentzen-close');
+      if(!header||!close) return;
+      const launch=document.createElement('a');
+      launch.textContent='Open in Proof Explorer';
+      launch.className='proof-explorer-launch';
+      launch.target='_blank';launch.rel='noopener';
+      if(proof.dataset.landingDemo==='true'){
+        const guide=document.querySelector('.book-landing-primary a[href]');
+        if(!guide) return;
+        launch.href=guide.href;
+      }else{
+        const url=originalPageURL();
+        url.searchParams.set(PARAM,String(index+1));url.hash='';launch.href=url.href;
       }
-      const url = originalPageURL();
-      url.searchParams.set(PARAM, String(proofs.indexOf(active) + 1));
-      url.hash = '';
-      launch.href = url.href;
-    };
-    new MutationObserver(refresh).observe(panel, {
-      attributes: true, subtree: true, attributeFilter: ['hidden', 'class']
+      header.insertBefore(launch,close);
     });
-    refresh();
+
   }
 
   const start = () => {

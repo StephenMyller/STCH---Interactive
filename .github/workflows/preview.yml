@@ -577,6 +577,10 @@ jobs:
         if: steps.regression-plan.outputs.node_tests == 'true'
         run: node scripts/test_expansion_rules.js
 
+      - name: Verify contextual sidebar collision layout
+        if: steps.regression-plan.outputs.node_tests == 'true'
+        run: node scripts/test_context_panel_layout.js
+
       - name: Assemble Gentzen source modules
         run: python3 scripts/build_gentzen.py --write
 

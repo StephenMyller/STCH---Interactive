@@ -207,6 +207,74 @@ def exercise_landing(page, base, mi_page, shots, tag):
     print(f"PASS {tag}: homepage, separate project essay, demonstration link", flush=True)
 
 
+def exercise_context_workspace(page, base, mi_page, shots, tag):
+    page.goto(base + "/" + mi_page, wait_until="domcontentloaded")
+    panel = page.locator("#gentzen-panel")
+    expect(panel).to_have_count(1, timeout=60000)
+    triggers = page.get_by_role("button", name="Show formal derivation", exact=True)
+    expect(triggers.first).to_be_visible(timeout=60000)
+    assert triggers.count() >= 2
+    triggers.first.click()
+    settled(page)
+    triggers.first.click()
+    settled(page)
+    cards = panel.locator(".gentzen-context-card:not([hidden])")
+    expect(cards).to_have_count(2)
+    expect(cards.locator(".proof-explorer-launch")).to_have_count(2)
+    assert len(set(cards.locator(".proof-explorer-launch").evaluate_all("(a) => a.map(x=>x.href)"))) == 2
+
+    def geometry():
+        return cards.evaluate_all("""cards => cards.map(c=>{
+            const b=c.getBoundingClientRect();
+            return {id:c.id,y:b.top+window.scrollY,h:b.height};
+        }).sort((a,b)=>a.y-b.y)""")
+
+    def no_overlap(rows):
+        assert len(rows) == 2 and rows[0]["y"] + rows[0]["h"] <= rows[1]["y"] + 1, rows
+
+    before = geometry()
+    no_overlap(before)
+    upper = panel.locator("#" + before[0]["id"])
+    grip = upper.get_by_role("button", name="Move formal derivation")
+    grip.focus()
+    grip.press("End")
+    settled(page)
+    packed = geometry()
+    no_overlap(packed)
+    assert packed[0]["id"] == before[0]["id"], (before, packed)
+    assert packed[0]["y"] >= before[0]["y"] - 1
+    assert packed[1]["y"] >= before[1]["y"] - 1
+    # Open a gap, then exercise real pointer dragging.
+    grip.press("PageUp")
+    settled(page)
+    grip.scroll_into_view_if_needed()
+    settled(page)
+    handle = grip.bounding_box()
+    assert handle
+    previous = geometry()
+    x = handle["x"] + handle["width"] / 2
+    y = handle["y"] + handle["height"] / 2
+    dy = 36 if y < page.viewport_size["height"] - 45 else -36
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x, y + dy, steps=6)
+    page.mouse.up()
+    settled(page)
+    moved = geometry()
+    no_overlap(moved)
+    assert abs(moved[0]["y"] - previous[0]["y"]) > 5, (previous, moved)
+    survivor = panel.locator("#" + moved[1]["id"])
+    survivor_y = moved[1]["y"]
+    upper.get_by_role("button", name="Close", exact=True).click()
+    expect(cards).to_have_count(1)
+    expect(survivor).to_be_visible()
+    settled(page)
+    assert abs(survivor.evaluate("(c)=>c.getBoundingClientRect().top+scrollY") - survivor_y) <= 2
+    survivor.get_by_role("button", name="Close", exact=True).click()
+    expect(panel).to_have_attribute("aria-hidden", "true")
+    print(f"PASS {tag}: multi-card sidebar, independent launchers, bounded push, pointer drag and independent close", flush=True)
+
+
 def exercise_commentary_drag(page):
     panel = page.locator(".pe-commentary-panel")
     grip = page.get_by_role("button", name="Move commentary")
@@ -363,6 +431,8 @@ def main():
                 try:
                     exercise_landing(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                     if not args.landing_only:
+                        if width >= 1360:
+                            exercise_context_workspace(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                         exercise_guide(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                     assert not errors, errors
                 except Exception as exc:

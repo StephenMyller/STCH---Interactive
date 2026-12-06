@@ -126,3 +126,19 @@ enumerating the exponential set of possible expansion orders. The explicit
 CB membership introduction → Membership Law → Restricted Membership
 Specification chain is a separate required regression, and preserves the
 actual authored proposition templates and their defining-principle citations.
+
+## Contextual sidebar workspace
+
+At desktop widths, open cards have document-relative vertical positions.
+Opening prioritizes the natural text anchor, then minimizes existing card
+displacement. Dragging preserves vertical order and propagates collisions,
+stopping at workspace bounds. If the total card heights cannot fit, the
+workspace extends the document. Closing leaves remaining cards in place.
+Drag a header or grip; arrow keys, Page Up/Down, Home (return to context)
+and End (lower boundary) also work on the grip. Narrow screens stack cards
+in the existing drawer (the homepage uses inline cards). Proof launcher
+ordinals remain tied to authored DOM order.
+
+`node scripts/test_context_panel_layout.js` exercises the pure solver.
+Browser coverage checks multiple authored derivations, real controls,
+independent launchers, bounded movement, dragging and closing.
