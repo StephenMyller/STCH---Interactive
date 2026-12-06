@@ -122,7 +122,14 @@ def exercise_landing(page, base, mi_page, shots, tag):
     expect(page.locator("html")).to_have_class(re.compile("book-landing"))
     expect(page.locator(".book-landing-primary a")).to_be_visible(timeout=60000)
     expect(page.locator(".book-landing-prose")).to_have_count(0)
-    expect(page.locator(".book-landing-tree mjx-container").first).to_be_visible(timeout=60000)
+    # Lwarp inserts a hidden seteqnumber MathJax container before the
+    # actual proof paragraph. Test the proof, not that bookkeeping node.
+    tree = page.locator(".book-landing-tree p mjx-container")
+    expect(tree).to_have_count(1, timeout=60000)
+    expect(tree).to_be_visible(timeout=60000)
+    expect(tree.locator("svg")).to_be_visible(timeout=60000)
+    box = tree.bounding_box()
+    assert box and box["width"] > 100 and box["height"] > 60, box
     # The mathematical outline is open; the appendix is deliberately closed.
     for target, state in [("Foundations-NBG.html", "true"), ("Arithmetic.html", "true"), ("Technical-Appendix.html", "false")]:
         row = page.locator(f'nav.sidetoc a.tocsection[href^="{target}"]').locator("xpath=..")
