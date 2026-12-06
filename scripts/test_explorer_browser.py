@@ -561,14 +561,29 @@ def exercise_guide(page, base, mi_page, shots, tag):
         const v=document.querySelector('.proof-explorer-viewport').getBoundingClientRect();
         const button=document.querySelector('button[aria-label="Toggle theorem dependencies"]').getBoundingClientRect();
         const docked=document.querySelector('.pe-commentary-panel').classList.contains('pe-commentary-docked');
-        return {docked, gap:c.left-t.right, right:button.right-c.right,
-                top:t.top-v.top, bottom:v.bottom-t.bottom, left:t.left-v.left,
-                noteTop:c.top-v.top, noteBottom:v.bottom-c.bottom};
+        const gap=Math.max(c.left-t.right,t.left-c.right,c.top-t.bottom,t.top-c.bottom);
+        const L=v.left+20,R=v.right-20,T=v.top+20,B=v.bottom-20;
+        const cx=(L+R)/2,cy=(T+B)/2,w=t.width,h=t.height;
+        const regions=[{l:L,r:c.left-28,t:T,b:B},{l:L,r:R,t:c.bottom+28,b:B},
+                       {l:L,r:R,t:T,b:c.top-28},{l:c.right+28,r:R,t:T,b:B}];
+        const positions=regions.filter(a=>a.r-a.l>=w-1 && a.b-a.t>=h-1 &&
+                         a.r-a.l>=240 && a.b-a.t>=120).map(a=>{
+          const x=Math.max(a.l,Math.min(a.r-w,cx-w/2));
+          const y=Math.max(a.t,Math.min(a.b-h,cy-h/2));
+          return [Math.abs(x+w/2-cx),Math.abs(y+h/2-cy)];
+        }).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+        return {docked,gap,right:button.right-c.right,
+                top:t.top-v.top,bottom:v.bottom-t.bottom,left:t.left-v.left,
+                proofRight:v.right-t.right,noteTop:c.top-v.top,noteBottom:v.bottom-c.bottom,
+                dx:Math.abs((t.left+t.right)/2-cx),dy:Math.abs((t.top+t.bottom)/2-cy),
+                best:positions[0]||null};
     }""")
     assert not dep_geometry["docked"], dep_geometry
     assert dep_geometry["gap"] >= 26 and abs(dep_geometry["right"]) <= 2, dep_geometry
     assert min(dep_geometry["top"], dep_geometry["bottom"], dep_geometry["left"],
-               dep_geometry["noteTop"], dep_geometry["noteBottom"]) >= 18, dep_geometry
+               dep_geometry["proofRight"], dep_geometry["noteTop"], dep_geometry["noteBottom"]) >= 18, dep_geometry
+    assert dep_geometry["best"] is not None, dep_geometry
+    assert dep_geometry["dx"] <= dep_geometry["best"][0] + 3, dep_geometry
     screenshot(page, shots, tag + "-04")
     deps(page).click()
     note(page, 5)

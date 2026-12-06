@@ -170,24 +170,38 @@ for(const [width,height] of [[1440,900],[1100,800]]){
     fixed.y===measuredTree.bottom+fixed.dy+28,
     'Final measured opening layout fits at '+width+'x'+height);
 }
-// The fully expanded proof must not be obscured by the dependency note.
+// Preserve existing zoom and center on the canvas if possible.
+function dependencyClear(plan,proof,note){
+  return plan.treeX+proof.width*plan.ratio<=plan.x-28+.01 ||
+    plan.treeX>=plan.x+note.width+28-.01 ||
+    plan.treeY+proof.height*plan.ratio<=plan.y-28+.01 ||
+    plan.treeY>=plan.y+note.height+28-.01;
+}
 for(const [width,height] of [[1440,900],[1100,800]]){
-  const canvas=rect(0,107,width,height-107);
-  const proof=rect(150,270,1000,360);
-  const note={width:440,height:290};
-  const button=rect(width-240,48,110,32);
+  const canvas=rect(0,107,width,height-107),proof=rect(150,270,1000,360);
+  const note={width:440,height:290},button=rect(width-240,48,110,32);
   const plan=dependency(canvas,proof,note,button);
-  check(plan && plan.ratio<1 && plan.ratio>0,'Dependency instruction fits without covering proof at '+width);
-  check(plan.treeX>=20 && plan.treeX+proof.width*plan.ratio<=plan.x-28+.01,
-    'Complete proof remains left of note');
-  check(plan.treeY>=canvas.top+20 && plan.treeY+proof.height*plan.ratio<=canvas.bottom-20+.01,
-    'Complete proof fits vertically');
+  check(plan && plan.ratio<=1 && plan.ratio>0,'Dependency instruction fits at '+width);
+  check(dependencyClear(plan,proof,note),'Complete proof remains clear of note');
+  check(plan.treeX>=20 && plan.treeX+proof.width*plan.ratio<=width-20+.01 &&
+    plan.treeY>=canvas.top+20 && plan.treeY+proof.height*plan.ratio<=canvas.bottom-20+.01,
+    'Complete proof fits within canvas');
   check(plan.x+note.width===button.right && plan.y>=canvas.top+20 &&
     plan.y+note.height<=canvas.bottom-20,'Dependency note stays below its toolbar control');
-  const smallProof=rect(0,0,180,120);
-  check(dependency(canvas,smallProof,note,button).ratio===1,'Never zoom in to fill available space');
+  check(dependency(canvas,rect(0,0,180,120),note,button).ratio===1,'Never zoom in');
 }
-check(dependency(rect(0,100,620,600),tree,{width:440,height:290},rect(380,30,110,32))===null,
+const wideView=rect(0,100,1760,730),wideProof=rect(190,350,930,320);
+const wideNote={width:365,height:235},wideButton=rect(1570,45,95,28);
+const centered=dependency(wideView,wideProof,wideNote,wideButton);
+check(centered && centered.ratio===1 && Math.abs(centered.treeX+465-880)<.01 &&
+  dependencyClear(centered,wideProof,wideNote),'Wide tutorial proof keeps zoom and horizontal center');
+const unobstructed=dependency(wideView,rect(0,0,180,120),wideNote,wideButton);
+check(unobstructed.ratio===1 && Math.abs(unobstructed.treeX+90-880)<.01 &&
+  Math.abs(unobstructed.treeY+60-465)<.01,'Unobstructed proof centered on both axes');
+const constrained=dependency(rect(0,100,1100,600),rect(0,0,1600,650),
+  {width:440,height:290},rect(860,30,110,32));
+check(constrained && constrained.ratio<1,'Reduce zoom only if no full-scale clear region exists');
+check(dependency(rect(0,100,420,350),tree,{width:440,height:290},rect(280,30,110,32))===null,
   'Narrow canvas uses docked fallback');
 const narrow=rect(100,80,650,800);
 check(compose(narrow,tree,anchor,card,'left-of-anchor')===null,'Narrow screen rejects impossible side composition');

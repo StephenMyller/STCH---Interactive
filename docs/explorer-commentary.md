@@ -122,8 +122,10 @@ the left-side composition. If a preference cannot be satisfied, automatic
 placement and ultimately docking remain available. On ordinary pan, zoom
 or resize the system never moves the proof automatically to fit a note.
 The dependency instruction reserves a region underneath the Dependencies
-control. On entry, the proof is centered in the remaining region to its
-left and zoomed out only if necessary to keep the full tree visible.
+control. On entry, the proof retains its existing zoom wherever possible
+and is centered horizontally on the full canvas, then vertically as far
+as space permits. The actual note rectangle, not an entire right-hand
+column, is excluded. Zoom is reduced only if no full-scale placement fits.
 Constrained windows use the docked fallback. The concluding note remains
 inside the open dependency panel. Finish introduction closes the commentary.
 Manual positioning and zoom remain available.
