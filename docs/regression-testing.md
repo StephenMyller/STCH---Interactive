@@ -173,3 +173,11 @@ The last optional argument is a signed CSS length, e.g. 1rem or -12px.
 Positive values move the panel down. The collision solver and workspace
 bounds still apply; manual placement takes precedence after opening.
 These settings affect the web presentation, not the mathematics.
+
+Illustrations automatically open in the wide-screen side column, centered
+against their associated paragraph where space allows. On narrower screens,
+illustrations remain opt-in to avoid opening a drawer over the manuscript.
+Derived-rule placement also recognizes ordinary explanatory paragraphs
+between the rule and its formal justification, stopping at section boundaries
+or earlier sidebar derivations. Automatic placements are recomputed from
+absolute anchors when the page reflows, including after Home's CSS loads.

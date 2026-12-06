@@ -57,6 +57,9 @@
     const css = document.createElement('link');
     css.rel = 'stylesheet';
     css.href = cssURL.href;
+    css.addEventListener('load',()=>{
+      document.dispatchEvent(new Event('book-landing-layout-ready'));
+    },{once:true});
     document.head.append(css);
 
     const narrow = window.matchMedia('(max-width: 800px)');

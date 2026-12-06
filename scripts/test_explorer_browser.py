@@ -252,6 +252,38 @@ def exercise_context_placement(page, base, tag):
     print(f"PASS {tag}: theorem-top delimiter, author vertical offset, centered override", flush=True)
 
 
+def exercise_subclass_placement(page, base, tag):
+    page.goto(base + "/Subclasses.html", wait_until="domcontentloaded")
+    panel = page.locator("#gentzen-panel")
+    expect(panel).to_have_count(1, timeout=60000)
+    figures = panel.locator(".gentzen-context-card:has(.sideillustration)")
+    expect(figures).to_have_count(2)
+    for figure in figures.all():
+        expect(figure).to_be_visible(timeout=60000)
+        img = figure.locator("img.lateximage")
+        expect(img).to_be_visible()
+        assert img.evaluate("(i)=>i.getBoundingClientRect().width <= 21*parseFloat(getComputedStyle(document.documentElement).fontSize)+1")
+    expect(page.locator("a.side-panel-link[aria-expanded=true]")).to_have_count(2)
+    # Verify a real dismissal doesn't cause automatic reopening.
+    figures.first.get_by_role("button", name="Close", exact=True).click()
+    expect(figures.first).to_be_hidden()
+    figures.nth(1).get_by_role("button", name="Close", exact=True).click()
+    expect(figures.nth(1)).to_be_hidden()
+    theorem = page.locator('[class*="amsthmbody"]:has([id="rule:subset-i"])')
+    item = panel.locator('.formalderivation[data-pe-context-id="rule:subset-i"]')
+    expect(item).to_have_count(1)
+    card = item.locator("xpath=../..")
+    card_id = card.get_attribute("id")
+    trigger = page.locator(f'button[aria-controls="{card_id}"]')
+    trigger.click()
+    expect(card).to_be_visible()
+    settled(page)
+    header = card.locator(".gentzen-panel-header")
+    delta = header.evaluate("(h)=>h.getBoundingClientRect().bottom") - theorem.evaluate("(t)=>t.getBoundingClientRect().top")
+    assert abs(delta) <= 4, delta
+    print(f"PASS {tag}: automatic compact illustrations and rule placement across intervening prose", flush=True)
+
+
 def exercise_context_workspace(page, base, mi_page, shots, tag):
     page.goto(base + "/" + mi_page, wait_until="domcontentloaded")
     panel = page.locator("#gentzen-panel")
@@ -478,6 +510,7 @@ def main():
                     if not args.landing_only:
                         if width >= 1360:
                             exercise_context_placement(page, base, tag)
+                            exercise_subclass_placement(page, base, tag)
                             exercise_context_workspace(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                         exercise_guide(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                     assert not errors, errors
