@@ -145,6 +145,10 @@ def exercise_landing(page, base, mi_page, shots, tag):
     expect(page.locator(".book-landing-panel-explanation .gentzen-prose-control-host")).to_have_count(0)
     expect(page.locator(".book-landing-panel-explanation button")).to_have_count(0)
     expect(page.locator(".book-landing-principles li")).to_have_count(2)
+    for principle in page.locator(".book-landing-principles li").all():
+        assert principle.evaluate("(e)=>getComputedStyle(e).listStyleType") == "disc"
+        expect(principle.locator(".listmarker")).to_be_hidden()
+        assert principle.locator("p").evaluate("(e)=>parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)") >= 1.65
     assert page.locator(".book-landing-lead p").evaluate("(e)=>getComputedStyle(e).textAlign") == "center"
     assert page.locator(".book-landing-panel-explanation > p").first.evaluate("(e)=>getComputedStyle(e).textAlign") == "justify"
     heading = page.locator(".book-landing-heading > p")
