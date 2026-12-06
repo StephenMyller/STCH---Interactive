@@ -34,8 +34,12 @@
     }
     .pe-commentary-panel[hidden], .pe-commentary-step[hidden],
     .pe-commentary-controls[hidden], .pe-commentary-status[hidden] { display: none !important; }
-    .pe-commentary-guide { width: min(340px, calc(100% - 24px)); }
-    .pe-commentary-guide.pe-commentary-docked { width: min(560px, calc(100% - 24px)); }
+    .pe-commentary-guide {
+      width: min(410px, calc(100% - 24px));
+      max-height: min(54vh, 480px);
+      padding: 1.5rem 1.35rem 1rem;
+    }
+    .pe-commentary-guide.pe-commentary-docked { width: min(560px, calc(100% - 24px)); max-height: 36vh; }
     .pe-dependency-panel > .pe-commentary-completion {
       position: relative; inset: auto !important;
       width: 100%; max-height: none; overflow: visible;
@@ -46,8 +50,23 @@
       border-radius: .3rem;
       padding: .3rem .6rem;
     }
-    .pe-commentary-guide .pe-commentary-body { padding-right: 1.05rem; }
+    /* Equal text insets, a hanging-free block of justified prose, and
+       separate space above the text for the grip and close control. */
+    .pe-commentary-guide .pe-commentary-body {
+      padding: 0;
+      font-size: .98rem;
+      line-height: 1.65;
+    }
+    .pe-commentary-guide .pe-commentary-body p {
+      text-align: justify !important;
+      text-indent: 0;
+      hyphens: auto;
+      line-height: 1.65;
+      margin: 0 0 .85em;
+    }
     .pe-commentary-guide .pe-commentary-body p:last-child { margin-bottom: .15rem; }
+    .pe-commentary-guide .pe-commentary-head { top: -1.15rem; right: -.8rem; }
+    .pe-commentary-guide .pe-commentary-grip { top: -1.4rem; }
     .proof-explorer-toolbar button.pe-commentary-deps {
       color: #825709 !important; border-color: #ad873f;
       text-shadow: 0 0 6px #b58b2830;
@@ -58,7 +77,7 @@
     }
     .pe-commentary-guide .pe-commentary-controls {
       justify-content: space-between; gap: .45rem;
-      border-top: 0; padding-top: 0; margin-top: .5rem;
+      border-top: 0; padding-top: 0; margin-top: .9rem;
     }
     .pe-commentary-guide .pe-commentary-controls button {
       border: 0; padding: .2rem .25rem;
@@ -67,6 +86,7 @@
       outline: 1px solid currentColor;
     }
     .pe-commentary-progress { font-size: .75rem; opacity: .6; }
+    .pe-commentary-guide .pe-commentary-controls > .pe-commentary-progress { margin-inline-start: auto; }
     .pe-commentary-inner { position: relative; }
     .pe-commentary-head { position: absolute; top: -.35rem; right: -.5rem; }
     /* A small dedicated grip keeps prose selectable and never steals
@@ -146,7 +166,8 @@
       filter: drop-shadow(0 0 4px #dca642cc); opacity: 1;
     }
     @media(max-width: 760px) {
-      .pe-commentary-panel.pe-commentary-docked { max-height: 36vh; padding: .65rem .8rem; }
+      .pe-commentary-panel.pe-commentary-docked { max-height: 36vh; padding: 1.3rem 1rem .75rem; }
+      .pe-commentary-guide.pe-commentary-docked .pe-commentary-head { top: -1rem; right: -.55rem; }
     }
   `;
   document.head.append(style);
@@ -198,6 +219,23 @@
     return {x,y,dx:tx-tree.left,dy:ty-tree.top};
   }
 
+  // The opening is intentionally symmetrical rather than anchored to the
+  // eccentric MI expansion glyph. Center the proof in the canvas on both
+  // axes if there is room below it; otherwise center the vertical group.
+  function composeOpeningCommentary(view, tree, card) {
+    const margin=20, gap=28;
+    const w=tree.right-tree.left,h=tree.bottom-tree.top,cw=card.width,ch=card.height;
+    const vw=view.right-view.left,vh=view.bottom-view.top;
+    if(![w,h,cw,ch,vw,vh].every(Number.isFinite) ||
+        Math.min(w,h,cw,ch)<=0 || Math.max(w,cw)>vw-2*margin ||
+        h+gap+ch>vh-2*margin) return null;
+    const cx=(view.left+view.right)/2;
+    const centeredTop=(view.top+view.bottom-h)/2;
+    const ty=centeredTop+h+gap+ch<=view.bottom-margin
+      ? centeredTop : (view.top+view.bottom-h-gap-ch)/2;
+    return {x:cx-cw/2,y:ty+h+gap,dx:cx-w/2-tree.left,dy:ty-tree.top};
+  }
+
   // Guided steps describe visible proof states, not a history of button clicks.
   // Choose the latest authored state whose witness is present in the tree.
   // Undo, contraction, expansion of either symmetric branch, and Expand All
@@ -245,6 +283,7 @@
     let positionFrame = 0, allowUndock = false;
     let displayedIndex = -1, pendingReveal = false, fade = null, navigation = 0;
     let suppressDependencyRefresh = false;
+    let openingZoomPending = guided && new URLSearchParams(location.search).get('proof-guide')==='1';
     const motion = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof panel.animate === 'function';
 
     const meta = notes.map((note, i) => {
@@ -344,6 +383,20 @@
       }
       if (!p || b.width>v.width-2*margin || b.height>v.height-2*margin ||
           viewport.clientWidth<620) {dock();return;}
+      // Raise the initial guide zoom only once, after the actual proof and
+      // note have been rendered. Fit the pair when space is constrained.
+      if(openingZoomPending && index===0 && makeRoom){
+        openingZoomPending=false;
+        const saved=stage.proofExplorerGetView?.();
+        if(saved && typeof stage.proofExplorerSetView==='function'){
+          const ratio=Math.min(1.45/saved.scale,(v.width-40)/p.width,
+            (v.height-40-28-b.height)/p.height);
+          if(Number.isFinite(ratio)&&ratio>0){
+            stage.proofExplorerSetView({...saved,scale:saved.scale*ratio});
+            p=tree.getBoundingClientRect();
+          }
+        }
+      }
       let t=target?.getBoundingClientRect() || p;
       const inside=c=>c.x>=v.left+margin && c.y>=v.top+margin &&
         c.x+b.width<=v.right-margin && c.y+b.height<=v.bottom-margin;
@@ -361,7 +414,8 @@
       const preferred=preference==='previous'?'left-of-anchor':preference;
       if (preferred!=='auto') {
         const adjacent = side => {
-          const cx=clamp((t.left+t.right-b.width)/2,v.left+margin,v.right-margin-b.width);
+          const horizontal=guided&&index===0&&(side==='below-tree'||side==='above-tree')?p:t;
+          const cx=clamp((horizontal.left+horizontal.right-b.width)/2,v.left+margin,v.right-margin-b.width);
           const cy=clamp((t.top+t.bottom-b.height)/2,v.top+margin,v.bottom-margin-b.height);
           if(side==='left-of-anchor') return {x:p.left-28-b.width,y:cy};
           if(side==='right-of-anchor') return {x:p.right+28,y:cy};
@@ -370,7 +424,9 @@
           return null;
         };
         if (guided && makeRoom && typeof stage.proofExplorerPanBy==='function') {
-          const plan=composeCommentary(v,p,t,b,preferred);
+          const plan=guided&&index===0&&preferred==='below-tree'
+            ? composeOpeningCommentary(v,p,b)
+            : composeCommentary(v,p,t,b,preferred);
           if(plan) {
             stage.proofExplorerPanBy(plan.dx,plan.dy);
             p=tree.getBoundingClientRect();
@@ -625,6 +681,7 @@
       notes.forEach((note,i) => {note.hidden = i !== index;});
       select.value = String(index);
       previous.disabled = backIndex()<0;
+      previous.hidden = guided && previous.disabled;
       next.hidden = guided && m.action!=='finish';
       next.textContent = guided ? 'Finish introduction' :
         index===notes.length-1 ? 'Finish' : 'Next →';

@@ -118,7 +118,7 @@ if (process.argv.includes('--registry')) {
 const layoutStart=commentary.indexOf('  function composeCommentary(');
 const layoutEnd=commentary.indexOf('  // Guided steps describe',layoutStart);
 assert(layoutStart>=0&&layoutEnd>layoutStart,'Cannot locate composition helper');
-const compose=new Function(commentary.slice(layoutStart,layoutEnd)+'\nreturn composeCommentary;')();
+const {compose,opening}=new Function(commentary.slice(layoutStart,layoutEnd)+'\nreturn {compose:composeCommentary,opening:composeOpeningCommentary};')();
 const rect=(left,top,width,height)=>({left,top,right:left+width,bottom:top+height,width,height});
 const view=rect(100,80,1400,800),tree=rect(550,250,450,300),anchor=rect(580,280,15,15),card={width:340,height:220};
 const left=compose(view,tree,anchor,card,'left-of-anchor');
@@ -130,6 +130,21 @@ const right=compose(view,tree,anchor,card,'right-of-anchor');
 check(right && right.x===tree.right+right.dx+28,'Right preference respects gap');
 const below=compose(view,tree,anchor,card,'below-tree');
 check(below && below.y===tree.bottom+below.dy+28,'Below preference respects gap');
+const openingTree=rect(430,300,220,72);
+const openingCard={width:410,height:240};
+const firstLayout=opening(view,openingTree,openingCard);
+check(firstLayout&&Math.abs(firstLayout.x+openingCard.width/2-(view.left+view.right)/2)<1,
+  'Opening note is centered on the viewport, not the expansion label');
+check(Math.abs(openingTree.left+firstLayout.dx+openingTree.width/2-(view.left+view.right)/2)<1,
+  'Opening tree shares the note centerline');
+check(Math.abs(openingTree.top+firstLayout.dy+openingTree.height/2-(view.top+view.bottom)/2)<1,
+  'Opening tree stays vertically centered when the note fits below');
+check(firstLayout.y===openingTree.bottom+firstLayout.dy+28,'Opening composition respects vertical gap');
+const tightView=rect(100,80,900,450);
+const tightOpening=opening(tightView,openingTree,openingCard);
+check(tightOpening&&Math.abs((openingTree.top+tightOpening.dy+tightOpening.y+openingCard.height)/2-(tightView.top+tightView.bottom)/2)<1,
+  'Shorter viewport centers the complete opening composition');
+check(opening(rect(0,0,350,450),openingTree,openingCard)===null,'Opening falls back when space is insufficient');
 const narrow=rect(100,80,650,800);
 check(compose(narrow,tree,anchor,card,'left-of-anchor')===null,'Narrow screen rejects impossible side composition');
 const small=rect(100,80,500,350);

@@ -464,6 +464,24 @@ def exercise_guide(page, base, mi_page, shots, tag):
     initial = signature(page)
     note(page, 1)
     expect(highlighted(page)).to_have_count(1)
+    expect(page.get_by_role("button", name="Previous note", include_hidden=True)).to_be_hidden()
+    settled(page)
+    opening_panel = page.locator(".pe-commentary-panel")
+    opening_tree = page.locator(".proof-explorer-stage .pe-tree")
+    viewport = page.locator(".proof-explorer-viewport")
+    geometry = [locator.bounding_box() for locator in (opening_panel, opening_tree, viewport)]
+    panel_box, tree_box, view_box = geometry
+    assert all(geometry), geometry
+    assert abs(panel_box["x"]+panel_box["width"]/2-tree_box["x"]-tree_box["width"]/2)<=2, geometry
+    assert abs(tree_box["x"]+tree_box["width"]/2-view_box["x"]-view_box["width"]/2)<=2, geometry
+    assert abs(panel_box["y"]-tree_box["y"]-tree_box["height"]-28)<=2, geometry
+    scale = page.locator(".proof-explorer-stage").evaluate("(e)=>e.proofExplorerGetView().scale")
+    assert scale >= 1.35, scale
+    paragraphs=opening_panel.locator(".pe-commentary-step:not([hidden]) .pe-commentary-body p")
+    expect(paragraphs.first).to_be_visible()
+    for paragraph in paragraphs.all():
+        assert paragraph.evaluate("(e)=>getComputedStyle(e).textAlign")=="justify"
+        assert paragraph.evaluate("(e)=>parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)")>=1.6
     screenshot(page, shots, tag + "-01")
     click_expansion(page, highlighted(page).first)
     note(page, 2)

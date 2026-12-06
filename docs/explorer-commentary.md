@@ -134,3 +134,12 @@ screens and the concluding note within the dependency panel stay in their
 normal layout. The authored placement remains the default on each new note and is
 reconsidered on viewport resizing. Ordinary proof-camera movements do not
 push a floating note, even before the reader has moved it manually.
+
+The first guided note with a below-tree preference uses a symmetrical
+opening composition: the tree and note share the viewport centerline,
+with the tree vertically centered if room permits. Shorter windows center
+the entire pair or use the existing fallback. Auto-open guides initially
+prefer 145% proof zoom, bounded by available space. This is a one-time
+camera adjustment, not a constraint on subsequent user zoom or expansion.
+Guide prose is justified with larger line spacing; Back is hidden when
+there is no previously visited step.
