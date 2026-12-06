@@ -280,7 +280,7 @@
     let index = 0;
     const visited = new Map(), placements = new Map(), manualPositions = new Map();
     let drag = null;
-    let positionFrame = 0, allowUndock = false;
+    let positionFrame = 0, allowUndock = false, recomposeOpening = false;
     let displayedIndex = -1, pendingReveal = false, fade = null, navigation = 0;
     let suppressDependencyRefresh = false;
     let openingZoomPending = guided && new URLSearchParams(location.search).get('proof-guide')==='1';
@@ -354,8 +354,8 @@
         }
       };
       panel.classList.remove('pe-commentary-docked');
-      const o=overlay.getBoundingClientRect(), b=panel.getBoundingClientRect();
-      const v=viewport.getBoundingClientRect();
+      const o=overlay.getBoundingClientRect();
+      let b=panel.getBoundingClientRect(), v=viewport.getBoundingClientRect();
       let p=tree?.getBoundingClientRect();
       const gap=14, margin=12;
       const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi));
@@ -394,6 +394,10 @@
           if(Number.isFinite(ratio)&&ratio>0){
             stage.proofExplorerSetView({...saved,scale:saved.scale*ratio});
             p=tree.getBoundingClientRect();
+            // The first camera/layout change can coincide with toolbar
+            // wrapping or MathJax completing the note's inline formulas.
+            b=panel.getBoundingClientRect();
+            v=viewport.getBoundingClientRect();
           }
         }
       }
@@ -502,14 +506,19 @@
       if (motion()) fade = panel.animate(
         [{opacity:.4},{opacity:1}], {duration:250,easing:'ease-in-out'});
     }
-    function schedulePosition(reconsiderDock = false) {
+    function schedulePosition(reconsiderDock = false, openingLayoutChanged = false) {
       allowUndock ||= reconsiderDock;
+      recomposeOpening ||= openingLayoutChanged;
       if (positionFrame) return;
       positionFrame = requestAnimationFrame(() => {
         positionFrame = 0;
         const reconsider = allowUndock;
+        const recompose = recomposeOpening && guided && index===0 &&
+          meta[index].placement==='below-tree' && !manualPositions.has(index) &&
+          !panel.classList.contains('pe-commentary-docked');
         allowUndock = false;
-        position(reconsider);
+        recomposeOpening = false;
+        position(reconsider,recompose);
         reveal();
       });
     }
@@ -525,11 +534,15 @@
       fade = panel.animate([{opacity:Number.isFinite(opacity)?opacity:1},{opacity:.4}], {
         duration:150,easing:'ease-in-out',fill:'forwards'});
     });
-    window.addEventListener('resize', () => schedulePosition(true));
-    // Dependencies change the workspace width, even without a window resize.
+    window.addEventListener('resize', () => schedulePosition(true,true));
+    // Toolbar wrapping, inline math and font metrics can change the initial
+    // composition after mount. Observe the actual card as well as the canvas.
+    // ResizeObserver does not observe transforms, so pan/zoom and moving the
+    // card itself do not invoke this first-step re-composition.
     if (typeof ResizeObserver === 'function') {
-      const observer = new ResizeObserver(() => schedulePosition());
+      const observer = new ResizeObserver(() => schedulePosition(false,true));
       observer.observe(viewport);
+      observer.observe(panel);
     }
     function setOpen(open) {
       stopDrag();
@@ -719,6 +732,9 @@
     if (new URLSearchParams(location.search).get('proof-guide') === '1') {
       toolbar.querySelector('button[aria-label="Fit proof to window"]')?.click();
       setOpen(true);
+      // Re-evaluate the opening after the first browser layout, before
+      // relying on its measured note and canvas dimensions.
+      schedulePosition(false,true);
     }
     return {refresh};
   }

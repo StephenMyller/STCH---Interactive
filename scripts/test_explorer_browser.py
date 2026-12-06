@@ -465,6 +465,17 @@ def exercise_guide(page, base, mi_page, shots, tag):
     note(page, 1)
     expect(highlighted(page)).to_have_count(1)
     expect(page.get_by_role("button", name="Previous note", include_hidden=True)).to_be_hidden()
+    # The opening must retain its symmetry after the toolbar, inline
+    # MathJax and the note have reached their final rendered dimensions.
+    # Wait for the actual geometry, not an arbitrary animation delay.
+    page.wait_for_function("""() => {
+        const c=document.querySelector('.pe-commentary-panel')?.getBoundingClientRect();
+        const t=document.querySelector('.proof-explorer-stage .pe-tree')?.getBoundingClientRect();
+        const v=document.querySelector('.proof-explorer-viewport')?.getBoundingClientRect();
+        return c&&t&&v&&Math.abs((c.left+c.right-t.left-t.right)/2)<=2 &&
+          Math.abs((t.left+t.right-v.left-v.right)/2)<=2 &&
+          Math.abs(c.top-t.bottom-28)<=2 && c.bottom<=v.bottom-12;
+    }""", timeout=10000)
     settled(page)
     opening_panel = page.locator(".pe-commentary-panel")
     opening_tree = page.locator(".proof-explorer-stage .pe-tree")

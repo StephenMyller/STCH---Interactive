@@ -145,6 +145,18 @@ const tightOpening=opening(tightView,openingTree,openingCard);
 check(tightOpening&&Math.abs((openingTree.top+tightOpening.dy+tightOpening.y+openingCard.height)/2-(tightView.top+tightView.bottom)/2)<1,
   'Shorter viewport centers the complete opening composition');
 check(opening(rect(0,0,350,450),openingTree,openingCard)===null,'Opening falls back when space is insufficient');
+// The measured failed browser configurations still have room for a
+// centered vertical composition after the note grows to its final height.
+for(const [width,height] of [[1440,900],[1100,800]]){
+  const measuredView=rect(0,107.03,width,height-107.03);
+  const measuredTree=rect(width/2-113.84,(height+107.03)/2-43.27,227.68,86.54);
+  const measuredCard={width:410,height:330.28};
+  const fixed=opening(measuredView,measuredTree,measuredCard);
+  check(fixed && Math.abs(fixed.x+205-width/2)<.01 &&
+    fixed.y+measuredCard.height<=height-20 &&
+    fixed.y===measuredTree.bottom+fixed.dy+28,
+    'Final measured opening layout fits at '+width+'x'+height);
+}
 const narrow=rect(100,80,650,800);
 check(compose(narrow,tree,anchor,card,'left-of-anchor')===null,'Narrow screen rejects impossible side composition');
 const small=rect(100,80,500,350);
