@@ -891,8 +891,28 @@ jobs:
           pages = list(site.rglob("*.html"))
           if not pages:
               raise SystemExit("Preview contains no HTML pages")
+          # Stamp the actual downloaded artifact, not only the cached
+          # skeleton. A stale HTML query can otherwise keep an old script
+          # in a returning reader's cache even when the new JS is published.
+          local_asset = re.compile(
+              r'(?P<prefix>\b(?:href|src)=(?P<q>["\']))'
+              r'(?P<asset>[^"\'?#]+?\.(?:css|js))'
+              r'(?:\?[^"\']*)?(?P=q)'
+          )
           for page in pages:
               html = page.read_text(encoding="utf-8")
+              def stamp(match):
+                  asset = match.group("asset")
+                  if "://" in asset or asset.startswith(("/", "//")):
+                      return match.group(0)
+                  if not (page.parent / asset).is_file():
+                      return match.group(0)
+                  return f'{match.group("prefix")}{asset}?v={version}{match.group("q")}'
+              html = local_asset.sub(stamp, html)
+              # Remove previous preview metadata if the input already
+              # contains it; the deployed source marker must be unique.
+              html = re.sub(r'<span title="Experimental source revision [^"]+"[^>]*>Development preview</span>', '', html)
+              html = html.replace(meta, "")
               html, heads = re.subn(r"</head>", lambda m: meta + "\n" + m[0],
                                     html, count=1, flags=re.I)
               html, bodies = re.subn(r"</body>", lambda m: badge + "\n" + m[0],
@@ -902,7 +922,24 @@ jobs:
                   if page == site / "index.html":
                       raise SystemExit("Preview entry page is not a full HTML document")
               page.write_text(html, encoding="utf-8")
-          print(f"Prepared {len(pages)} preview HTML files for isolated hosting.")
+          # Verify the output on disk. Check every textbook page referencing
+          # the Explorer, including pages unrelated to the current edit.
+          checked = 0
+          for page in pages:
+              html = page.read_text(encoding="utf-8")
+              links = re.findall(r'(?:src|href)=["\'](assets/(?:gentzen\.js|gentzen-panel\.css|theme\.js|textbook\.css)(?:\?[^"\']*)?)["\']', html)
+              if not links:
+                  continue
+              checked += 1
+              if not any(link == f'assets/gentzen.js?v={version}' for link in links):
+                  raise SystemExit(f"Preview missing current Explorer script: {page}")
+              if any(not link.endswith(f'?v={version}') for link in links):
+                  raise SystemExit(f"Stale preview asset revision in {page}: {links}")
+              if html.count(f'Experimental source revision {version}"') != 1:
+                  raise SystemExit(f"Incorrect preview revision marker: {page}")
+          if not checked:
+              raise SystemExit("No versioned textbook pages checked")
+          print(f"Prepared {len(pages)} preview HTML files; verified {checked} textbook pages at {version}.")
           PY
 
       - name: Check out dedicated preview hosting repository
