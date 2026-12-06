@@ -141,7 +141,11 @@ def exercise_landing(page, base, mi_page, shots, tag):
         expect(page.locator(".book-landing-demo > #gentzen-panel")).to_have_count(1)
         assert panel.evaluate("(p) => getComputedStyle(p).position") == "static"
     # Both authentic controls operate on that same example.
-    trigger = page.locator(".book-landing-heading button.gentzen-derivation-toggle")
+    trigger = page.locator(".book-landing-panel-explanation > p:first-child button.gentzen-derivation-toggle")
+    heading = page.locator(".book-landing-heading > p")
+    explorer_heading = page.locator(".book-landing-explorer-heading > p")
+    assert heading.evaluate("(e)=>getComputedStyle(e).fontSize") == explorer_heading.evaluate("(e)=>getComputedStyle(e).fontSize")
+    assert heading.evaluate("(e)=>getComputedStyle(e).fontWeight") == explorer_heading.evaluate("(e)=>getComputedStyle(e).fontWeight")
     expect(trigger).to_have_count(1)
     expect(trigger).to_have_attribute("aria-label", "Hide formal derivation")
     expect(trigger).to_have_attribute("aria-expanded", "true")
@@ -212,7 +216,8 @@ def exercise_landing(page, base, mi_page, shots, tag):
     expect(page.locator(".book-landing-panel-explanation.gentzen-linked-proof")).to_have_count(0)
     start = page.locator('nav.sidetoc a.tocsection[href^="Foundations-NBG.html"]')
     expect(start).to_have_count(1)
-    expect(page.locator(".book-landing-prerequisites a")).to_have_attribute("href", re.compile(r"Technical-Appendix\.html"))
+    expect(page.locator(".book-landing-prerequisites")).to_have_count(0)
+    expect(page.locator(".book-landing-overview").get_by_role("link", name="Technical Appendix")).to_have_attribute("href", re.compile(r"Technical-Appendix\.html"))
     about = page.locator("nav.sidetoc").get_by_role("link", name="About", exact=True)
     href = about.get_attribute("href")
     assert href and not href.startswith("#"), "About must be a separate HTML page"
@@ -279,37 +284,43 @@ def exercise_subclass_placement(page, base, tag):
         img = figure.locator("img.lateximage")
         expect(img).to_be_visible()
         assert img.evaluate("(i)=>i.getBoundingClientRect().width <= 21*parseFloat(getComputedStyle(document.documentElement).fontSize)+1")
-    # One illustration can have several references, including figure
-    # numbers elsewhere in the prose. Check every linked control against
-    # its own card, not the global number of expanded links.
-    figure_links = []
+    # Each referring paragraph now has a picture symbol instead of a
+    # clickable phrase. All symbols for a card share its accessible state.
+    expect(page.locator("a.side-panel-link[aria-expanded=true]")).to_have_count(0)
+    expect(page.locator(".gentzen-illustration-reference")).to_have_count(3)
+    figure_controls = []
     for figure in figures.all():
         card_id = figure.get_attribute("id")
         assert card_id
-        links = page.locator(f'a.side-panel-link[aria-controls="{card_id}"]')
-        assert links.count() >= 1, card_id
-        for link in links.all():
-            expect(link).to_have_attribute("aria-expanded", "true")
-            expect(link).to_have_class(re.compile(r"\bside-panel-link-active\b"))
-        figure_links.append(links)
-    # Verify a real dismissal changes all associated links, leaves the
-    # other illustration and its links alone, and does not reopen it.
+        controls = page.locator(f'button.gentzen-illustration-toggle[aria-controls="{card_id}"]')
+        assert controls.count() >= 1, card_id
+        for control in controls.all():
+            expect(control).to_have_attribute("aria-expanded", "true")
+            expect(control).to_have_attribute("aria-label", "Hide illustration")
+            expect(control).to_have_text("")
+            expect(control.locator("svg path")).to_have_count(1)
+            expect(control.locator("xpath=../..")).to_have_class(re.compile(r"\bgentzen-prose-control-host\b"))
+        figure_controls.append(controls)
+    assert sorted(c.count() for c in figure_controls) == [1, 2]
     figures.first.get_by_role("button", name="Close", exact=True).click()
     expect(figures.first).to_be_hidden()
     expect(figures.nth(1)).to_be_visible()
-    for link in figure_links[0].all():
-        expect(link).to_have_attribute("aria-expanded", "false")
-        expect(link).not_to_have_class(re.compile(r"\bside-panel-link-active\b"))
-    for link in figure_links[1].all():
-        expect(link).to_have_attribute("aria-expanded", "true")
-        expect(link).to_have_class(re.compile(r"\bside-panel-link-active\b"))
+    for control in figure_controls[0].all():
+        expect(control).to_have_attribute("aria-expanded", "false")
+    for control in figure_controls[1].all():
+        expect(control).to_have_attribute("aria-expanded", "true")
+    # Open from the later reference and close from the primary one.
+    figure_controls[0].last.click()
+    expect(figures.first).to_be_visible()
+    for control in figure_controls[0].all():
+        expect(control).to_have_attribute("aria-expanded", "true")
+    figure_controls[0].first.click()
+    expect(figures.first).to_be_hidden()
     figures.nth(1).get_by_role("button", name="Close", exact=True).click()
     expect(figures.nth(1)).to_be_hidden()
-    expect(figures.first).to_be_hidden()
-    for links in figure_links:
-        for link in links.all():
-            expect(link).to_have_attribute("aria-expanded", "false")
-            expect(link).not_to_have_class(re.compile(r"\bside-panel-link-active\b"))
+    for controls in figure_controls:
+        for control in controls.all():
+            expect(control).to_have_attribute("aria-expanded", "false")
     theorem = page.locator('[class*="amsthmbody"]:has([id="rule:subset-i"])')
     item = panel.locator('.formalderivation[data-pe-context-id="rule:subset-i"]')
     expect(item).to_have_count(1)

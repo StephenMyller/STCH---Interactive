@@ -194,3 +194,12 @@ its active state replaces the old grey proof highlight. Homepage placement
 is deliberately centered on the explanatory passage. The established
 vertical alignment modes and offsets remain available. Standalone full
 Explorer links and illustration/note controls are unchanged.
+
+Illustrations use the same contextual-control rail as unnumbered formal
+derivations, with a picture symbol instead of an inference tree. Existing
+LaTeX illustration references remain the source of the association, but
+are rendered as ordinary text with one symbol per referring paragraph.
+Repeated references share open/closed state. On wide screens the initial
+upper delimiter aligns with the associated paragraph rather than centering
+an illustration that may be taller than that paragraph. Collisions still
+apply. The homepage demonstration retains its centered placement.
