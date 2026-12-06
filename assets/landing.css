@@ -189,6 +189,9 @@ html.book-landing .gentzen-panel-header .proof-explorer-launch {
   grid-row: 1;
   justify-self: center;
   text-align: center;
+  /* The shared launcher has a .65rem right margin for flex layouts.
+     Grid centers the margin box, so reset it for symmetric alignment. */
+  margin: 0;
 }
 html.book-landing .gentzen-panel-header .gentzen-close {
   grid-column: 3;
