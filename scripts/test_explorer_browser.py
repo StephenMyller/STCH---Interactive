@@ -162,6 +162,8 @@ def exercise_landing(page, base, mi_page, shots, tag):
         assert principle.evaluate("(e)=>getComputedStyle(e).listStyleType") == "disc"
         expect(principle.locator(".listmarker")).to_be_hidden()
         assert principle.locator("p").evaluate("(e)=>parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)") >= 1.65
+    expect(page.locator(".book-landing-lead p")).to_contain_text("An interactive textbook on the foundations of mathematics")
+    assert page.locator(".book-landing-lead").evaluate("(e)=>getComputedStyle(e).borderBottomWidth") == "1px"
     assert page.locator(".book-landing-lead p").evaluate("(e)=>getComputedStyle(e).textAlign") == "center"
     assert page.locator(".book-landing-panel-explanation > p").first.evaluate("(e)=>getComputedStyle(e).textAlign") == "justify"
     heading = page.locator(".book-landing-heading > p")
