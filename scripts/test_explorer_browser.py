@@ -117,6 +117,18 @@ def screenshot(page, directory, label):
 
 
 
+def check_contents_order(page):
+    contents = page.locator("nav.sidetoc .sidetoccontents")
+    about = contents.get_by_role("link", name="About", exact=True)
+    expect(about).to_have_count(1)
+    expect(about.locator("xpath=..")).to_have_class(re.compile(r"\bgentzen-toc-about\b"))
+    expect(about.locator("xpath=..").locator(".gentzen-toc-toggle,.gentzen-toc-placeholder")).to_have_count(0)
+    expect(contents.get_by_role("link", name="Home", exact=True)).to_have_count(1)
+    order = contents.locator(":scope > p > a").all_text_contents()
+    assert order[0].strip() == "Home" and order[-1].strip() == "About", order
+    assert about.locator("xpath=..").evaluate("(e)=>getComputedStyle(e).borderTopWidth") == "1px"
+
+
 def exercise_landing(page, base, mi_page, shots, tag):
     page.goto(base + "/index.html", wait_until="domcontentloaded")
     expect(page.locator("html")).to_have_class(re.compile("book-landing"))
@@ -233,6 +245,7 @@ def exercise_landing(page, base, mi_page, shots, tag):
     expect(start).to_have_count(1)
     expect(page.locator(".book-landing-prerequisites")).to_have_count(0)
     expect(page.locator(".book-landing-overview").get_by_role("link", name="Technical Appendix")).to_have_attribute("href", re.compile(r"Technical-Appendix\.html"))
+    check_contents_order(page)
     about = page.locator("nav.sidetoc").get_by_role("link", name="About", exact=True)
     href = about.get_attribute("href")
     assert href and not href.startswith("#"), "About must be a separate HTML page"
@@ -241,12 +254,15 @@ def exercise_landing(page, base, mi_page, shots, tag):
     expect(page.get_by_role("heading", name="About", exact=True).first).to_be_visible()
     expect(page.get_by_text("The present textbook commits to a kind of", exact=False).first).to_be_visible()
     expect(page.locator(".book-landing-intro")).to_have_count(0)
+    check_contents_order(page)
+    expect(page.locator("nav.sidetoc").get_by_role("link", name="About", exact=True)).to_have_attribute("aria-current", "page")
     screenshot(page, shots, tag + "-about")
     print(f"PASS {tag}: homepage, separate About page, centered panel and guided launcher", flush=True)
 
 
 def exercise_context_placement(page, base, tag):
     page.goto(base + "/Sets-Proper-Classes.html", wait_until="domcontentloaded")
+    check_contents_order(page)
     theorem = page.locator('[class*="amsthmbody"]:has([id="rule:set-I"])')
     expect(theorem).to_have_count(1)
     # The symbol belongs to the actual heading, not a separate button row.
