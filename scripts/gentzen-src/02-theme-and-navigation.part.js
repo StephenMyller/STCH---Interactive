@@ -179,8 +179,7 @@ document.addEventListener('DOMContentLoaded', () => {
       level: levels.findIndex(name =>
         link.classList.contains(name))
     }))
-    .filter(entry => entry.row && entry.level >= 0 &&
-      !entry.row.classList.contains('gentzen-toc-about'));
+    .filter(entry => entry.row && entry.level >= 0);
 
   const stack = [];
 

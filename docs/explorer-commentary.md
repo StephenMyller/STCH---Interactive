@@ -114,8 +114,8 @@ Supported preferences: auto (default), left-of-anchor, right-of-anchor,
 left-of-tree, right-of-tree, below-tree, above-tree, previous. The side
 preferences place the card outside the tree's bounding rectangle.
 The anchor variants align vertically with the indicated inference;
-the tree variants align the card's vertical midpoint with the entire
-tree. Above/below align horizontally. In a guide, a new step can
+the tree variants align both the card and the tree with the canvas's
+vertical midpoint. Above/below align horizontally. In a guide, a new step can
 translate the proof and card as a centered composition when both fit,
 without changing zoom. "previous" first tries the existing position, then
 the left-side composition. If a preference cannot be satisfied, automatic
@@ -144,8 +144,9 @@ push a floating note, even before the reader has moved it manually.
 
 The first guided note with a below-tree preference uses a symmetrical
 opening composition: the tree and note share the viewport centerline,
-with the tree vertically centered if room permits. Shorter windows center
-the entire pair or use the existing fallback. Auto-open guides initially
+with the tree 16 CSS pixels above the vertical midpoint and a 44-pixel
+gap above the note if room permits. Shorter windows center the entire
+pair or use the existing fallback. Auto-open guides initially
 prefer 145% proof zoom, bounded by available space. This is a one-time
 camera adjustment, not a constraint on subsequent user zoom or expansion.
 Guide prose is justified with larger line spacing; Back is hidden when

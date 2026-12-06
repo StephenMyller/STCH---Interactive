@@ -130,6 +130,8 @@ for(const side of ['left-of-tree','right-of-tree']){
   const plan=compose(view,tree,anchor,card,side);
   check(plan && Math.abs(plan.y+card.height/2-(tree.top+plan.dy+tree.height/2))<.01,
     side+' shares the tree vertical centerline, not the eccentric anchor');
+  check(Math.abs(tree.top+plan.dy+tree.height/2-(view.top+view.bottom)/2)<.01,
+    side+' centers the entire composition vertically');
   check(side==='left-of-tree'?plan.x+card.width+28===tree.left+plan.dx:
     plan.x===tree.right+plan.dx+28,side+' respects the horizontal gap');
 }
@@ -138,7 +140,9 @@ const topTree=rect(550,85,450,180);
 const tallSide=compose(view,topTree,anchor,tallCard,'left-of-tree');
 check(tallSide && tallSide.y>=view.top+20 &&
   Math.abs(tallSide.y+tallCard.height/2-(topTree.top+tallSide.dy+topTree.height/2))<.01,
-  'Taller card moves tree just enough to preserve vertical alignment');
+  'Taller card and proof share the vertical midpoint');
+check(Math.abs(topTree.top+tallSide.dy+topTree.height/2-(view.top+view.bottom)/2)<.01,
+  'An initially high proof is recentered vertically');
 const right=compose(view,tree,anchor,card,'right-of-anchor');
 check(right && right.x===tree.right+right.dx+28,'Right preference respects gap');
 const below=compose(view,tree,anchor,card,'below-tree');
@@ -150,9 +154,9 @@ check(firstLayout&&Math.abs(firstLayout.x+openingCard.width/2-(view.left+view.ri
   'Opening note is centered on the viewport, not the expansion label');
 check(Math.abs(openingTree.left+firstLayout.dx+openingTree.width/2-(view.left+view.right)/2)<1,
   'Opening tree shares the note centerline');
-check(Math.abs(openingTree.top+firstLayout.dy+openingTree.height/2-(view.top+view.bottom)/2)<1,
-  'Opening tree stays vertically centered when the note fits below');
-check(firstLayout.y===openingTree.bottom+firstLayout.dy+28,'Opening composition respects vertical gap');
+check(Math.abs(openingTree.top+firstLayout.dy+openingTree.height/2-(view.top+view.bottom)/2+16)<1,
+  'Opening tree sits slightly above the vertical center when space permits');
+check(firstLayout.y===openingTree.bottom+firstLayout.dy+44,'Opening composition respects the increased vertical gap');
 const tightView=rect(100,80,900,450);
 const tightOpening=opening(tightView,openingTree,openingCard);
 check(tightOpening&&Math.abs((openingTree.top+tightOpening.dy+tightOpening.y+openingCard.height)/2-(tightView.top+tightView.bottom)/2)<1,
@@ -167,7 +171,7 @@ for(const [width,height] of [[1440,900],[1100,800]]){
   const fixed=opening(measuredView,measuredTree,measuredCard);
   check(fixed && Math.abs(fixed.x+205-width/2)<.01 &&
     fixed.y+measuredCard.height<=height-20 &&
-    fixed.y===measuredTree.bottom+fixed.dy+28,
+    fixed.y===measuredTree.bottom+fixed.dy+44,
     'Final measured opening layout fits at '+width+'x'+height);
 }
 // Preserve existing zoom and center on the canvas if possible.

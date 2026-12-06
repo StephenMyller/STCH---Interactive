@@ -122,11 +122,12 @@ def check_contents_order(page):
     about = contents.get_by_role("link", name="About", exact=True)
     expect(about).to_have_count(1)
     expect(about.locator("xpath=..")).to_have_class(re.compile(r"\bgentzen-toc-about\b"))
-    expect(about.locator("xpath=..").locator(".gentzen-toc-toggle,.gentzen-toc-placeholder")).to_have_count(0)
+    expect(about.locator("xpath=..").locator(".gentzen-toc-toggle")).to_have_count(0)
+    expect(about.locator("xpath=..").locator(".gentzen-toc-placeholder")).to_have_count(1)
     expect(contents.get_by_role("link", name="Home", exact=True)).to_have_count(1)
     order = contents.locator(":scope > p > a").all_text_contents()
     assert order[0].strip() == "Home" and order[-1].strip() == "About", order
-    assert about.locator("xpath=..").evaluate("(e)=>getComputedStyle(e).borderTopWidth") == "1px"
+    assert about.locator("xpath=..").evaluate("(e)=>getComputedStyle(e).borderTopWidth") == "0px"
 
 
 def exercise_landing(page, base, mi_page, shots, tag):
@@ -490,7 +491,7 @@ def exercise_guide(page, base, mi_page, shots, tag):
         const v=document.querySelector('.proof-explorer-viewport')?.getBoundingClientRect();
         return c&&t&&v&&Math.abs((c.left+c.right-t.left-t.right)/2)<=2 &&
           Math.abs((t.left+t.right-v.left-v.right)/2)<=2 &&
-          Math.abs(c.top-t.bottom-28)<=2 && c.bottom<=v.bottom-12 &&
+          Math.abs(c.top-t.bottom-44)<=2 && c.bottom<=v.bottom-12 &&
           Math.abs(document.querySelector('.proof-explorer-stage').proofExplorerGetView().scale-1.45)<=.02;
     }""", timeout=10000)
     settled(page)
@@ -502,7 +503,7 @@ def exercise_guide(page, base, mi_page, shots, tag):
     assert all(geometry), geometry
     assert abs(panel_box["x"]+panel_box["width"]/2-tree_box["x"]-tree_box["width"]/2)<=2, geometry
     assert abs(tree_box["x"]+tree_box["width"]/2-view_box["x"]-view_box["width"]/2)<=2, geometry
-    assert abs(panel_box["y"]-tree_box["y"]-tree_box["height"]-28)<=2, geometry
+    assert abs(panel_box["y"]-tree_box["y"]-tree_box["height"]-44)<=2, geometry
     scale = page.locator(".proof-explorer-stage").evaluate("(e)=>e.proofExplorerGetView().scale")
     assert abs(scale - 1.45) <= .02, f"Opening zoom reset: {scale}; final geometry: {geometry}"
     paragraphs=opening_panel.locator(".pe-commentary-step:not([hidden]) .pe-commentary-body p")
@@ -527,11 +528,13 @@ def exercise_guide(page, base, mi_page, shots, tag):
         const t=document.querySelector('.proof-explorer-stage .pe-tree').getBoundingClientRect();
         const v=document.querySelector('.proof-explorer-viewport').getBoundingClientRect();
         return {fits:t.width+c.width+28<=v.width-40 && Math.max(t.height,c.height)<=v.height-40,
-                gap:t.left-c.right, dy:(c.top+c.bottom-t.top-t.bottom)/2};
+                gap:t.left-c.right, dy:(c.top+c.bottom-t.top-t.bottom)/2,
+                centerError:(t.top+t.bottom-v.top-v.bottom)/2};
     }""")
     if side_geometry["fits"]:
         assert abs(side_geometry["gap"]-28)<=2, side_geometry
         assert abs(side_geometry["dy"])<=2, side_geometry
+        assert abs(side_geometry["centerError"])<=2, side_geometry
     screenshot(page, shots, tag + "-02")
     exercise_commentary_drag(page)
     click_expansion(page, highlighted(page).first)
@@ -542,11 +545,13 @@ def exercise_guide(page, base, mi_page, shots, tag):
         const t=document.querySelector('.proof-explorer-stage .pe-tree').getBoundingClientRect();
         const v=document.querySelector('.proof-explorer-viewport').getBoundingClientRect();
         return {fits:t.width+c.width+28<=v.width-40 && Math.max(t.height,c.height)<=v.height-40,
-                gap:t.left-c.right, dy:(c.top+c.bottom-t.top-t.bottom)/2};
+                gap:t.left-c.right, dy:(c.top+c.bottom-t.top-t.bottom)/2,
+                centerError:(t.top+t.bottom-v.top-v.bottom)/2};
     }""")
     if side_geometry["fits"]:
         assert abs(side_geometry["gap"]-28)<=2, side_geometry
         assert abs(side_geometry["dy"])<=2, side_geometry
+        assert abs(side_geometry["centerError"])<=2, side_geometry
     screenshot(page, shots, tag + "-03")
     click_expansion(page, highlighted(page).first)
     note(page, 4)
