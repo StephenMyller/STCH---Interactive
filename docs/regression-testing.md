@@ -2,30 +2,54 @@
 
 ## What runs on a feature-branch build
 
-1. Existing compiler verification checks that every authored complete proof
-   is present and the registry has been generated from restored source.
-2. Node fixtures exercise actual expansion code, including MI, both subclass
-   branches, binary proposition invocation, anchor state, and placement.
-3. A corpus test automatically discovers every authored full proof in the
-   assembled HTML, tests every advertised expansion in each visited state,
-   and follows a bounded recursive path (eight states per proof). The corpus
-   grows with the generated coverage manifest. It is not exhaustive over all
-   possible expansion orders.
-4. Structural checks reject disconnected or malformed rewrites, changed
-   conclusions, unresolved template placeholders and edits outside the
-   selected inference. These are structural checks, **not logical proof
-   verification** or a proof of capture-avoiding substitution.
-5. The generated static artifact is served on loopback and opened by
-   Playwright in Chromium and Firefox. Both exercise the complete MI guide,
-   Back, actual expansion links, dependencies, contract, bulk expansion and
-   undo at two desktop viewport sizes, plus a narrow-screen fallback.
-   Firefox also visits every authored complete proof from the generated
-   coverage manifest and exercises a first expandable inference when present.
-6. The online preview publishing job requires both the build and browser
-   regression matrix to succeed. A failure leaves the prior hosted preview
-   intact. Screenshots of the guide and failures are downloadable from the
-   workflow run, including failed runs. No publishing token is passed to the
-   browser jobs. The production workflow has not been changed.
+Every preview still compiles or restores the textbook skeleton, verifies
+authored proof placement, resolves references, regenerates the registry,
+assembles JavaScript (including its syntax check) and verifies essential
+website outputs. These publication integrity checks are never skipped.
+
+The regression planner compares the revision being built with the last
+successful preview workflow on the same branch, using the cumulative Git
+diff. It logs the basis, paths and chosen scope to the Actions summary.
+A failed or cancelled intermediate build cannot silently clear an earlier
+untested change. A missing baseline, non-ancestor baseline, unavailable API,
+manual dispatch or rerun requests the full suite.
+
+| Change | Node expansion checks | Browser checks |
+| --- | --- | --- |
+| Documentation or isolated plain prose paragraphs | No | None |
+| Homepage/About source with markup or other structural changes | Yes | Chromium, homepage/About/contents only |
+| Homepage stylesheet only | No | Chromium, homepage/About/contents only |
+| Modified mathematical source with structural changes | Yes | Firefox guide, homepage and every authored proof |
+| Shared textbook/Explorer CSS only | No | Full Chromium and Firefox coverage |
+| JavaScript, registry builder, new/deleted chapter, workflow, tests or unknown input | Yes | Full Chromium and Firefox coverage |
+
+Mixed changes take the broadest browser scope and the union of Node
+requirements. The plain-prose exception is intentionally narrow:
+standalone ordinary-text paragraphs outside TeX environments and display
+math, without TeX syntax, must be the only differences. Changes involving
+inline TeX, labels, macros, theorem environments, or structural formatting
+fall back to the mathematical or technical category. This is a conservative
+heuristic, not a general semantic LaTeX analysis.
+
+When required, the Node suite checks every registered rule variant and
+exercises all advertised expansions in bounded recursive corpus paths.
+Structural checks reject disconnected or malformed rewrites, changed
+conclusions, unresolved template placeholders and edits outside the selected
+inference. This is not a logical proof checker.
+
+Full browser coverage retains the existing complete guide, Back, expansion,
+dependencies, contract, bulk expansion and undo at two desktop viewport
+sizes, plus the narrow-screen fallback. Firefox also checks every authored
+complete proof. Homepage-only mode exercises the existing landing-page,
+navigation and separate essay tests at both desktop sizes, without running
+the proof engine guide or corpus.
+
+Publication requires a successful build and successful required browser
+jobs, or an explicitly planned no-browser run with the browser job skipped.
+Failed or cancelled required checks never authorize hosting. Browser jobs
+have no publishing token. Screenshots remain available for browser failures.
+Production publishing is unchanged. Before merging major feature work,
+manually dispatch a full preview against the exact revision to be reviewed.
 
 ## Running locally
 

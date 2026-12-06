@@ -284,7 +284,11 @@ def main():
     parser.add_argument("--browser", choices=("chromium", "firefox"), default="chromium")
     parser.add_argument("--screenshots", type=Path, default=Path("browser-test-results"))
     parser.add_argument("--all-proofs", action="store_true")
+    parser.add_argument("--landing-only", action="store_true",
+                        help="Check homepage, contents and About without exercising the proof engine.")
     args = parser.parse_args()
+    if args.landing_only and args.all_proofs:
+        parser.error("--landing-only and --all-proofs are mutually exclusive")
     site = args.site.resolve()
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     assert "mutual-inclusion" in manifest and (site / "index.html").is_file()
@@ -307,30 +311,32 @@ def main():
                 tag = f"{args.browser}-{width}"
                 try:
                     exercise_landing(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
-                    exercise_guide(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
+                    if not args.landing_only:
+                        exercise_guide(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                     assert not errors, errors
                 except Exception as exc:
                     failures.append(f"{tag}: {exc}")
                     screenshot(page, args.screenshots, tag + "-failure")
                 finally:
                     ctx.close()
-            # A narrow screen must render a usable note without requiring a
-            # side-by-side composition that is geometrically impossible.
-            ctx = browser.new_context(viewport={"width": 430, "height": 900}, reduced_motion="reduce")
-            page = ctx.new_page()
-            try:
-                page.goto(proof_url(base, manifest["mutual-inclusion"]["page"], "mutual-inclusion", True))
-                wait_ready(page)
-                note(page, 1)
-                bounds = page.locator(".pe-commentary-panel").bounding_box()
-                assert bounds and bounds["x"] >= -1 and bounds["x"] + bounds["width"] <= 431, bounds
-                screenshot(page, args.screenshots, args.browser + "-narrow")
-                print("PASS narrow viewport fallback", flush=True)
-            except Exception as exc:
-                failures.append(f"narrow: {exc}")
-                screenshot(page, args.screenshots, args.browser + "-narrow-failure")
-            finally:
-                ctx.close()
+            if not args.landing_only:
+                # A narrow screen must render a usable note without requiring a
+                # side-by-side composition that is geometrically impossible.
+                ctx = browser.new_context(viewport={"width": 430, "height": 900}, reduced_motion="reduce")
+                page = ctx.new_page()
+                try:
+                    page.goto(proof_url(base, manifest["mutual-inclusion"]["page"], "mutual-inclusion", True))
+                    wait_ready(page)
+                    note(page, 1)
+                    bounds = page.locator(".pe-commentary-panel").bounding_box()
+                    assert bounds and bounds["x"] >= -1 and bounds["x"] + bounds["width"] <= 431, bounds
+                    screenshot(page, args.screenshots, args.browser + "-narrow")
+                    print("PASS narrow viewport fallback", flush=True)
+                except Exception as exc:
+                    failures.append(f"narrow: {exc}")
+                    screenshot(page, args.screenshots, args.browser + "-narrow-failure")
+                finally:
+                    ctx.close()
             if args.all_proofs:
                 ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
                 for proof, record in sorted(manifest.items()):

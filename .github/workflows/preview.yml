@@ -19,11 +19,26 @@ concurrency:
 jobs:
   build-preview:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      browser_mode: ${{ steps.regression-plan.outputs.browser_mode }}
+      browsers: ${{ steps.regression-plan.outputs.browsers }}
     steps:
       - name: Get manuscript
         uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Determine required regression checks
+        id: regression-plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/plan_preview_regression.js --self-test
+          node scripts/plan_preview_regression.js
 
       - name: Save authored trees and fingerprint the same lightweight textbook
         id: skeleton
@@ -548,9 +563,11 @@ jobs:
           test -s assets/proof-rules.json
 
       - name: Test commentary against the generated proof registry
+        if: steps.regression-plan.outputs.node_tests == 'true'
         run: node scripts/test_explorer_commentary.js --registry
 
       - name: Verify every registered rule variant
+        if: steps.regression-plan.outputs.node_tests == 'true'
         run: node scripts/test_expansion_rules.js
 
       - name: Assemble Gentzen source modules
@@ -695,9 +712,11 @@ jobs:
           PY
 
       - name: Exercise all authored proof sources against the generated registry
+        if: steps.regression-plan.outputs.node_tests == 'true'
         run: node scripts/test_explorer_commentary.js --registry --corpus
 
       - name: Upload expansion benchmark
+        if: steps.regression-plan.outputs.node_tests == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: expansion-benchmark
@@ -735,6 +754,7 @@ jobs:
 
 
       - name: Upload authored proof coverage for browser tests
+        if: steps.regression-plan.outputs.browser_mode != 'none'
         uses: actions/upload-artifact@v4
         with:
           name: textbook-test-manifest
@@ -746,13 +766,14 @@ jobs:
   # publishing token. Screenshots remain available even if a test fails.
   browser-regression:
     needs: build-preview
+    if: needs.build-preview.outputs.browser_mode != 'none'
     # Pin a distribution supported by Playwright 1.57.0.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox]
+        browser: ${{ fromJSON(needs.build-preview.outputs.browsers) }}
     permissions:
       contents: read
     steps:
@@ -780,6 +801,7 @@ jobs:
             --manifest test-manifest/staging-coverage.json \
             --browser ${{ matrix.browser }} \
             --screenshots browser-test-results \
+            ${{ needs.build-preview.outputs.browser_mode == 'landing' && '--landing-only' || '' }} \
             ${{ matrix.browser == 'firefox' && '--all-proofs' || '' }}
       - name: Save regression screenshots
         if: always()
@@ -795,7 +817,13 @@ jobs:
   publish-online-preview:
     name: Publish isolated online preview
     needs: [build-preview, browser-regression]
-    if: github.repository == 'StephenMyller/STCH---Interactive' && github.ref == 'refs/heads/feature/explorer-commentary'
+    if: >-
+      ${{ !cancelled() &&
+          github.repository == 'StephenMyller/STCH---Interactive' &&
+          github.ref == 'refs/heads/feature/explorer-commentary' &&
+          needs.build-preview.result == 'success' &&
+          ((needs.build-preview.outputs.browser_mode == 'none' && needs.browser-regression.result == 'skipped') ||
+           (needs.build-preview.outputs.browser_mode != 'none' && needs.browser-regression.result == 'success')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
