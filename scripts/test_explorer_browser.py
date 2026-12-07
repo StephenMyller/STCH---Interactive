@@ -6,11 +6,14 @@ Requires playwright==1.57.0 and installed browsers (python -m playwright install
 No account, production website, or publishing credential is required.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import functools
 import http.server
 import json
+import os
 import re
 import threading
+import time
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
@@ -926,6 +929,38 @@ def exercise_proof(page, base, proof, record):
     print(f"PASS authored proof {proof}", flush=True)
 
 
+def exercise_corpus_batch(browser_name, base, records, shots):
+    # A Playwright instance is thread-affine. Each worker owns its own
+    # instance, browser, context and pages; only the static HTTP server is
+    # shared. This avoids concurrent use of the same proof/viewer state.
+    failures = []
+    with sync_playwright() as pw:
+        browser = getattr(pw, browser_name).launch()
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+        try:
+            for proof, record in records:
+                page = ctx.new_page()
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                try:
+                    exercise_proof(page, base, proof, record)
+                    assert not errors, errors
+                except Exception as exc:
+                    failures.append(f"{proof}: {exc}")
+                    screenshot(page, shots, re.sub(r"[^a-zA-Z0-9_-]", "-", proof) + "-failure")
+                finally:
+                    page.close()
+        finally:
+            ctx.close()
+            browser.close()
+    return failures
+
+
+def corpus_batches(manifest, workers):
+    records = sorted(manifest.items())
+    return [records[i::workers] for i in range(workers) if records[i::workers]]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--site", type=Path, default=Path("site"))
@@ -933,6 +968,8 @@ def main():
     parser.add_argument("--browser", choices=("chromium", "firefox"), default="chromium")
     parser.add_argument("--screenshots", type=Path, default=Path("browser-test-results"))
     parser.add_argument("--all-proofs", action="store_true")
+    parser.add_argument("--corpus-workers", type=int, default=2,
+                        help="Maximum independent headless workers for the authored-proof corpus (1 for serial).")
     parser.add_argument("--landing-only", action="store_true",
                         help="Check homepage, contents and About without exercising the proof engine.")
     parser.add_argument("--layout-only", action="store_true",
@@ -940,6 +977,8 @@ def main():
     args = parser.parse_args()
     if sum((args.landing_only, args.layout_only, args.all_proofs)) > 1:
         parser.error("--landing-only, --layout-only and --all-proofs are mutually exclusive")
+    if not 1 <= args.corpus_workers <= 2:
+        parser.error("--corpus-workers must be 1 or 2")
     site = args.site.resolve()
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     assert "mutual-inclusion" in manifest and (site / "index.html").is_file()
@@ -998,22 +1037,24 @@ def main():
                     screenshot(page, args.screenshots, args.browser + "-narrow-failure")
                 finally:
                     ctx.close()
-            if args.all_proofs:
-                ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
-                for proof, record in sorted(manifest.items()):
-                    page = ctx.new_page()
-                    errors = []
-                    page.on("pageerror", lambda e: errors.append(str(e)))
-                    try:
-                        exercise_proof(page, base, proof, record)
-                        assert not errors, errors
-                    except Exception as exc:
-                        failures.append(f"{proof}: {exc}")
-                        screenshot(page, args.screenshots, re.sub(r"[^a-zA-Z0-9_-]", "-", proof) + "-failure")
-                    finally:
-                        page.close()
-                ctx.close()
             browser.close()
+        if args.all_proofs:
+            # Keep animation-sensitive guide checks serial and isolate them
+            # from corpus activity. Only the independent proof pages run in
+            # parallel, with a conservative two-worker cap.
+            cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+            workers = min(args.corpus_workers, max(1, cpus))
+            batches = corpus_batches(manifest, workers)
+            assert sum(map(len, batches)) == len(manifest), "corpus coverage lost"
+            assert {proof for batch in batches for proof, _ in batch} == set(manifest), "corpus coverage mismatch"
+            started = time.monotonic()
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                futures = [pool.submit(exercise_corpus_batch, args.browser, base, batch, args.screenshots)
+                           for batch in batches]
+                for future in futures:
+                    failures.extend(future.result())
+            print(f"CORPUS TIMING: {len(manifest)} proofs, {len(batches)} workers, {time.monotonic()-started:.1f}s",
+                  flush=True)
     finally:
         server.shutdown()
         server.server_close()

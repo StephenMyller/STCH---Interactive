@@ -82,7 +82,15 @@ approval or every possible expansion path. Add cases as new proofs/rules
 are introduced. No production merge is implied by a green preview.
 
 The browser job is pinned to Ubuntu 24.04, supported by Playwright 1.57.0.
-The compilation workflow continues to use its original runner.
+Its setup script reads the pinned CLI's exact dependency list and attempts
+to install it with the existing APT indexes; if that fails or the output
+format changes, the standard installer refreshes indexes and installs the
+complete dependency set. Chromium downloads only the headless shell used
+by the tests. The Firefox corpus runs in up to two independent browser
+workers after the serial guide, with the same per-proof coverage and failure
+checks. Use `--corpus-workers 1` for a serial diagnostic run. Setup and corpus
+durations are logged. The compilation workflow continues to use its original
+runner and conservative Lwarp reference validation.
 
 ## Rule contracts and proof-state safety
 
