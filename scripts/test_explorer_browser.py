@@ -101,6 +101,15 @@ def note(page, n):
     settled(page)
     # Only the actual interaction advances the introduction.
     expect(page.get_by_role("button", name="Next →", exact=True)).to_have_count(0)
+    action = page.locator(".pe-commentary-step:not([hidden]) .pe-commentary-instruction")
+    if n < 5:
+        expect(action).to_have_count(1)
+        expect(action).to_be_visible()
+        expect(action.locator("button, a")).to_have_count(0)
+        expect(action).to_contain_text("Click")
+    else:
+        expect(action).to_have_count(0)
+        expect(page.get_by_role("button", name="Finish introduction")).to_be_visible()
 
 
 def highlighted(page):
@@ -526,7 +535,7 @@ def exercise_guide(page, base, mi_page, shots, tag):
     scale = page.locator(".proof-explorer-stage").evaluate("(e)=>e.proofExplorerGetView().scale")
     assert abs(scale - 1.45) <= .02, f"Opening zoom reset: {scale}; final geometry: {geometry}"
     paragraphs=opening_panel.locator(".pe-commentary-step:not([hidden]) .pe-commentary-body p")
-    expect(paragraphs).to_have_count(1)
+    expect(paragraphs).to_have_count(2)
     expect(paragraphs.first).to_be_visible()
     expect(paragraphs.first).not_to_contain_text("at your own pace")
     grip = opening_panel.get_by_role("button", name="Move commentary")
@@ -535,11 +544,32 @@ def exercise_guide(page, base, mi_page, shots, tag):
     assert grip_box and first_text
     assert first_text["y"] - grip_box["y"] - grip_box["height"] >= 12, (grip_box, first_text)
     for paragraph in paragraphs.all():
-        assert paragraph.evaluate("(e)=>getComputedStyle(e).textAlign")=="justify"
-        assert paragraph.evaluate("(e)=>parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)")>=1.6
+        if paragraph.evaluate("(e)=>!!e.closest('.pe-commentary-instruction')"):
+            assert paragraph.evaluate("(e)=>getComputedStyle(e).textAlign")=="left"
+        else:
+            assert paragraph.evaluate("(e)=>getComputedStyle(e).textAlign")=="justify"
+            assert paragraph.evaluate("(e)=>parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)")>=1.6
     screenshot(page, shots, tag + "-01")
+    # Observe the real Web Animations calls without changing their timing
+    # or the proof DOM. A correct final tree alone does not test the reveal.
+    page.evaluate("""() => {
+        const original=Element.prototype.animate;
+        window.__proofRevealEffects={moves:0,reveals:0,outlines:0};
+        Element.prototype.animate=function(frames,options){
+            if(Array.isArray(frames)&&this.matches('.pe-tree mjx-container')){
+                if(frames.some(f=>f.transform?.includes('translate(')))window.__proofRevealEffects.moves++;
+                if(frames.some(f=>f.filter?.includes('drop-shadow(')))window.__proofRevealEffects.reveals++;
+            }
+            if(Array.isArray(frames)&&this.matches('.pe-tree .pe-node')&&frames.some(f=>f.outline))
+                window.__proofRevealEffects.outlines++;
+            return original.call(this,frames,options);
+        };
+    }""")
     click_expansion(page, highlighted(page).first)
     note(page, 2)
+    effects=page.evaluate("window.__proofRevealEffects")
+    assert effects["moves"] >= 1 and effects["reveals"] >= 1 and effects["outlines"] == 1, effects
+    print(f"PASS {tag}: continuous proof reveal {effects}", flush=True)
     expanded = signature(page)
     assert len(expanded) > len(initial), "MI must directly reveal the proof of Antisymmetry"
     expect(page.locator('.proof-explorer-stage .pe-node[data-pe-anchor="mi-subclass-left"]')).to_have_count(1)
@@ -646,6 +676,17 @@ def exercise_guide(page, base, mi_page, shots, tag):
     note(page, 5)
     page.get_by_role("button", name="Finish introduction").click()
     expect(page.locator(".pe-commentary-panel")).to_be_hidden()
+    expect(page.locator(".pe-dependency-panel")).to_be_hidden()
+    page.wait_for_function("""() => {
+        const s=document.querySelector('.proof-explorer-stage');
+        const t=s?.querySelector('.pe-tree')?.getBoundingClientRect();
+        const v=document.querySelector('.proof-explorer-viewport')?.getBoundingClientRect();
+        return s&&t&&v&&!s.dataset.peGuideCamera&&
+            Math.abs((t.left+t.right-v.left-v.right)/2)<3&&
+            Math.abs((t.top+t.bottom-v.top-v.bottom)/2)<3&&
+            t.width<=v.width-40&&t.height<=v.height-40;
+    }""", timeout=10000)
+    screenshot(page, shots, tag + "-complete")
     assert page.locator(".pe-foundation-strip .is-used").all_text_contents() == foundation
     # Use the actual toolbar controls, not synthetic proof-state mutations.
     page.get_by_role("button", name="Contract all rules").click()

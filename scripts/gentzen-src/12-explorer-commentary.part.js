@@ -65,6 +65,19 @@
       margin: 0 0 .7em;
     }
     .pe-commentary-guide .pe-commentary-body p:last-child { margin-bottom: .15rem; }
+    /* The reader's one next action is distinguished typographically,
+       not by adding a second competing button. */
+    .pe-commentary-guide .pe-commentary-instruction {
+      border-top: 1px solid var(--pe-note-border);
+      margin-top: .75rem; padding-top: .65rem;
+      font-size: .89rem; line-height: 1.5;
+      color: var(--pe-note-accent);
+    }
+    .pe-commentary-guide .pe-commentary-body .pe-commentary-instruction p {
+      text-align: left !important;
+      font-size: inherit; line-height: inherit;
+      margin: 0;
+    }
     .proof-explorer-toolbar button.pe-commentary-deps {
       color: #825709 !important; border-color: #ad873f;
       text-shadow: 0 0 6px #b58b2830;
@@ -715,8 +728,15 @@
     progress.className = 'pe-commentary-progress';
     progress.setAttribute('aria-live','polite');
     const next = button('Next →', () => {
-      if (index === notes.length-1) setOpen(false);
-      else if(!guided) choose(index+1);
+      if (index === notes.length-1) {
+        setOpen(false);
+        if(guided){
+          // Completing the guide reveals the mathematical object itself,
+          // without a separate congratulatory screen or another action.
+          if(dependenciesOpen()) deps()?.click();
+          stage.proofExplorerCenterComplete?.();
+        }
+      } else if(!guided) choose(index+1);
     });
     if(guided) next.classList.add('pe-commentary-finish');
     const locate = button('Locate', () => {

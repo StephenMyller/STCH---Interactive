@@ -24,7 +24,7 @@ function loadEngine(){
   const cut=engine.lastIndexOf(boundary);
   if(cut<0)throw Error('Cannot locate engine startup boundary');
   const source=engine.slice(0,cut)+'\n'+parser+
-    '\nObject.assign(out,{parseLayoutTree,allApplications,expandWithForwarding,markExpandableRules,scanProofInferences,validateExpansion,formulaKey,substituteFormula,freshSubstitutions,labelNumbers,forallStarDependencies,graftPremises,proofHistoryTransition,applicationLabel,referencedProposition});\n})();';
+    '\nObject.assign(out,{parseLayoutTree,planProofReveal,allApplications,expandWithForwarding,markExpandableRules,scanProofInferences,validateExpansion,formulaKey,substituteFormula,freshSubstitutions,labelNumbers,forallStarDependencies,graftPremises,proofHistoryTransition,applicationLabel,referencedProposition});\n})();';
   const out={};
   new Function('document','location','URLSearchParams','out',source)(
     {createElement:()=>({}),head:{append(){}}},

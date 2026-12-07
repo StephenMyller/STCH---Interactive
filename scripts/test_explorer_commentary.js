@@ -70,6 +70,16 @@ const first = out.allApplications(initial,rules,props);
 check(first.length===1&&first[0].rule.id==='rule:mutual-inclusion','MI is expandable');
 const result=out.expandWithForwarding(initial,first[0].id,rules,props);
 const antisymProof=result.source;
+const reveal=out.planProofReveal(initial,antisymProof,first[0]);
+check(reveal&&reveal.matches.length===3&&reveal.oldCount===3&&reveal.introduced.length===reveal.newCount-3,'MI reveal retains exactly the original conclusion and two premises');
+check(reveal.matches.some(([a,b])=>a===0&&b===reveal.root),'Selected conclusion remains the same visual object');
+check(new Set(reveal.matches.map(p=>p[1])).size===reveal.matches.length,'No duplicate visual correspondence');
+check(out.planProofReveal(initial,antisymProof,{start:-1,end:-1})===null,'Unknown selection declines the continuous transition');
+const ambiguousOld='\\AxiomC{\\(A=A\\)}\\AxiomC{\\(A=A\\)}\\RightLabel{R}\\BinaryInfC{\\(B=B\\)}';
+const ambiguousNew='\\AxiomC{\\(A=A\\)}\\AxiomC{\\(A=A\\)}\\RightLabel{S}\\BinaryInfC{\\(B=B\\)}';
+const ambiguousRoot=out.parseLayoutTree(ambiguousOld);
+const ambiguous=out.planProofReveal(ambiguousOld,ambiguousNew,ambiguousRoot);
+check(ambiguous&&ambiguous.matches.length===1&&ambiguous.introduced.length===2,'Indistinguishable repeated premises are not falsely identified');
 check(result.origins.length===1&&result.origins[0].id===propId,
   'MI expansion retains Antisymmetry provenance');
 check(!/\\land/.test(antisymProof)&&!antisymProof.includes(propLabel),
@@ -93,6 +103,9 @@ check(a2.includes('mi-subclass-left')&&a2.includes('mi-subclass-right')&&
 const hits = out.allApplications(antisymProof,rules,props);
 check(hits.length===2&&hits.every(x=>x.rule.id==='rule:subset-e'),'Both subclass inferences expand independently');
 const expLeft = out.expandWithForwarding(antisymProof,hits[0].id,rules,props).source;
+const nestedReveal=out.planProofReveal(antisymProof,expLeft,hits[0]);
+check(nestedReveal&&nestedReveal.matches.length===nestedReveal.oldCount,'Nested subclass expansion retains unaffected branches and both original premises');
+check(nestedReveal.introduced.length===nestedReveal.newCount-nestedReveal.oldCount,'Nested reveal marks only the introduced reasoning');
 const a3 = anchors(out.parseLayoutTree(out.markExpandableRules(expLeft,rules,props).tex));
 check(a3.includes('subset-e-definition')&&a3.includes('mi-subclass-right')&&
       a3.includes('mi-extensionality')&&!a3.includes('mi-subclass-left'),'Nested expansion preserves other branch');
@@ -109,6 +122,7 @@ const guideEnd = commentary.indexOf('\n  function mount(',guideStart);
 assert(guideStart >= 0 && guideEnd > guideStart,'Cannot locate guide state function');
 const guideIndex = new Function(commentary.slice(guideStart,guideEnd)+'\nreturn guideIndex;')();
 check((ext.match(/\\begin\{explorerstep\}/g)||[]).length===5,'Five authored commentary steps');
+check((ext.match(/\\begin\{BlockClass\}\{pe-commentary-instruction\}/g)||[]).length===4,'Four explicit instructions and a concluding Finish action');
 const steps = [
   {anchor:'mi-root',minimum:1},
   {anchor:'mi-subclass-left',minimum:1},

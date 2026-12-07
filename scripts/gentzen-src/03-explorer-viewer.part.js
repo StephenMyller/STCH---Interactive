@@ -418,6 +418,52 @@
       }
       paint();
     };
+    // Center the completed guide on the full canvas. Keep the current
+    // magnification when it fits; reduce it only as much as necessary.
+    // All ordinary reader input cancels this optional camera motion.
+    let guideCameraFrame=0;
+    const cancelGuideCamera=()=>{
+      if(guideCameraFrame)cancelAnimationFrame(guideCameraFrame);
+      guideCameraFrame=0;
+      delete stage.dataset.peGuideCamera;
+    };
+    stage.proofExplorerCancelGuideCamera=cancelGuideCamera;
+    stage.proofExplorerCenterComplete=()=>{
+      cancelGuideCamera();
+      const proof=stage.querySelector('.pe-tree');
+      if(!proof)return;
+      const v=viewport.getBoundingClientRect(),b=proof.getBoundingClientRect();
+      if(b.width<=0||b.height<=0||v.width<=48||v.height<=48)return;
+      const ratio=Math.min(1,(v.width-48)/b.width,(v.height-48)/b.height);
+      const target={
+        x:(v.width-b.width*ratio)/2-(b.left-v.left-x)*ratio,
+        y:(v.height-b.height*ratio)/2-(b.top-v.top-y)*ratio,
+        scale:scale*ratio
+      };
+      if(![target.x,target.y,target.scale].every(Number.isFinite)||target.scale<=0)return;
+      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+        stage.proofExplorerSetView(target);return;
+      }
+      const from={x,y,scale},start=performance.now();
+      stage.dataset.peGuideCamera='moving';
+      const frame=now=>{
+        const t=Math.min(1,Math.max(0,(now-start)/420));
+        const eased=1-Math.pow(1-t,3);
+        stage.proofExplorerSetView({
+          x:from.x+(target.x-from.x)*eased,
+          y:from.y+(target.y-from.y)*eased,
+          scale:from.scale+(target.scale-from.scale)*eased
+        });
+        if(t<1)guideCameraFrame=requestAnimationFrame(frame);
+        else cancelGuideCamera();
+      };
+      guideCameraFrame=requestAnimationFrame(frame);
+    };
+    viewport.addEventListener('pointerdown',cancelGuideCamera,{capture:true});
+    viewport.addEventListener('wheel',cancelGuideCamera,{capture:true,passive:true});
+    window.addEventListener('resize',cancelGuideCamera);
+    toolbar.addEventListener('click',cancelGuideCamera,{capture:true});
+    stage.addEventListener('stch:proof-will-render',cancelGuideCamera);
     const fit = () => {
       const w = Math.max(stage.offsetWidth, 1);
       const h = Math.max(stage.offsetHeight, 1);
