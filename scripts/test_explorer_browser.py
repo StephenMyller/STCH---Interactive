@@ -135,6 +135,10 @@ def exercise_inline_math_typography(page, base, mi_page, tag):
         return [prose,statement,proof].map(e=>e?ratio(e):null);
     }""")
     assert all(v is not None and abs(v-1.8)<.03 for v in leading), leading
+    assert page.locator("main.bodycontainer .nbg-section-start > b:first-child").evaluate_all(
+        """numbers=>numbers.length>0&&numbers.every(n=>
+            getComputedStyle(n).color===getComputedStyle(n.parentElement).color&&
+            getComputedStyle(n).whiteSpace==='nowrap')"""), "Paragraph numbers must be neutral and nonbreaking"
     actual = page.locator("main.bodycontainer .book-inline-math-unit")
     assert actual.count() > 0, "No authored inline math groups found"
     assert actual.evaluate_all("""units => units.some(u=>u.lastChild.nodeType===3&&
@@ -278,6 +282,20 @@ def check_reading_title(page):
             display:getComputedStyle(h).display,align:getComputedStyle(h).textAlign};
     }""")
     assert ornament == {"arc":"1px","side":"1px","radius":"50%","rule":"1px","display":"flex","align":"left"}, ornament
+    # The book title and current section now form a single masthead.
+    header = title.evaluate("""h => {
+        const section=h.parentElement;
+        const headings=[...section.querySelectorAll(':scope > h4:first-of-type,:scope > h5:first-of-type')];
+        const last=headings.at(-1),hb=h.getBoundingClientRect();
+        if(!last)return null;
+        return {titleBorder:getComputedStyle(h).borderBottomWidth,
+            sectionBorder:getComputedStyle(last).borderBottomWidth,
+            earlierBorders:headings.slice(0,-1).map(e=>getComputedStyle(e).borderBottomWidth),
+            aligned:headings.every(e=>Math.abs(e.getBoundingClientRect().left-hb.left)<2),
+            below:headings.every(e=>e.getBoundingClientRect().top>=hb.bottom-1)};
+    }""")
+    assert header and header["titleBorder"]=="0px" and header["sectionBorder"]=="1px", header
+    assert header["aligned"] and header["below"] and all(v=="0px" for v in header["earlierBorders"]), header
 
 
 def exercise_landing(page, base, mi_page, shots, tag):
@@ -434,6 +452,29 @@ def exercise_landing(page, base, mi_page, shots, tag):
     assert [n.strip() for n in numbers] == ["§1","§1.1","§2","§3","§3.1","§4","§5","§5.1","§6","§6.1"], numbers
     expect(essay.locator(".book-about-subnumber")).to_have_count(4)
     expect(essay.locator(".nbg-section-start")).to_have_count(0)
+    geometry=essay.evaluate("""e=>{
+        const section=e.closest('section.textbody'),title=section.querySelector(':scope > h1');
+        const b=e.getBoundingClientRect(),t=title.getBoundingClientRect();
+        const p=e.querySelector('p').getBoundingClientRect();
+        return {left:b.left-t.left,right:b.right-t.right,proseLeft:p.left-t.left,
+            neutral:[...e.querySelectorAll('.book-about-number,.book-about-subnumber')].every(n=>
+                getComputedStyle(n).color===getComputedStyle(n.parentElement).color)};
+    }""")
+    assert all(abs(geometry[k])<=2 for k in ("left","right","proseLeft")) and geometry["neutral"], geometry
+    # Color follows the text in both themes, never the theorem color system.
+    assert essay.evaluate("""e=>{
+        const root=document.documentElement,old=root.getAttribute('data-book-theme');
+        try {
+            return ['light','dark'].every(theme=>{
+                root.setAttribute('data-book-theme',theme);
+                return [...e.querySelectorAll('.book-about-number,.book-about-subnumber')].every(n=>
+                    getComputedStyle(n).color===getComputedStyle(n.parentElement).color);
+            });
+        } finally {
+            if(old===null)root.removeAttribute('data-book-theme');
+            else root.setAttribute('data-book-theme',old);
+        }
+    }""")
     expect(page.locator(".book-landing-intro")).to_have_count(0)
     check_contents_order(page)
     expect(page.locator("nav.sidetoc").get_by_role("link", name="About", exact=True)).to_have_attribute("aria-current", "page")
