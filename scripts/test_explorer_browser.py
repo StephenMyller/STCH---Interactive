@@ -298,7 +298,7 @@ def check_reading_title(page):
             below:headings.every(e=>e.getBoundingClientRect().top>=hb.bottom-1),
             localSize:parseFloat(getComputedStyle(last).fontSize),
             bookSize:parseFloat(getComputedStyle(h).fontSize),
-            hierarchy:headings.slice(0,-1).every(e=>parseFloat(getComputedStyle(e).fontSize)<parseFloat(getComputedStyle(last).fontSize))};
+            hierarchy:headings.slice(0,-1).every(e=>parseFloat(getComputedStyle(e).fontSize)>parseFloat(getComputedStyle(last).fontSize))};
     }""")
     assert header and header["titleBorder"]=="0px" and header["sectionBorder"]=="1px", header
     assert header["aligned"] and header["below"] and all(v=="0px" for v in header["earlierBorders"]), header
@@ -447,24 +447,29 @@ def exercise_landing(page, base, mi_page, shots, tag):
     check_reading_title(page)
     expect(page.locator(".book-pagination").get_by_role("link", name="Next section", exact=True)).to_have_count(1)
     expect(page.locator(".book-pagination").get_by_role("link", name="Begin Reading", exact=True)).to_have_count(0)
-    # The numbered label uses the full paragraph measure, and its body
-    # follows on the next line without a hanging indent or semantic color.
+    # A running paragraph marker must stay on the same line as prose.
     numbered = page.locator("section.textbody p:has(> .nbg-section-start)")
     assert numbered.count() > 0
     numbered_metrics = numbered.evaluate_all("""ps=>ps.map(p=>{
         const label=p.querySelector(':scope > .nbg-section-start'),num=label.querySelector('b');
-        const a=p.getBoundingClientRect(),b=label.getBoundingClientRect(),s=getComputedStyle(p);
+        const s=getComputedStyle(num);
         const minor=/^§[0-9]+(?:[.][0-9]+)+$/.test(num.textContent.trim());
+        const marker=num.getBoundingClientRect();
+        let text=label.nextSibling;
+        while(text && (text.nodeType!==3 || !text.textContent.trim())) text=text.nextSibling;
+        let sameLine=true;
+        if(text){
+            const r=document.createRange(),offset=text.textContent.search(/[^\\s]/);
+            r.setStart(text,offset);r.setEnd(text,offset+1);
+            const first=r.getBoundingClientRect();
+            sameLine=first.top<marker.bottom && first.bottom>marker.top;
+        }
         return {number:num.textContent,minor,classified:label.classList.contains('nbg-subnumber'),
-            block:getComputedStyle(label).display==='block',
-            left:Math.abs(a.left+parseFloat(s.paddingLeft)+parseFloat(s.borderLeftWidth)-b.left),
-            right:Math.abs(a.right-parseFloat(s.paddingRight)-parseFloat(s.borderRightWidth)-b.right),
-            neutral:getComputedStyle(num).color===s.color,
-            size:parseFloat(getComputedStyle(label).fontSize),
-            lineHeight:parseFloat(getComputedStyle(label).lineHeight),
-            gap:parseFloat(getComputedStyle(label).marginBottom)};
+            inline:getComputedStyle(label).display==='inline',sameLine,
+            neutral:s.color===getComputedStyle(p).color,
+            size:parseFloat(s.fontSize),family:s.fontFamily,weight:s.fontWeight};
     })""")
-    assert all(m["block"] and m["left"]<2 and m["right"]<2 and m["neutral"] and
+    assert all(m["inline"] and m["sameLine"] and m["neutral"] and
                m["minor"]==m["classified"] for m in numbered_metrics), numbered_metrics
     screenshot(page, shots, tag + "-reading")
     page.goto(base + "/" + href, wait_until="domcontentloaded")
@@ -480,13 +485,13 @@ def exercise_landing(page, base, mi_page, shots, tag):
     expect(essay.locator(".book-about-subnumber")).to_have_count(4)
     expect(essay.locator(".nbg-section-start")).to_have_count(0)
     about_metrics = headings.evaluate_all("""hs=>hs.map(h=>{
-        const s=getComputedStyle(h);
-        return {minor:!!h.querySelector('.book-about-subnumber'),size:parseFloat(s.fontSize),
-            lineHeight:parseFloat(s.lineHeight),gap:parseFloat(s.marginBottom)};
+        const n=h.querySelector('.book-about-number,.book-about-subnumber'),s=getComputedStyle(n);
+        return {minor:n.classList.contains('book-about-subnumber'),size:parseFloat(s.fontSize),
+            family:s.fontFamily,weight:s.fontWeight};
     })""")
     for record in numbered_metrics:
         reference = next(m for m in about_metrics if m["minor"]==record["minor"])
-        assert all(abs(record[k]-reference[k])<.1 for k in ("size","lineHeight","gap")), (record, reference)
+        assert abs(record["size"]-reference["size"])<.1 and record["weight"]==reference["weight"], (record, reference)
     geometry=essay.evaluate("""e=>{
         const section=e.closest('section.textbody'),title=section.querySelector(':scope > h1');
         const b=e.getBoundingClientRect(),t=title.getBoundingClientRect();
