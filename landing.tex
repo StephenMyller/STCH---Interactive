@@ -52,11 +52,11 @@ and passages of prose throughout the textbook. Illustrations have
 an analogous picture symbol; supplementary notes can also be
 consulted alongside the text.
 
-The derivation shown here establishes the identity of two classes
-from their mutual inclusion. It draws on an earlier proposition,
-Antisymmetry of Subclasshood. The proposition citation abbreviates
-an entire argument, whose internal structure can be inspected
-in the Proof Explorer.
+The derivation shown here displays the inference known as
+Mutual Inclusion (MI): two classes are identical if each is a
+subclass of the other. MI is an application of Antisymmetry of
+Subclasshood. Its justification can be inspected in the Proof
+Explorer.
 \end{BlockClass}
 
 \begin{BlockClass}{book-landing-demo}
@@ -66,7 +66,7 @@ in the Proof Explorer.
 \begin{prooftree}
     \AxiomC{\(A\subseteq B\)}
     \AxiomC{\(B\subseteq A\)}
-    \RightLabel{P\ref{prop:subclasshood-antisymmetric}}
+    \RightLabel{\(\mathrm{MI}\)}
     \BinaryInfC{\(A=B\)}
 \end{prooftree}
 \end{formalderivation}
@@ -86,8 +86,7 @@ enter into the particular argument by which it has been established
 here.
 
 The small microscope symbol beside the heading opens a guided
-introduction, beginning with the compact inference whose justification
-is displayed here. The same introduction can be opened from the
+introduction, beginning with the inference displayed here. The same introduction can be opened from the
 side panel. Elsewhere in the textbook, the microscope also marks
 arguments that can be explored directly.
 \end{BlockClass}

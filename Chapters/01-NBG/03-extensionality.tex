@@ -220,8 +220,9 @@ only for the implication from mutual inclusion to identity.
 To establish \(A=B\), it suffices to establish \(A\subseteq B\)
 and \(B\subseteq A\) separately. This strategy is known as
 \emph{proof by double inclusion} or \emph{proof by mutual inclusion}.
-The following rule is justified directly by
-Proposition~\ref{prop:subclasshood-antisymmetric}.
+We use \(\mathrm{MI}\) as the inference label for an application of
+Proposition~\ref{prop:subclasshood-antisymmetric} with the two
+inclusions supplied as separate premises.
 
 \begin{derivedrule}[Mutual Inclusion]
 \label{rule:mutual-inclusion}
@@ -234,16 +235,7 @@ Proposition~\ref{prop:subclasshood-antisymmetric}.
 \end{derivedrule}
 
 
-% proof-explorer-expansion: rule:mutual-inclusion; vars=A,B
-\begin{formalderivation}[0rem][mutual-inclusion]
-\begin{prooftree}
-    \AxiomC{\(A\subseteq B\)}
-    \AxiomC{\(B\subseteq A\)}
-    \exploreranchor{mi-antisymmetry}
-    \RightLabel{P\ref{prop:subclasshood-antisymmetric}}
-    \BinaryInfC{\(A=B\)}
-\end{prooftree}
-\end{formalderivation}
+% proof-explorer-alias: rule:mutual-inclusion; proposition=prop:subclasshood-antisymmetric
 
 
 \begin{explorerderivation}{mutual-inclusion}
@@ -264,26 +256,15 @@ Proposition~\ref{prop:subclasshood-antisymmetric}.
         \(\oplus\) beside MI.
     \end{explorerstep}
 
-    \begin{explorerstep}[expand]{mi-antisymmetry}{An Earlier Proposition}[left-of-tree]
-        MI is an application of the earlier proposition establishing
-        Antisymmetry of Subclasshood, with the two inclusions
-        supplied as separate premises.
-
-        We can use this proposition without reproducing its proof
-        each time. Click the proposition number to return to its
-        statement in the text, or the highlighted \(\oplus\) to
-        expand its application within the current derivation.
-    \end{explorerstep}
-
     \begin{explorerstep}[expand]{mi-subclass-left}{Further Expansion}[left-of-tree]
-        Expanding the proposition reveals two symmetrical branches.
-        Each uses one of the given inclusions to pass from membership
-        in one class to membership in the other.
+        MI is the inference label for an application of Antisymmetry
+        of Subclasshood. Expanding it reveals the proof of that
+        proposition. Each of its two symmetrical branches uses one
+        of the given inclusions to pass from membership in one class
+        to membership in the other.
 
         This inference is Subclass Elimination, labelled
-        \(\subseteq\)-E. Like the preceding proposition, it can be
-        expanded to reveal its own justification.
-        Try the highlighted \(\oplus\).
+        \(\subseteq\)-E. Click the highlighted \(\oplus\) to expand it.
     \end{explorerstep}
 
     \begin{explorerstep}[remaining]{subset-e-definition}{Further exploration}[left-of-tree]

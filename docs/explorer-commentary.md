@@ -96,12 +96,22 @@ The note is shown in a small floating card in available space near its
 anchor, or in a compact dock below the canvas when space is insufficient.
 Step titles are used in the ordinary note selector, not repeated in the note body.
 
-Mutual Inclusion first expands to a direct two-premise application
-of Antisymmetry of Subclasshood. Expanding that proposition reveals
-the two symmetrical branches, each with a Subclass Elimination step.
-The six-note guide follows this actual deductive hierarchy without
-introducing a conjunction only to eliminate it again. The unary
-conjunctive proposition application remains available for other proofs.
+Mutual Inclusion is an alias for the binary application of Antisymmetry
+of Subclasshood. Its first expansion directly reveals the proposition's
+two symmetrical branches. The five-note guide follows that proof without
+a relabeling step or a conjunction detour. The unary conjunctive
+proposition application remains available for other proofs.
+
+For an inference label naming an already registered proposition
+application, declare the alias after the derivedrule:
+
+    % proof-explorer-alias: rule:mutual-inclusion; proposition=prop:subclasshood-antisymmetric
+
+The registry validates the precise premise and conclusion patterns,
+requires each premise to occur once in the application template, and
+records the proposition dependency. No separate formalderivation or
+expansion template is needed for the alias. A named explorerderivation
+can still supply a direct microscope launcher.
 The toolbar uses the authored dependency trace and shows provisional grey
 slots through A8; these are not additional axioms or a fixed final count.
 

@@ -480,7 +480,8 @@ ${equivSecond}
     let next = expandApplication(source, application);
     if (!next) return null;
     const origins = application.type === 'proposition'
-      ? [application.proposition] : [];
+      ? [application.proposition] : application.aliasProposition
+        ? [application.aliasProposition] : [];
 
     if (isPropositionForwarder(application)) {
       const forwarded = allApplications(next, rules, propositions).find(hit =>

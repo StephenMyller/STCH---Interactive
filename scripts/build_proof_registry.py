@@ -38,6 +38,9 @@ DERIVED = re.compile(
     r"\\begin\s*\{derivedrule\}(?:\[([^\]]+)\])?(.*?)\\end\s*\{derivedrule\}", re.S
 )
 ANNOTATION = re.compile(r"^[ \t]*%[ \t]*proof-explorer-expansion:[ \t]*([^\n\r]+)$", re.M)
+ALIAS_ANNOTATION = re.compile(
+    r"^[ \t]*%[ \t]*proof-explorer-alias:[ \t]*(rule:[\w:.-]+);[ \t]*proposition=(prop:[\w:.-]+)[ \t]*$", re.M
+)
 PROP_ANNOTATION = re.compile(r"^[ \t]*%[ \t]*proof-explorer-proposition:[ \t]*([^\n\r]+)$", re.M)
 PROPOSITION = re.compile(r"\\begin\s*\{proposition\}(?:\[[^\]]*\])?(.*?)\\end\s*\{proposition\}", re.S)
 TREE = re.compile(r"\\begin\s*\{prooftree\}(.*?)\\end\s*\{prooftree\}", re.S)
@@ -1611,6 +1614,10 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
             barrier = _STRUCTURE_BREAK.search(segment)
             if barrier:
                 segment = segment[:barrier.start()]
+            alias = registered_rules.get(key, {}).get('aliasOf')
+            if alias:
+                rule_nodes[key] = {'id': key, 'requires': [alias], 'issues': []}
+                continue
             justification = _FORMAL_ENV.search(segment)
             if justification:
                 deps, issues = _collect_proof_dependencies(justification.group(1), label_lookup)
@@ -1740,8 +1747,16 @@ def main():
         if "site" not in path.parts and path.name != "main_html.tex"
     ]
     annotated_options = {}
+    aliases = {}
     for path in tex_paths:
         content = path.read_text(encoding="utf-8")
+        for match in ALIAS_ANNOTATION.finditer(content):
+            key, prop = match.groups()
+            location = f"{path.relative_to(ROOT)}:{content.count(chr(10), 0, match.start()) + 1}"
+            if key in annotated_options:
+                error(f"{location}: duplicate rule registration {key}")
+            aliases[key] = (prop, location)
+            annotated_options[key] = {"kind": "ordinary", "mode": None}
         for match in ANNOTATION.finditer(content):
             location = f"{path.relative_to(ROOT)}:{content.count(chr(10), 0, match.start()) + 1}"
             key, vars_, fresh, kind, tag, eigen, locals_, mode = annotation(match.group(1), location)
@@ -1925,6 +1940,33 @@ def main():
             entry["discharges"] = expansion["discharge"].split(",")
             entry["eigens"] = expansion["eigen"].split(",")
         registry[key] = entry
+
+    # Alias rules name an existing proposition application. Match its exact
+    # premise order and conclusion at build time; keep only a reference
+    # to the registered variant, never a second authored proof template.
+    for key, (prop_id, location) in aliases.items():
+        schema = schemata.get(key)
+        prop = propositions.get(prop_id)
+        if not schema or not prop:
+            error(f"{location}: alias requires a declared rule and registered proposition")
+        candidates = [
+            i for i, variant in enumerate(prop['variants'])
+            if variant['kind'] in ('direct', 'direction')
+            and [canon(p) for p in variant['premises']] == [canon(p) for p in schema['premises']]
+            and canon(variant['conclusion']) == canon(schema['conclusion'])
+        ]
+        if len(candidates) != 1:
+            error(f"{location}: alias must match exactly one proposition application")
+        index = candidates[0]
+        variant = prop['variants'][index]
+        if any(variant['template'].count(f'@@PE_PREMISE_{i}@@') != 1
+               for i in range(len(variant['premises']))):
+            error(f"{location}: alias requires a single use of each premise")
+        registry[key] = dict(
+            id=key, label=schema['inferenceLabel'], vars=prop['vars'],
+            fresh=prop['fresh'], premises=schema['premises'],
+            conclusion=schema['conclusion'], kind='ordinary',
+            locals=variant['locals'], aliasOf=prop_id, aliasVariant=index)
 
     # Register Conjunction Congruence from its existing §17 Gentzen proof.
     # The source tree proves the corresponding implication; one final
