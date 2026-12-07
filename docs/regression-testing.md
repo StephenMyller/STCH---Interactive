@@ -182,9 +182,9 @@ Positive values move the panel down. The collision solver and workspace
 bounds still apply; manual placement takes precedence after opening.
 These settings affect the web presentation, not the mathematics.
 
-Illustrations automatically open in the wide-screen side column, centered
-against their associated paragraph where space allows. On narrower screens,
-illustrations remain opt-in to avoid opening a drawer over the manuscript.
+Illustrations start closed on every screen width. Readers open them using
+the picture symbol in the associated paragraph; resizing never opens a
+closed illustration. The homepage proof demonstration is unaffected.
 Derived-rule placement also recognizes ordinary explanatory paragraphs
 between the rule and its formal justification, stopping at section boundaries
 or earlier sidebar derivations. Automatic placements are recomputed from

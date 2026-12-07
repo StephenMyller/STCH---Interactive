@@ -288,7 +288,8 @@ def check_reading_title(page):
     # The book title and current section now form a single masthead.
     header = title.evaluate("""h => {
         const section=h.parentElement;
-        const headings=[...section.querySelectorAll(':scope > h4:first-of-type,:scope > h5:first-of-type')];
+        const headings=[...section.querySelectorAll(':scope > h4:first-of-type,:scope > h5:first-of-type')]
+            .filter(e=>getComputedStyle(e).display!=='none');
         const last=headings.at(-1),hb=h.getBoundingClientRect();
         if(!last)return null;
         return {titleBorder:getComputedStyle(h).borderBottomWidth,
@@ -298,11 +299,14 @@ def check_reading_title(page):
             below:headings.every(e=>e.getBoundingClientRect().top>=hb.bottom-1),
             localSize:parseFloat(getComputedStyle(last).fontSize),
             bookSize:parseFloat(getComputedStyle(h).fontSize),
-            hierarchy:headings.slice(0,-1).every(e=>parseFloat(getComputedStyle(e).fontSize)>parseFloat(getComputedStyle(last).fontSize))};
+            visibleCount:headings.length,
+            titleGap:parseFloat(getComputedStyle(h).marginBottom),
+            sectionPadding:parseFloat(getComputedStyle(last).paddingBottom)};
     }""")
     assert header and header["titleBorder"]=="0px" and header["sectionBorder"]=="1px", header
     assert header["aligned"] and header["below"] and all(v=="0px" for v in header["earlierBorders"]), header
-    assert header["bookSize"] > header["localSize"] and header["hierarchy"], header
+    assert header["bookSize"] > header["localSize"] and header["visibleCount"]==1, header
+    assert header["titleGap"]>=20 and header["sectionPadding"]>=14, header
 
 
 def exercise_landing(page, base, mi_page, shots, tag):
@@ -445,6 +449,10 @@ def exercise_landing(page, base, mi_page, shots, tag):
     begin.click()
     expect(page).to_have_url(re.compile(r"/Foundations-NBG\.html$"))
     check_reading_title(page)
+    expect(page.locator("section.textbody > h4:first-of-type")).to_be_hidden()
+    opening_heading = page.locator("section.textbody > h5:first-of-type")
+    expect(opening_heading).to_be_visible()
+    expect(opening_heading).to_contain_text("The Idea of a Class")
     expect(page.locator(".book-pagination").get_by_role("link", name="Next section", exact=True)).to_have_count(1)
     expect(page.locator(".book-pagination").get_by_role("link", name="Begin Reading", exact=True)).to_have_count(0)
     # A running paragraph marker must stay on the same line as prose.
@@ -575,11 +583,9 @@ def exercise_subclass_placement(page, base, tag):
     expect(panel).to_have_count(1, timeout=60000)
     figures = panel.locator(".gentzen-context-card:has(.sideillustration)")
     expect(figures).to_have_count(2)
+    expect(panel).to_have_attribute("aria-hidden", "true")
     for figure in figures.all():
-        expect(figure).to_be_visible(timeout=60000)
-        img = figure.locator("img.lateximage")
-        expect(img).to_be_visible()
-        assert img.evaluate("(i)=>i.getBoundingClientRect().width <= 21*parseFloat(getComputedStyle(document.documentElement).fontSize)+1")
+        expect(figure).to_be_hidden()
     # Each referring paragraph now has a picture symbol instead of a
     # clickable phrase. All symbols for a card share its accessible state.
     expect(page.locator("a.side-panel-link[aria-expanded=true]")).to_have_count(0)
@@ -591,13 +597,32 @@ def exercise_subclass_placement(page, base, tag):
         controls = page.locator(f'button.gentzen-illustration-toggle[aria-controls="{card_id}"]')
         assert controls.count() >= 1, card_id
         for control in controls.all():
-            expect(control).to_have_attribute("aria-expanded", "true")
-            expect(control).to_have_attribute("aria-label", "Hide illustration")
+            expect(control).to_have_attribute("aria-expanded", "false")
+            expect(control).to_have_attribute("aria-label", "Show illustration")
             expect(control).to_have_text("")
             expect(control.locator("svg path")).to_have_count(1)
             expect(control.locator("xpath=../..")).to_have_class(re.compile(r"\bgentzen-prose-control-host\b"))
         figure_controls.append(controls)
     assert sorted(c.count() for c in figure_controls) == [1, 2]
+    # Resizing a closed workspace must not automatically open an image.
+    viewport = page.viewport_size
+    page.set_viewport_size({"width": 1100, "height": viewport["height"]})
+    page.set_viewport_size(viewport)
+    expect(panel).to_have_attribute("aria-hidden", "true")
+    for figure in figures.all():
+        expect(figure).to_be_hidden()
+    # Open independently; retain the compact image geometry and all
+    # existing shared-control, close and rule-placement regressions.
+    for i, controls in enumerate(figure_controls):
+        controls.first.click()
+        figure = figures.nth(i)
+        expect(figure).to_be_visible(timeout=60000)
+        img = figure.locator("img.lateximage")
+        expect(img).to_be_visible()
+        assert img.evaluate("(i)=>i.getBoundingClientRect().width <= 21*parseFloat(getComputedStyle(document.documentElement).fontSize)+1")
+        for control in controls.all():
+            expect(control).to_have_attribute("aria-expanded", "true")
+            expect(control).to_have_attribute("aria-label", "Hide illustration")
     figures.first.get_by_role("button", name="Close", exact=True).click()
     expect(figures.first).to_be_hidden()
     expect(figures.nth(1)).to_be_visible()
@@ -630,7 +655,7 @@ def exercise_subclass_placement(page, base, tag):
     header = card.locator(".gentzen-panel-header")
     delta = header.evaluate("(h)=>h.getBoundingClientRect().bottom") - theorem.evaluate("(t)=>t.getBoundingClientRect().top")
     assert abs(delta) <= 4, delta
-    print(f"PASS {tag}: automatic compact illustrations and rule placement across intervening prose", flush=True)
+    print(f"PASS {tag}: initially contracted illustrations, independent controls and rule placement across intervening prose", flush=True)
 
 
 def exercise_context_workspace(page, base, mi_page, shots, tag):
