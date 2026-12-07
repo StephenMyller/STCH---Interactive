@@ -618,7 +618,7 @@ main.bodycontainer section.textbody [class*="amsthmbody"] p {
    Does not affect ordinary paragraphs within them. */
 
 main.bodycontainer section.textbody p:has(> .nbg-section-start) {
-    margin-top: var(--nbg-section-gap, 1cm);
+    margin-top: var(--nbg-section-gap, 1.25cm);
 }
 
 /* Separate the repeated book title from chapter content,
