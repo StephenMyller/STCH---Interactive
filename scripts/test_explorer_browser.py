@@ -266,11 +266,26 @@ def check_contents_order(page):
     assert about.locator("xpath=..").evaluate("(e)=>getComputedStyle(e).borderTopWidth") == "0px"
 
 
+def check_reading_title(page):
+    title = page.locator("main.bodycontainer section.textbody > h1:first-of-type")
+    expect(title).to_have_text("Math Through a Logical Microscope")
+    expect(title).to_be_visible()
+    expect(page.locator(".book-landing-byline")).to_have_count(0)
+    ornament = title.evaluate("""h => {
+        const a=getComputedStyle(h,'::before'), b=getComputedStyle(h,'::after');
+        return {arc:a.borderTopWidth,side:a.borderLeftWidth,
+            radius:a.borderTopLeftRadius,rule:b.borderTopWidth,
+            display:getComputedStyle(h).display,align:getComputedStyle(h).textAlign};
+    }""")
+    assert ornament == {"arc":"1px","side":"1px","radius":"50%","rule":"1px","display":"flex","align":"left"}, ornament
+
+
 def exercise_landing(page, base, mi_page, shots, tag):
     page.goto(base + "/index.html", wait_until="domcontentloaded")
     expect(page.locator("html")).to_have_class(re.compile("book-landing"))
     title = page.locator("main.bodycontainer .titlepage h1")
     expect(title).to_have_text("Math Through a Logical Microscope")
+    expect(page.locator(".book-landing-byline")).to_be_visible()
     page.wait_for_function("""() => {
         const title=document.querySelector('main.bodycontainer .titlepage');
         return title && getComputedStyle(title,'::before').borderTopWidth==='1px' &&
@@ -404,15 +419,20 @@ def exercise_landing(page, base, mi_page, shots, tag):
     screenshot(page, shots, tag + "-home")
     begin.click()
     expect(page).to_have_url(re.compile(r"/Foundations-NBG\.html$"))
+    check_reading_title(page)
     expect(page.locator(".book-pagination").get_by_role("link", name="Next section", exact=True)).to_have_count(1)
     expect(page.locator(".book-pagination").get_by_role("link", name="Begin Reading", exact=True)).to_have_count(0)
     page.goto(base + "/" + href, wait_until="domcontentloaded")
     expect(page.get_by_role("heading", name="About", exact=True).first).to_be_visible()
+    check_reading_title(page)
     expect(page.get_by_text("The present textbook commits to a kind of", exact=False).first).to_be_visible()
     expect(page.locator(".book-landing-intro")).to_have_count(0)
     check_contents_order(page)
     expect(page.locator("nav.sidetoc").get_by_role("link", name="About", exact=True)).to_have_attribute("aria-current", "page")
     screenshot(page, shots, tag + "-about")
+    page.goto(base + "/Technical-Appendix.html", wait_until="domcontentloaded")
+    check_reading_title(page)
+    print(f"PASS {tag}: shared title design and homepage-only byline", flush=True)
     print(f"PASS {tag}: homepage, separate About page, centered panel and guided launcher", flush=True)
 
 
