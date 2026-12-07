@@ -40,6 +40,43 @@ const gentzenSidebarLayout = (() => {
   return {move,insert,pack,required};
 })();
 
+/* Shared placement for contextual buttons and direct Explorer links.
+   Both use the same mathematical heading or paragraph control rail. */
+const gentzenControlPlacement=(()=>{
+  function addProseSymbol(host,button){
+    if(!host || host.closest('.formalderivation,.explorerderivation,.sideillustration,.sidecommentary')) return false;
+    let group=host.querySelector(':scope > .gentzen-derivation-prose-controls');
+    if(!group){
+      group=document.createElement('span');
+      group.className='gentzen-derivation-controls gentzen-derivation-prose-controls';
+      host.classList.add('gentzen-prose-control-host');
+      host.prepend(group);
+    }
+    group.append(button);
+    // Reserve room for multiple contextual controls on the same paragraph.
+    host.style.setProperty('--gentzen-prose-controls-width',
+      (group.children.length*1.65+Math.max(0,group.children.length-1)*.15+.45)+'rem');
+    return true;
+  }
+  function addTheoremSymbol(theorem,button){
+    const marker=theorem?.querySelector(':scope > ul.list > li > p:first-child > .listmarker');
+    if(!marker)return null;
+    let group=marker.querySelector(':scope > .gentzen-derivation-controls');
+    if(!group){
+      const text=document.createElement('span');
+      text.className='gentzen-derivation-heading-text';
+      text.append(...marker.childNodes);
+      group=document.createElement('span');
+      group.className='gentzen-derivation-controls';
+      marker.classList.add('gentzen-derivation-heading');
+      marker.append(text,group);
+    }
+    group.append(button);
+    return marker.parentElement;
+  }
+  return {addProseSymbol,addTheoremSymbol};
+})();
+
 function setupGentzenPanels() {
   const main = document.querySelector('main.bodycontainer');
   const shell = main?.parentElement;
@@ -404,22 +441,6 @@ function setupGentzenPanels() {
     if(previous?.matches('p')) proseBefore.set(item,previous);
   }
 
-  function addProseSymbol(host,button){
-    if(!host || host.closest('.formalderivation,.explorerderivation,.sideillustration,.sidecommentary')) return false;
-    let group=host.querySelector(':scope > .gentzen-derivation-prose-controls');
-    if(!group){
-      group=document.createElement('span');
-      group.className='gentzen-derivation-controls gentzen-derivation-prose-controls';
-      host.classList.add('gentzen-prose-control-host');
-      host.prepend(group);
-    }
-    group.append(button);
-    // Reserve room for multiple contextual controls on the same paragraph.
-    host.style.setProperty('--gentzen-prose-controls-width',
-      (group.children.length*1.65+Math.max(0,group.children.length-1)*.15+.45)+'rem');
-    return true;
-  }
-
   function addDerivationSymbol(item,button,proof){
     const context=placementContexts.get(item)||{};
     const theorem=context.theorem;
@@ -434,24 +455,9 @@ function setupGentzenPanels() {
         return heading;
       }
     }
-    // The title is an existing Lwarp span. Wrapping its existing nodes
-    // preserves anchors, inline MathJax and the authored heading text.
-    const marker=theorem?.querySelector(':scope > ul.list > li > p:first-child > .listmarker');
-    let host=marker?.parentElement;
-    let group=marker?.querySelector(':scope > .gentzen-derivation-controls');
-    if(marker&&!group){
-      const text=document.createElement('span');
-      text.className='gentzen-derivation-heading-text';
-      text.append(...marker.childNodes);
-      group=document.createElement('span');
-      group.className='gentzen-derivation-controls';
-      marker.classList.add('gentzen-derivation-heading');
-      marker.append(text,group);
-    }
-    if(!group){
-      host=proof?.querySelector('p') || proseBefore.get(item);
-      if(!addProseSymbol(host,button)) return null;
-    }else group.append(button);
+    const markerHost=gentzenControlPlacement.addTheoremSymbol(theorem,button);
+    const host=markerHost || proof?.querySelector('p') || proseBefore.get(item);
+    if(!markerHost&&!gentzenControlPlacement.addProseSymbol(host,button)) return null;
     controlHosts.set(item,theorem||host);
     return theorem||host;
   }
@@ -525,7 +531,7 @@ function setupGentzenPanels() {
         button.type='button';
         makeContextSymbol(button,true);
         setButtonState(button,item,false);
-        if(!addProseSymbol(host,button)) continue;
+        if(!gentzenControlPlacement.addProseSymbol(host,button)) continue;
         controls.push({button,host});
       }
       if(!controls.length){

@@ -222,3 +222,11 @@ and closing punctuation, inference-label suffixes, ordinary spaces,
 preserved links and display math, repeated application and actual line
 wrapping. Long SVG formulas remain intrinsically unbreakable; this pass
 does not attempt to redesign MathJax's mathematical line breaking.
+
+Standalone Explorer microscope links and contextual derivation buttons
+share the same heading and prose-control placement helpers. The browser
+suite checks the actual result headings for all eight current standalone
+proofs, verifies return anchors and alignment, and rejects stray
+standalone launcher rows on those pages. Sidebar-linked proofs continue
+to use their existing sidebar launcher; homepage launchers retain their
+dedicated heading placement.

@@ -1,7 +1,8 @@
 /* Standalone Proof Explorer entry points.
    If a full explorerderivation has no corresponding sidebar formalderivation,
-   put a microscope link in the manuscript immediately before
-   the hidden full derivation. No new LaTeX commands or extra proof trees.
+   put a microscope link in the associated statement heading or prose rail,
+   using the same placement helpers as contextual derivation buttons.
+   No new LaTeX commands or extra proof trees.
    The link uses the same full-window viewer as sidebar-launched proofs. */
 (() => {
   'use strict';
@@ -56,6 +57,35 @@
       if (id) counts.set(id, (counts.get(id) || 0) + 1);
     }
 
+    // Resolve every standalone proof's context before inserting controls.
+    // Explicit result IDs are authoritative; legacy short IDs (e.g. MI)
+    // can name a rule or proposition. Only use structural adjacency when
+    // the ID has no matching result, and never cross a section boundary.
+    const theoremSelector='[class*="amsthmbody"]';
+    const resultLabel=/^(?:prop|thm|theorem|th|lem|lemma|cor|corollary|meta|ax|axiom|rule):/;
+    const previousContent=node=>{
+      let p=node.previousElementSibling;
+      while(p&&!p.textContent.trim()&&!p.querySelector('img,svg,mjx-container,button,a[href]')&&
+        !p.matches(theoremSelector+',.amsthmproof,h1,h2,h3,h4,h5,h6,.formalderivation,.explorerderivation'))
+        p=p.previousElementSibling;
+      return p;
+    };
+    function contextFor(proof,id){
+      const exact=[id,'rule:'+id,'prop:'+id,'meta:'+id]
+        .map(key=>document.getElementById(key))
+        .find(node=>node&&main.contains(node)&&node.closest(theoremSelector)&&
+          (node.compareDocumentPosition(proof)&Node.DOCUMENT_POSITION_FOLLOWING));
+      if(exact)return {theorem:exact.closest(theoremSelector),label:exact.id};
+      const preceding=previousContent(proof);
+      const prose=preceding?.matches('.amsthmproof')?preceding:null;
+      const candidate=proof.closest(theoremSelector)||
+        (prose?previousContent(prose):preceding);
+      const theorem=candidate?.matches(theoremSelector)?candidate:null;
+      const label=theorem&&[...theorem.querySelectorAll('[id]')].find(n=>resultLabel.test(n.id))?.id;
+      return {theorem,label,host:prose?.querySelector('p')||(preceding?.matches('p')?preceding:null)};
+    }
+    const contexts=new Map(fullProofs.map(proof=>[proof,contextFor(proof,idOf(proof))]));
+
     for (const proof of fullProofs) {
       const id = idOf(proof);
       // A sidebar proof already has its own Explorer entry point.
@@ -65,13 +95,19 @@
 
       const url = new URL(location.href);
       url.searchParams.set('proof-explorer', id);
-      // Return to the result, rather than the top of the chapter, if possible.
-      url.hash = document.getElementById(id) ? id : '';
-
-      const trigger = document.createElement('div');
-      trigger.className = 'derivation-trigger gentzen-symbol-fallback';
-      trigger.append(microscopeLink(url));
-      proof.before(trigger);
+      // Return to the same statement the reader launched from.
+      const context=contexts.get(proof)||{};
+      url.hash=context.label||(document.getElementById(id)?id:'');
+      if(context.label)proof.dataset.peContextId=context.label;
+      const link=microscopeLink(url);
+      if(!gentzenControlPlacement.addTheoremSymbol(context.theorem,link)&&
+         !gentzenControlPlacement.addProseSymbol(context.host,link)){
+        // Unknown/unsupported manuscript structure: retain a reachable link.
+        const trigger=document.createElement('div');
+        trigger.className='derivation-trigger gentzen-symbol-fallback';
+        trigger.append(link);
+        proof.before(trigger);
+      }
       proof.dataset.directExplorerLauncher = 'true';
     }
   }

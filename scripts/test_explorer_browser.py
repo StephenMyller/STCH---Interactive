@@ -198,6 +198,52 @@ def exercise_inline_math_typography(page, base, mi_page, tag):
     print(f"PASS {tag}: inline mathematics punctuation, rule labels, wrapping, links and idempotence", flush=True)
 
 
+def exercise_standalone_launchers(page, base, mi_page, tag):
+    cases = {
+        mi_page: ["rule:mutual-inclusion"],
+        "Class-Builder-Notation.html": [
+            "prop:class-builder-restricted-membership-specification",
+            "prop:class-builder-membership-law",
+        ],
+        "The-First-Classes.html": [
+            "prop:russell-subclasses-not-self-membered",
+            "prop:diagonal-exclusion",
+            "prop:missing-subclass",
+        ],
+        "Class-Formation-Syntax.html": [
+            "meta:restricted-unrestricted-class-formulation",
+            "meta:class-formation-by-predicative-reduction",
+        ],
+    }
+    for chapter, labels in cases.items():
+        page.goto(base + "/" + quote(chapter, safe="/"), wait_until="domcontentloaded")
+        expect(page.locator("html")).to_have_class(re.compile(r"\bbook-math-ready\b"), timeout=60000)
+        expect(page.locator("main.bodycontainer .gentzen-microscope-link")).to_have_count(len(labels))
+        for label in labels:
+            statement = page.locator('[id="'+label+'"]').locator("xpath=ancestor::div[contains(@class,'amsthmbody')][1]")
+            marker = statement.locator(":scope > ul.list > li > p:first-child > .listmarker")
+            group = marker.locator(":scope > .gentzen-derivation-controls")
+            launcher = group.locator("a.gentzen-microscope-link")
+            expect(launcher).to_have_count(1)
+            expect(launcher).to_be_visible()
+            expect(launcher).to_have_attribute("aria-label", "Open in Proof Explorer")
+            expect(launcher).to_have_attribute("target", "_blank")
+            href = launcher.get_attribute("href")
+            assert href and href.endswith("#"+label) and "proof-explorer=" in href, href
+            positions = marker.evaluate("""m => {
+                const b=m.getBoundingClientRect();
+                const g=m.querySelector(':scope > .gentzen-derivation-controls').getBoundingClientRect();
+                const link=m.querySelector('.gentzen-microscope-link');
+                const l=link.getBoundingClientRect();
+                return {right:Math.abs(g.right-b.right),top:Math.abs(g.top-b.top),
+                    w:l.width,h:l.height,flex:getComputedStyle(m).display,
+                    links:link.querySelectorAll('svg').length};
+            }""")
+            assert positions["right"] <= 2 and positions["top"] <= 2 and positions["flex"] == "flex" and positions["links"] == 1, (label, positions)
+        expect(page.locator(".gentzen-symbol-fallback .gentzen-microscope-link")).to_have_count(0)
+    print(f"PASS {tag}: all eight standalone Explorer launchers share statement header placement", flush=True)
+
+
 def check_contents_order(page):
     contents = page.locator("nav.sidetoc .sidetoccontents")
     about = contents.get_by_role("link", name="About", exact=True)
@@ -838,6 +884,7 @@ def main():
                     exercise_landing(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                     if not args.landing_only:
                         exercise_inline_math_typography(page, base, manifest["mutual-inclusion"]["page"], tag)
+                        exercise_standalone_launchers(page, base, manifest["mutual-inclusion"]["page"], tag)
                         if width >= 1360:
                             exercise_context_placement(page, base, tag)
                             exercise_subclass_placement(page, base, tag)
