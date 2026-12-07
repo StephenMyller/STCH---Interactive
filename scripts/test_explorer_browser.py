@@ -935,9 +935,11 @@ def main():
     parser.add_argument("--all-proofs", action="store_true")
     parser.add_argument("--landing-only", action="store_true",
                         help="Check homepage, contents and About without exercising the proof engine.")
+    parser.add_argument("--layout-only", action="store_true",
+                        help="Check shared layout at all viewports and exercise the guide once, without the full corpus.")
     args = parser.parse_args()
-    if args.landing_only and args.all_proofs:
-        parser.error("--landing-only and --all-proofs are mutually exclusive")
+    if sum((args.landing_only, args.layout_only, args.all_proofs)) > 1:
+        parser.error("--landing-only, --layout-only and --all-proofs are mutually exclusive")
     site = args.site.resolve()
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     assert "mutual-inclusion" in manifest and (site / "index.html").is_file()
@@ -967,7 +969,11 @@ def main():
                             exercise_context_placement(page, base, tag)
                             exercise_subclass_placement(page, base, tag)
                             exercise_context_workspace(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
-                        exercise_guide(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
+                        # Shared reading CSS still gets one complete interactive
+                        # guide per engine; avoid repeating it at the second
+                        # desktop width unless proof behavior may have changed.
+                        if not args.layout_only or width >= 1360:
+                            exercise_guide(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                     assert not errors, errors
                 except Exception as exc:
                     failures.append(f"{tag}: {exc}")

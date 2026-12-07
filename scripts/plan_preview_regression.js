@@ -1,7 +1,43 @@
 'use strict';
 // Choose a safe preview regression scope from the last successful revision.
 
-const rank = {none:0, landing:1, proofs:2, full:3};
+// Layout and proof coverage are independent. If both are required, run full.
+const rank = {none:0, landing:1, layout:2, proofs:2, full:3};
+function combineModes(a,b) {
+  if ((a === 'layout' && b === 'proofs') || (a === 'proofs' && b === 'layout')) return 'full';
+  return rank[a] >= rank[b] ? a : b;
+}
+
+// Cosmetic assertion updates often accompany CSS changes. Only allow edits
+// inside these existing, directly exercised layout helpers; signatures,
+// imports, entry point, guide, corpus, and all other code remain literal.
+const layoutHelpers = new Set([
+  'check_contents_order','check_reading_title','exercise_landing',
+  'exercise_inline_math_typography','exercise_standalone_launchers',
+  'exercise_context_placement','exercise_subclass_placement'
+]);
+function layoutTestProjection(source) {
+  let mask = false;
+  const out = [];
+  for (const line of source.replace(/\r\n/g,'\n').split('\n')) {
+    if (/^\S/.test(line)) {
+      const match = /^def ([a-z_]+)\([^\n]*\):$/.exec(line);
+      mask = !!match && layoutHelpers.has(match[1]);
+      out.push(line);
+    } else if (!mask || !line.trim()) {
+      // Ignore blank lines inside masked bodies as well.
+      if (!mask) out.push(line);
+    } else if (!/^    \S|^     /.test(line)) {
+      // Unexpected indentation is not safe to mask.
+      out.push(line);
+    }
+  }
+  return out.join('\n');
+}
+function layoutTestOnly(before,after) {
+  return typeof before === 'string' && typeof after === 'string' &&
+    before !== after && layoutTestProjection(before) === layoutTestProjection(after);
+}
 
 // Only mask standalone, plain-text paragraphs outside TeX environments and
 // display mathematics. Unknown syntax, inline TeX and structural edits keep
@@ -48,8 +84,12 @@ function classify(changes) {
       next = 'none'; needsNode = false; reason = 'documentation only';
     } else if (path === 'assets/landing.css') {
       next = 'landing'; needsNode = false; reason = 'homepage styling';
-    } else if (path === 'assets/textbook.css' || path === 'assets/gentzen-panel.css') {
-      next = 'full'; needsNode = false; reason = 'shared browser layout';
+    } else if (path === 'assets/textbook.css' && status === 'M') {
+      next = 'layout'; needsNode = false; reason = 'shared reading-page layout';
+    } else if (path === 'assets/gentzen-panel.css') {
+      next = 'full'; needsNode = false; reason = 'interactive proof and panel layout';
+    } else if (path === 'scripts/test_explorer_browser.py' && status === 'M' && layoutTestOnly(before, after)) {
+      next = 'layout'; needsNode = false; reason = 'existing layout test helper changes';
     } else if (path === 'landing.tex' || path === 'about.tex') {
       if (status === 'M' && plainProseOnly(before, after)) {
         next = 'none'; needsNode = false; reason = 'isolated plain prose';
@@ -65,7 +105,7 @@ function classify(changes) {
     }
     // A deleted/added chapter can change navigation and the full registry;
     // unrecognized files and changes to the test policy are full-suite cases.
-    if (rank[next] > rank[mode]) mode = next;
+    mode = combineModes(mode, next);
     node ||= needsNode;
     reasons.push({path, mode:next, node:needsNode, reason});
   }
@@ -95,6 +135,17 @@ function selfTest() {
   expect([change('.github/workflows/preview.yml'),change('docs/a.md')], 'full', true);
   expect([change('landing.tex'),change('Chapters/a.tex','\\label{a}','\\label{b}')], 'proofs', true);
   expect([change('assets/textbook.css'),change('Chapters/a.tex','\\label{a}','\\label{b}')], 'full', true);
+  expect([change('assets/textbook.css')], 'layout', false);
+  expect([change('assets/textbook.css',null,null,'D')], 'full', true);
+  expect([change('landing.tex'),change('assets/textbook.css')], 'layout', true);
+  expect([change('Chapters/a.tex','\\label{a}','\\label{b}'),change('assets/textbook.css')], 'full', true);
+  const oldLayout = 'def check_reading_title(page):\n    assert True\n\ndef exercise_guide(page):\n    assert True\n';
+  const newLayout = oldLayout.replace('    assert True','    assert 1 == 1');
+  expect([change('scripts/test_explorer_browser.py',oldLayout,newLayout)], 'layout', false);
+  expect([change('assets/textbook.css'),change('scripts/test_explorer_browser.py',oldLayout,newLayout)], 'layout', false);
+  expect([change('scripts/test_explorer_browser.py',oldLayout,oldLayout.replace('def exercise_guide(page):\n    assert True','def exercise_guide(page):\n    assert False'))], 'full', true);
+  expect([change('scripts/test_explorer_browser.py',oldLayout,oldLayout.replace('check_reading_title(page)','check_reading_title(page, extra)'))], 'full', true);
+  expect([change('scripts/test_explorer_browser.py',oldLayout,'import sys\n'+newLayout)], 'full', true);
   expect([change('unknown.txt')], 'full', true);
   console.log('PASS regression-plan classification fixtures');
 }
@@ -134,7 +185,7 @@ function plan() {
     const [status,path] = fields.slice(i,i+2);
     if (!/^[AMD]$/.test(status) || !path) return full('unsupported change status');
     let before, after;
-    if (status === 'M' && (path === 'about.tex' || path === 'landing.tex' || /^Chapters\/.+\.tex$/.test(path))) {
+    if (status === 'M' && (path === 'about.tex' || path === 'landing.tex' || path === 'scripts/test_explorer_browser.py' || /^Chapters\/.+\.tex$/.test(path))) {
       before = git('show',base+':'+path);
       after = git('show',head+':'+path);
     }
@@ -151,7 +202,7 @@ else {
     // An API outage, missing history or malformed input must never skip tests.
     result=full('comparison unavailable; safe fallback ('+err.name+')');
   }
-  const browsers = result.mode === 'full' ? ['chromium','firefox']
+  const browsers = ['full','layout'].includes(result.mode) ? ['chromium','firefox']
     : result.mode === 'proofs' ? ['firefox'] : ['chromium'];
   const output = [
     'browser_mode='+result.mode,

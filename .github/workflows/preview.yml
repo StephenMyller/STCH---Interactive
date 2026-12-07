@@ -813,7 +813,8 @@ jobs:
             --browser ${{ matrix.browser }} \
             --screenshots browser-test-results \
             ${{ needs.build-preview.outputs.browser_mode == 'landing' && '--landing-only' || '' }} \
-            ${{ matrix.browser == 'firefox' && '--all-proofs' || '' }}
+            ${{ needs.build-preview.outputs.browser_mode == 'layout' && '--layout-only' || '' }} \
+            ${{ matrix.browser == 'firefox' && (needs.build-preview.outputs.browser_mode == 'full' || needs.build-preview.outputs.browser_mode == 'proofs') && '--all-proofs' || '' }}
       - name: Save regression screenshots
         if: always()
         uses: actions/upload-artifact@v4
