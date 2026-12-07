@@ -151,7 +151,8 @@ def exercise_landing(page, base, mi_page, shots, tag):
     expect(tree).to_be_visible(timeout=60000)
     expect(tree.locator("svg")).to_be_visible(timeout=60000)
     box = tree.bounding_box()
-    assert box and box["width"] > 100 and box["height"] > 60, box
+    # The homepage now displays a single two-premise proposition inference.
+    assert box and box["width"] > 60 and box["height"] > 25, box
     if page.viewport_size["width"] >= 1360:
         expect(page.locator(".book-landing-layout > #gentzen-panel")).to_have_count(1)
         main = page.locator("main.bodycontainer").bounding_box()
@@ -540,7 +541,8 @@ def exercise_guide(page, base, mi_page, shots, tag):
     click_expansion(page, highlighted(page).first)
     note(page, 2)
     expanded = signature(page)
-    assert len(expanded) > len(initial), "MI expansion did not reveal its justification"
+    assert len(expanded) == len(initial), "MI should reveal a direct binary proposition application"
+    expect(page.locator('.proof-explorer-stage .pe-node[data-pe-anchor="mi-antisymmetry"]')).to_have_count(1)
     expect(highlighted(page)).to_have_count(1)
     side_geometry = page.evaluate("""() => {
         const c=document.querySelector('.pe-commentary-panel').getBoundingClientRect();
@@ -562,6 +564,7 @@ def exercise_guide(page, base, mi_page, shots, tag):
     note(page, 3)
     expect(highlighted(page)).to_have_count(1)
     assert len(signature(page)) > len(expanded), "Antisymmetry expansion did not reveal its proof"
+    assert page.locator(".proof-explorer-stage .pe-tree").inner_text().count("∧") == 0, "Conjunction detour reappeared"
     side_geometry = page.evaluate("""() => {
         const c=document.querySelector('.pe-commentary-panel').getBoundingClientRect();
         const t=document.querySelector('.proof-explorer-stage .pe-tree').getBoundingClientRect();

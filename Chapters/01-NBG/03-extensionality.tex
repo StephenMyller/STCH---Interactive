@@ -239,11 +239,9 @@ Proposition~\ref{prop:subclasshood-antisymmetric}.
 \begin{prooftree}
     \AxiomC{\(A\subseteq B\)}
     \AxiomC{\(B\subseteq A\)}
-    \RightLabel{\(\land\)-I}
-    \BinaryInfC{\(A\subseteq B\land B\subseteq A\)}
     \exploreranchor{mi-antisymmetry}
     \RightLabel{P\ref{prop:subclasshood-antisymmetric}}
-    \UnaryInfC{\(A=B\)}
+    \BinaryInfC{\(A=B\)}
 \end{prooftree}
 \end{formalderivation}
 
@@ -267,9 +265,9 @@ Proposition~\ref{prop:subclasshood-antisymmetric}.
     \end{explorerstep}
 
     \begin{explorerstep}[expand]{mi-antisymmetry}{An Earlier Proposition}[left-of-tree]
-        To justify MI, we combine the two inclusions by
-        Conjunction Introduction and apply the earlier proposition
-        establishing Antisymmetry of Subclasshood.
+        MI is an application of the earlier proposition establishing
+        Antisymmetry of Subclasshood, with the two inclusions
+        supplied as separate premises.
 
         We can use this proposition without reproducing its proof
         each time. Click the proposition number to return to its

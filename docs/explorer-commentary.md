@@ -96,11 +96,12 @@ The note is shown in a small floating card in available space near its
 anchor, or in a compact dock below the canvas when space is insufficient.
 Step titles are used in the ordinary note selector, not repeated in the note body.
 
-Mutual Inclusion first expands to conjunction introduction and an
-application of Antisymmetry of Subclasshood. Expanding that proposition
-reveals the two symmetrical branches, each with a Subclass Elimination
-step. The six-note guide follows this actual deductive hierarchy. The
-binary proposition application remains available for other proofs.
+Mutual Inclusion first expands to a direct two-premise application
+of Antisymmetry of Subclasshood. Expanding that proposition reveals
+the two symmetrical branches, each with a Subclass Elimination step.
+The six-note guide follows this actual deductive hierarchy without
+introducing a conjunction only to eliminate it again. The unary
+conjunctive proposition application remains available for other proofs.
 The toolbar uses the authored dependency trace and shows provisional grey
 slots through A8; these are not additional axioms or a fixed final count.
 

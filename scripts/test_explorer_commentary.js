@@ -72,9 +72,15 @@ check(a2.includes('mi-antisymmetry')&&!a2.includes('mi-root')&&!a2.includes('mi-
   'MI reveals the Antisymmetry citation rather than reproducing its proof');
 const propHits=out.allApplications(expansion,rules,props);
 check(propHits.length===1&&propHits[0].type==='proposition'&&
-  propHits[0].proposition.id===propId&&propHits[0].premiseSources.length===1,
-  'Antisymmetry citation is expandable with the conjunctive premise');
+  propHits[0].proposition.id===propId&&propHits[0].premiseSources.length===2,
+  'Antisymmetry citation expands directly from the two separate premises');
 const antisymProof=out.expandWithForwarding(expansion,propHits[0].id,rules,props).source;
+check(!/\\land/.test(expansion)&&!/\\land/.test(antisymProof),
+  'No conjunction introduction/elimination detour in the MI proof');
+for(const premise of miPremises){
+  check(antisymProof.split('\\AxiomC{'+premise+'}').length===2,
+    'Each original inclusion occurs exactly once after Antisymmetry expansion');
+}
 const a3=anchors(out.parseLayoutTree(out.markExpandableRules(antisymProof,rules,props).tex));
 check(a3.includes('mi-subclass-left')&&a3.includes('mi-subclass-right')&&
       a3.includes('mi-extensionality')&&!a3.includes('mi-antisymmetry'),
