@@ -250,50 +250,46 @@ inclusions supplied as separate premises.
 
 \begin{explorercommentary}[guide]{mutual-inclusion}
     \begin{explorerstep}[expand]{mi-root}{Mutual Inclusion}[below-tree]
-        Mutual inclusion is a familiar proof strategy in set theory:
-        two classes are identical if each is a subclass of the other.
-        Click the highlighted \(\oplus\) beside MI to unfold its justification.
+        If each of two classes is a subclass of the other, the
+        classes are identical. This property is called antisymmetry
+        of subclasshood; MI is the inference rule expressing it.
+        Click the highlighted \(\oplus\) to unfold its justification.
     \end{explorerstep}
 
     \begin{explorerstep}[expand]{mi-subclass-left}{Further Expansion}[left-of-tree]
-        Expanding MI reveals the proof of Antisymmetry of Subclasshood.
-        Each of its two branches uses one of the given inclusions
+        The proof establishes that \(A\) and \(B\) have exactly
+        the same members and then applies the Axiom of Extensionality.
+        Each branch uses Subclass Elimination (\(\subseteq\)-E)
         to pass from membership in one class to membership in the
-        other. This inference is Subclass Elimination, labelled
-        \(\subseteq\)-E.
-        Click the highlighted \(\oplus\) to expand Subclass Elimination.
+        other. Click the highlighted \(\oplus\) to unfold this inference.
     \end{explorerstep}
 
     \begin{explorerstep}[remaining]{subset-e-definition}{Further exploration}[left-of-tree]
-        In this branch, we have reached the definition of
-        subclasshood and elementary rules of predicate logic.
-        The other branch makes use of exactly the same reasoning,
-        with the roles of the two classes interchanged.
+        Subclass Elimination follows from the definition of subclasshood
+        by elementary rules of predicate logic. The other branch
+        uses the same reasoning, with \(A\) and \(B\) interchanged.
         Click the remaining highlighted \(\oplus\).
     \end{explorerstep}
 
     \begin{explorerstep}[dependencies]{subset-e-definition:2}{Deductive dependencies}
         The dependency hierarchy records the earlier results used
-        in a proof and their own dependencies. MI draws on
-        Antisymmetry of Subclasshood, whose proof uses Extensionality,
-        the only non-logical axiom used in this argument.
+        in a proof and the results they in turn depend upon.
+        MI is an application of Antisymmetry of Subclasshood,
+        whose proof uses Extensionality.
 
-        The gold \(A_1\) in the toolbar records this dependence,
-        independently of how far the proof is expanded.
-        Click Dependencies to see the hierarchy.
+        The gold \(A_1\) in the toolbar indicates that Extensionality
+        is the only non-logical axiom used here, regardless of how
+        far the proof is expanded. Click Dependencies to see the hierarchy.
     \end{explorerstep}
 
     \begin{explorerstep}[finish]{subset-e-definition:2}{Looking closer}
-        Throughout the book, you can investigate proofs in much
-        the same way: reason at whatever level of detail is
-        comfortable, and look a little closer whenever you wish.
-        You can explore at your own pace, zooming and moving
-        the tree freely.
+        Throughout the book, you can unfold arguments in much the
+        same way, reasoning at whatever level of detail suits you.
+        You can explore at your own pace, zooming and moving the tree freely.
 
-        Some of the more involved proofs in the book may also
-        be accompanied by commentary, accessible through the
-        Commentary button. Floating commentary boxes can be
-        moved independently by dragging the grip at the top.
+        Some proofs have accompanying notes, accessible through
+        the Commentary button. You can move floating commentary boxes
+        independently by dragging the grip at the top.
     \end{explorerstep}
 \end{explorercommentary}
 

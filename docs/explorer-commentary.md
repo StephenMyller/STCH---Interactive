@@ -177,16 +177,13 @@ uses Finish introduction.
 During a single guided expansion the renderer matches the selected source
 span, its preserved conclusion, surrounding branches and uniquely identifiable
 premise subtrees. Their formula glyphs move to the new positions, while new
-formulas fade in with a restrained transient accent. A temporary outline
-marks the newly revealed module for 3.4 seconds, including a steady hold
-and a gentle fade. It is independent of the shorter reveal animation:
-pan and zoom keep the outline attached to its module, and a new redraw
-clears it without delaying the next expansion. The final mathematical tree and its layout
-are installed before these effects; they do not alter inference structure,
+formulas fade in with a restrained transient accent. No enclosing
+outlines or other module decorations are drawn. The final mathematical
+tree and its layout are installed before these effects; they do not alter inference structure,
 proof history or dependencies. Ambiguous premise matches are not animated as
 if they were identical. Unsupported, bulk and very large expansions retain
 the normal transition. Reduced-motion mode skips the effects. Reader
-camera input cancels the formula motion, but not the non-blocking outline.
+camera input cancels the formula motion.
 
 Finish introduction dismisses both commentary and the dependency panel and
 centers the expanded tree, retaining its current magnification when it fits.

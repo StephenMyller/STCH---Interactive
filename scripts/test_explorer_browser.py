@@ -548,26 +548,21 @@ def exercise_guide(page, base, mi_page, shots, tag):
     # or the proof DOM. A correct final tree alone does not test the reveal.
     page.evaluate("""() => {
         const original=Element.prototype.animate;
-        window.__proofRevealEffects={moves:0,reveals:0,outlines:0,boundaryDuration:0,boundaryHold:0};
+        window.__proofRevealEffects={moves:0,reveals:0,outlines:0};
         Element.prototype.animate=function(frames,options){
             if(Array.isArray(frames)&&this.matches('.pe-tree mjx-container')){
                 if(frames.some(f=>f.transform?.includes('translate(')))window.__proofRevealEffects.moves++;
                 if(frames.some(f=>f.filter?.includes('drop-shadow(')))window.__proofRevealEffects.reveals++;
             }
-            if(Array.isArray(frames)&&this.matches('.pe-tree .pe-node')&&frames.some(f=>f.outline)){
+            if(Array.isArray(frames)&&this.matches('.pe-tree .pe-node')&&frames.some(f=>f.outline))
                 window.__proofRevealEffects.outlines++;
-                window.__proofRevealEffects.boundaryDuration=options.duration;
-                if(frames.length===4&&frames[1].outline===frames[2].outline)
-                    window.__proofRevealEffects.boundaryHold=options.duration*(frames[2].offset-frames[1].offset);
-            }
             return original.call(this,frames,options);
         };
     }""")
     click_expansion(page, highlighted(page).first)
     note(page, 2)
     effects=page.evaluate("window.__proofRevealEffects")
-    assert effects["moves"] >= 1 and effects["reveals"] >= 1 and effects["outlines"] == 1, effects
-    assert effects["boundaryDuration"] >= 3000 and effects["boundaryHold"] >= 1800, effects
+    assert effects["moves"] >= 1 and effects["reveals"] >= 1 and effects["outlines"] == 0, effects
     print(f"PASS {tag}: continuous proof reveal {effects}", flush=True)
     expanded = signature(page)
     assert len(expanded) > len(initial), "MI must directly reveal the proof of Antisymmetry"
