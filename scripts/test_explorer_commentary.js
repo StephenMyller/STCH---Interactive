@@ -122,7 +122,9 @@ const guideEnd = commentary.indexOf('\n  function mount(',guideStart);
 assert(guideStart >= 0 && guideEnd > guideStart,'Cannot locate guide state function');
 const guideIndex = new Function(commentary.slice(guideStart,guideEnd)+'\nreturn guideIndex;')();
 check((ext.match(/\\begin\{explorerstep\}/g)||[]).length===5,'Five authored commentary steps');
-check((ext.match(/\\begin\{BlockClass\}\{pe-commentary-instruction\}/g)||[]).length===4,'Four explicit instructions and a concluding Finish action');
+check(!ext.includes('pe-commentary-instruction'),'Commentary instructions remain in the ordinary prose');
+const guideText=ext.split('\\begin{explorercommentary}')[1].split('\\end{explorercommentary}')[0];
+check((guideText.match(/\bClick\b/g)||[]).length===4,'Four explicit instructions and a concluding Finish action');
 const steps = [
   {anchor:'mi-root',minimum:1},
   {anchor:'mi-subclass-left',minimum:1},

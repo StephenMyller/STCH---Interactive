@@ -169,26 +169,24 @@ there is no previously visited step.
 
 ## Guided presentation
 
-A guide step may separate its single next action from its mathematical
-explanation using an ordinary web-only BlockClass inside the explorerstep:
-
-    \begin{BlockClass}{pe-commentary-instruction}
-    Click the highlighted \(\oplus\) to expand the inference.
-    \end{BlockClass}
-
-The action is text rather than a second control. The reader always uses
-the actual proof or toolbar control. The final step uses Finish introduction.
+Each guide step incorporates its single next action into the ordinary
+commentary prose, with no separate rule, accent color or competing button.
+The reader always uses the actual proof or toolbar control. The final step
+uses Finish introduction.
 
 During a single guided expansion the renderer matches the selected source
 span, its preserved conclusion, surrounding branches and uniquely identifiable
 premise subtrees. Their formula glyphs move to the new positions, while new
 formulas fade in with a restrained transient accent. A temporary outline
-marks the newly revealed module. The final mathematical tree and its layout
+marks the newly revealed module for 3.4 seconds, including a steady hold
+and a gentle fade. It is independent of the shorter reveal animation:
+pan and zoom keep the outline attached to its module, and a new redraw
+clears it without delaying the next expansion. The final mathematical tree and its layout
 are installed before these effects; they do not alter inference structure,
 proof history or dependencies. Ambiguous premise matches are not animated as
 if they were identical. Unsupported, bulk and very large expansions retain
-the normal transition. Reduced-motion mode skips the effects, and reader
-camera input cancels them.
+the normal transition. Reduced-motion mode skips the effects. Reader
+camera input cancels the formula motion, but not the non-blocking outline.
 
 Finish introduction dismisses both commentary and the dependency panel and
 centers the expanded tree, retaining its current magnification when it fits.

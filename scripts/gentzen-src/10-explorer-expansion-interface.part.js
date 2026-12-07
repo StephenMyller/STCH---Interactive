@@ -869,7 +869,11 @@
     }
 
     // Effects apply only to glyphs and outlines, never to proof layout.
-    let revealAnimations=[],revealView=null;
+    let revealAnimations=[],revealView=null,moduleBoundary=null;
+    const clearModuleBoundary=()=>{
+      if(moduleBoundary)moduleBoundary.cancel();
+      moduleBoundary=null;
+    };
     const cancelReveal=()=>{
       revealAnimations.forEach(a=>a.cancel());revealAnimations=[];revealView=null;
     };
@@ -895,7 +899,7 @@
       if(!Number.isFinite(scale)||scale<=0)return [];
       const dark=document.documentElement.dataset.bookTheme==='dark';
       const glow=dark?'rgba(152,192,233,.55)':'rgba(72,113,161,.28)';
-      const accent=dark?'rgba(166,198,229,.32)':'rgba(86,125,170,.23)';
+      const accent=dark?'rgba(166,198,229,.65)':'rgba(86,125,170,.54)';
       const play=(el,frames,options)=>{
         if(el?.animate)revealAnimations.push(el.animate(frames,options));
       };
@@ -923,11 +927,18 @@
         for(const label of row?.querySelectorAll(':scope > .pe-label')||[])
           play(label,[{opacity:0},{opacity:1}],{duration:420,easing:'ease-out'});
       }
-      // A temporary module boundary disappears into normal typography.
+      // Let the reader inspect the module after the formulas have settled.
+      // This separate, non-blocking effect follows the proof during pan/zoom
+      // and is cleared on the next redraw, never delaying another expansion.
       if(plan.introduced.length>1){
-        play(nodes[plan.root],[{outline:`1px solid ${accent}`,outlineOffset:'8px'},
-                              {outline:'1px solid transparent',outlineOffset:'8px'}],
-          {duration:620,easing:'ease-out'});
+        clearModuleBoundary();
+        const edge=`1px solid ${accent}`, clear='1px solid transparent';
+        moduleBoundary=nodes[plan.root].animate([
+          {outline:clear,outlineOffset:'8px',offset:0},
+          {outline:edge,outlineOffset:'8px',offset:.16},
+          {outline:edge,outlineOffset:'8px',offset:.72},
+          {outline:clear,outlineOffset:'8px',offset:1}
+        ],{duration:3400,easing:'linear'});
       }
       play(lineLayer,[{opacity:.15},{opacity:1}],{duration:420,easing:'ease-out'});
       return revealAnimations.slice();
@@ -963,6 +974,7 @@
       }
       const continuous=!!(revealPlan&&revealPositions);
       cancelReveal();
+      clearModuleBoundary();
       let outgoing = [];
       if (animate) {
         stage.dispatchEvent(new CustomEvent('stch:proof-will-render', {bubbles:true}));
@@ -1021,7 +1033,7 @@
       // Measure after the synchronous guided composition.
       if(continuous){
         try{incoming=playReveal(revealPlan,revealPositions,replacement,lineLayer);}
-        catch(error){cancelReveal();console.warn('Proof reveal animation unavailable',error);}
+        catch(error){cancelReveal();clearModuleBoundary();console.warn('Proof reveal animation unavailable',error);}
       }
       await Promise.allSettled(incoming.map(animation=>animation.finished));
       if(continuous){revealAnimations=[];revealView=null;}
@@ -1062,6 +1074,7 @@
             output=previousOutput;
           }
           cancelReveal();
+          clearModuleBoundary();
           for(const el of [output,viewport?.querySelector('.pe-inference-lines')]){
             el?.getAnimations?.().forEach(animation=>animation.cancel());
           }

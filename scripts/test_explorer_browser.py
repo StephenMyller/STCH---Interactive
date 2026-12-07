@@ -101,14 +101,11 @@ def note(page, n):
     settled(page)
     # Only the actual interaction advances the introduction.
     expect(page.get_by_role("button", name="Next →", exact=True)).to_have_count(0)
-    action = page.locator(".pe-commentary-step:not([hidden]) .pe-commentary-instruction")
+    body = page.locator(".pe-commentary-step:not([hidden]) .pe-commentary-body")
+    expect(body.locator(".pe-commentary-instruction, button")).to_have_count(0)
     if n < 5:
-        expect(action).to_have_count(1)
-        expect(action).to_be_visible()
-        expect(action.locator("button, a")).to_have_count(0)
-        expect(action).to_contain_text("Click")
+        assert len(re.findall(r"\bClick\b", body.inner_text())) == 1, body.inner_text()
     else:
-        expect(action).to_have_count(0)
         expect(page.get_by_role("button", name="Finish introduction")).to_be_visible()
 
 
@@ -535,7 +532,7 @@ def exercise_guide(page, base, mi_page, shots, tag):
     scale = page.locator(".proof-explorer-stage").evaluate("(e)=>e.proofExplorerGetView().scale")
     assert abs(scale - 1.45) <= .02, f"Opening zoom reset: {scale}; final geometry: {geometry}"
     paragraphs=opening_panel.locator(".pe-commentary-step:not([hidden]) .pe-commentary-body p")
-    expect(paragraphs).to_have_count(2)
+    expect(paragraphs).to_have_count(1)
     expect(paragraphs.first).to_be_visible()
     expect(paragraphs.first).not_to_contain_text("at your own pace")
     grip = opening_panel.get_by_role("button", name="Move commentary")
@@ -544,24 +541,25 @@ def exercise_guide(page, base, mi_page, shots, tag):
     assert grip_box and first_text
     assert first_text["y"] - grip_box["y"] - grip_box["height"] >= 12, (grip_box, first_text)
     for paragraph in paragraphs.all():
-        if paragraph.evaluate("(e)=>!!e.closest('.pe-commentary-instruction')"):
-            assert paragraph.evaluate("(e)=>getComputedStyle(e).textAlign")=="left"
-        else:
-            assert paragraph.evaluate("(e)=>getComputedStyle(e).textAlign")=="justify"
-            assert paragraph.evaluate("(e)=>parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)")>=1.6
+        assert paragraph.evaluate("(e)=>getComputedStyle(e).textAlign")=="justify"
+        assert paragraph.evaluate("(e)=>parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)")>=1.6
     screenshot(page, shots, tag + "-01")
     # Observe the real Web Animations calls without changing their timing
     # or the proof DOM. A correct final tree alone does not test the reveal.
     page.evaluate("""() => {
         const original=Element.prototype.animate;
-        window.__proofRevealEffects={moves:0,reveals:0,outlines:0};
+        window.__proofRevealEffects={moves:0,reveals:0,outlines:0,boundaryDuration:0,boundaryHold:0};
         Element.prototype.animate=function(frames,options){
             if(Array.isArray(frames)&&this.matches('.pe-tree mjx-container')){
                 if(frames.some(f=>f.transform?.includes('translate(')))window.__proofRevealEffects.moves++;
                 if(frames.some(f=>f.filter?.includes('drop-shadow(')))window.__proofRevealEffects.reveals++;
             }
-            if(Array.isArray(frames)&&this.matches('.pe-tree .pe-node')&&frames.some(f=>f.outline))
+            if(Array.isArray(frames)&&this.matches('.pe-tree .pe-node')&&frames.some(f=>f.outline)){
                 window.__proofRevealEffects.outlines++;
+                window.__proofRevealEffects.boundaryDuration=options.duration;
+                if(frames.length===4&&frames[1].outline===frames[2].outline)
+                    window.__proofRevealEffects.boundaryHold=options.duration*(frames[2].offset-frames[1].offset);
+            }
             return original.call(this,frames,options);
         };
     }""")
@@ -569,6 +567,7 @@ def exercise_guide(page, base, mi_page, shots, tag):
     note(page, 2)
     effects=page.evaluate("window.__proofRevealEffects")
     assert effects["moves"] >= 1 and effects["reveals"] >= 1 and effects["outlines"] == 1, effects
+    assert effects["boundaryDuration"] >= 3000 and effects["boundaryHold"] >= 1800, effects
     print(f"PASS {tag}: continuous proof reveal {effects}", flush=True)
     expanded = signature(page)
     assert len(expanded) > len(initial), "MI must directly reveal the proof of Antisymmetry"
