@@ -224,6 +224,13 @@ check(centered && centered.ratio===1 && Math.abs(centered.treeX+465-880)<.01 &&
 const unobstructed=dependency(wideView,rect(0,0,180,120),wideNote,wideButton);
 check(unobstructed.ratio===1 && Math.abs(unobstructed.treeX+90-880)<.01 &&
   Math.abs(unobstructed.treeY+60-465)<.01,'Unobstructed proof centered on both axes');
+const offsetView=rect(0,100,1600,800),offsetProof=rect(0,0,1000,350);
+const offsetNote={width:400,height:412},offsetButton=rect(1390,45,95,28);
+const improved=dependency(offsetView,offsetProof,offsetNote,offsetButton);
+check(improved && improved.ratio>=.85 && improved.ratio<1 &&
+  Math.abs(improved.treeX+offsetProof.width*improved.ratio/2-800)<.01 &&
+  dependencyClear(improved,offsetProof,offsetNote),
+  'Modest zoom reduction enables horizontal centering of a wider proof');
 const constrained=dependency(rect(0,100,1100,600),rect(0,0,1600,650),
   {width:440,height:290},rect(860,30,110,32));
 check(constrained && constrained.ratio<1,'Reduce zoom only if no full-scale clear region exists');
