@@ -281,10 +281,10 @@ def check_reading_title(page):
     ornament = title.evaluate("""h => {
         const a=getComputedStyle(h,'::before'), b=getComputedStyle(h,'::after');
         return {arc:a.borderTopWidth,side:a.borderLeftWidth,
-            radius:a.borderTopLeftRadius,rule:b.borderTopWidth,
+            radius:a.borderTopLeftRadius,rule:b.content,
             display:getComputedStyle(h).display,align:getComputedStyle(h).textAlign};
     }""")
-    assert ornament == {"arc":"1px","side":"1px","radius":"50%","rule":"1px","display":"flex","align":"left"}, ornament
+    assert ornament == {"arc":"1px","side":"1px","radius":"50%","rule":"none","display":"flex","align":"left"}, ornament
     # The book title and current section now form a single masthead.
     header = title.evaluate("""h => {
         const section=h.parentElement;
@@ -295,10 +295,14 @@ def check_reading_title(page):
             sectionBorder:getComputedStyle(last).borderBottomWidth,
             earlierBorders:headings.slice(0,-1).map(e=>getComputedStyle(e).borderBottomWidth),
             aligned:headings.every(e=>Math.abs(e.getBoundingClientRect().left-hb.left)<2),
-            below:headings.every(e=>e.getBoundingClientRect().top>=hb.bottom-1)};
+            below:headings.every(e=>e.getBoundingClientRect().top>=hb.bottom-1),
+            localSize:parseFloat(getComputedStyle(last).fontSize),
+            bookSize:parseFloat(getComputedStyle(h).fontSize),
+            hierarchy:headings.slice(0,-1).every(e=>parseFloat(getComputedStyle(e).fontSize)<parseFloat(getComputedStyle(last).fontSize))};
     }""")
     assert header and header["titleBorder"]=="0px" and header["sectionBorder"]=="1px", header
     assert header["aligned"] and header["below"] and all(v=="0px" for v in header["earlierBorders"]), header
+    assert header["localSize"] > header["bookSize"] and header["hierarchy"], header
 
 
 def exercise_landing(page, base, mi_page, shots, tag):
@@ -443,6 +447,18 @@ def exercise_landing(page, base, mi_page, shots, tag):
     check_reading_title(page)
     expect(page.locator(".book-pagination").get_by_role("link", name="Next section", exact=True)).to_have_count(1)
     expect(page.locator(".book-pagination").get_by_role("link", name="Begin Reading", exact=True)).to_have_count(0)
+    # The numbered label uses the full paragraph measure, and its body
+    # follows on the next line without a hanging indent or semantic color.
+    numbered = page.locator("section.textbody p:has(> .nbg-section-start)")
+    assert numbered.count() > 0
+    assert numbered.evaluate_all("""ps=>ps.every(p=>{
+        const label=p.querySelector(':scope > .nbg-section-start'),num=label.querySelector('b');
+        const a=p.getBoundingClientRect(),b=label.getBoundingClientRect();
+        return getComputedStyle(label).display==='block' &&
+            Math.abs(a.left-b.left)<2 && Math.abs(a.right-b.right)<2 &&
+            getComputedStyle(num).color===getComputedStyle(p).color;
+    })""")
+    screenshot(page, shots, tag + "-reading")
     page.goto(base + "/" + href, wait_until="domcontentloaded")
     expect(page.get_by_role("heading", name="About", exact=True).first).to_be_visible()
     check_reading_title(page)
