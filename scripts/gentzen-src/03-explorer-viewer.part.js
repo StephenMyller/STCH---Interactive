@@ -167,7 +167,7 @@
     .pe-dependency-list a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
     .pe-dependency-category { font-size: .72rem; text-transform: uppercase;
       letter-spacing: .055em; opacity: .65; display: block; margin-bottom: .12rem; }
-    .pe-dependency-note { font-size: .8rem; opacity: .75; margin: .8rem 0; line-height: 1.45; }
+    .pe-dependency-note { font-size: .8rem; opacity: .75; margin: .8rem 0; line-height: var(--book-note-leading); }
     .pe-dependency-empty { font-size: .9rem; opacity: .8; }
     /* An axiom-first summary above a navigable result-dependency hierarchy. */
     .pe-dependency-heading { display: flex; gap: .45rem; align-items: center;
@@ -180,7 +180,7 @@
     .pe-dependency-help > p { box-sizing: border-box; position: absolute;
       right: 0; top: 1.5rem; z-index: 4; width: min(300px, 95%);
       border: 1px solid #8888; border-radius: .35rem; padding: .7rem;
-      font-size: .82rem; line-height: 1.45;
+      font-size: .82rem; line-height: var(--book-note-leading);
       background: #f8f9fa; color: #171717; box-shadow: 0 5px 14px #0003; }
     html[data-book-theme="dark"] .pe-dependency-help > p {
       background: #282d35; color: #f4f4f4; }

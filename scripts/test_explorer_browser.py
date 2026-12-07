@@ -126,6 +126,15 @@ def screenshot(page, directory, label):
 def exercise_inline_math_typography(page, base, mi_page, tag):
     page.goto(base + "/" + quote(mi_page, safe="/"), wait_until="domcontentloaded")
     expect(page.locator("html")).to_have_class(re.compile(r"\bbook-math-ready\b"), timeout=60000)
+    # The manuscript's reading text and mathematical prose share leading.
+    leading = page.locator("main.bodycontainer section.textbody").evaluate("""section => {
+        const ratio=e=>{const s=getComputedStyle(e);return parseFloat(s.lineHeight)/parseFloat(s.fontSize);};
+        const prose=section.querySelector(':scope > p');
+        const statement=section.querySelector('[class*="amsthmbody"] p');
+        const proof=section.querySelector('.amsthmproof p');
+        return [prose,statement,proof].map(e=>e?ratio(e):null);
+    }""")
+    assert all(v is not None and abs(v-1.8)<.03 for v in leading), leading
     actual = page.locator("main.bodycontainer .book-inline-math-unit")
     assert actual.count() > 0, "No authored inline math groups found"
     assert actual.evaluate_all("""units => units.some(u=>u.lastChild.nodeType===3&&
@@ -296,7 +305,7 @@ def exercise_landing(page, base, mi_page, shots, tag):
     for principle in page.locator(".book-landing-principles li").all():
         assert principle.evaluate("(e)=>getComputedStyle(e).listStyleType") == "disc"
         expect(principle.locator(".listmarker")).to_be_hidden()
-        assert principle.locator("p").evaluate("(e)=>parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)") >= 1.65
+        assert principle.locator("p").evaluate("(e)=>parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)") >= 1.78
     expect(page.locator(".book-landing-lead p")).to_contain_text("An interactive textbook on the foundations of mathematics")
     assert page.locator(".book-landing-lead").evaluate("(e)=>getComputedStyle(e).borderBottomWidth") == "1px"
     assert page.locator(".book-landing-lead p").evaluate("(e)=>getComputedStyle(e).textAlign") == "center"
@@ -663,7 +672,7 @@ def exercise_guide(page, base, mi_page, shots, tag):
     assert first_text["y"] - grip_box["y"] - grip_box["height"] >= 12, (grip_box, first_text)
     for paragraph in paragraphs.all():
         assert paragraph.evaluate("(e)=>getComputedStyle(e).textAlign")=="justify"
-        assert paragraph.evaluate("(e)=>parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)")>=1.6
+        assert paragraph.evaluate("(e)=>parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)")>=1.73
     screenshot(page, shots, tag + "-01")
     # Observe the real Web Animations calls without changing their timing
     # or the proof DOM. A correct final tree alone does not test the reveal.

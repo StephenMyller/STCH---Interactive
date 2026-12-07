@@ -55,13 +55,13 @@
     .pe-commentary-guide .pe-commentary-body {
       padding: 0;
       font-size: .98rem;
-      line-height: 1.65;
+      line-height: var(--book-note-leading);
     }
     .pe-commentary-guide .pe-commentary-body p {
       text-align: justify !important;
       text-indent: 0;
       hyphens: auto;
-      line-height: 1.65;
+      line-height: var(--book-note-leading);
       margin: 0 0 .7em;
     }
     .pe-commentary-guide .pe-commentary-body p:last-child { margin-bottom: .15rem; }
@@ -104,7 +104,7 @@
     .pe-commentary-panel.pe-commentary-docked .pe-commentary-grip,
     .pe-commentary-panel.pe-commentary-completion .pe-commentary-grip { display: none; }
     .pe-commentary-title { display: none; }
-    .pe-commentary-body { line-height: 1.5; font-size: .94rem; padding-right: .9rem; }
+    .pe-commentary-body { line-height: var(--book-note-leading); font-size: .94rem; padding-right: .9rem; }
     .pe-commentary-body p { margin: .15rem 0 .45rem; max-width: none; }
     .pe-commentary-controls {
       display: flex; flex-wrap: wrap; align-items: center; gap: .3rem;
