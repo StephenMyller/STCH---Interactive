@@ -558,7 +558,19 @@ def exercise_guide(page, base, mi_page, shots, tag):
         assert abs(side_geometry["dy"])<=2, side_geometry
         assert abs(side_geometry["centerError"])<=2, side_geometry
     screenshot(page, shots, tag + "-02")
-    exercise_commentary_drag(page)
+    # The larger first expansion can legitimately dock its note on a
+    # compact desktop. A docked card deliberately has no drag handle.
+    # Still exercise drag at every desktop size, using the opening
+    # floating card after the full guide if this note is docked.
+    docked = "pe-commentary-docked" in (opening_panel.get_attribute("class") or "").split()
+    if docked:
+        expect(opening_panel).to_be_visible()
+        expect(opening_panel.get_by_role("button", name="Move commentary", include_hidden=True)).to_be_hidden()
+        bounds = opening_panel.bounding_box()
+        assert bounds and bounds["x"] >= -1 and bounds["x"] + bounds["width"] <= page.viewport_size["width"] + 1, bounds
+        print(f"PASS {tag}: expanded note uses bounded docked fallback", flush=True)
+    else:
+        exercise_commentary_drag(page)
     click_expansion(page, highlighted(page).first)
     note(page, 3)
     expect(highlighted(page)).to_have_count(1)
@@ -651,6 +663,12 @@ def exercise_guide(page, base, mi_page, shots, tag):
     page.wait_for_function("() => document.querySelectorAll('.pe-tree .pe-node').length === " + str(len(initial)))
     settled(page)
     assert signature(page) == initial, "Undo did not reverse the bulk operation"
+    if docked:
+        page.goto(proof_url(base, mi_page, "mutual-inclusion", guide=True), wait_until="domcontentloaded")
+        wait_ready(page)
+        note(page, 1)
+        expect(opening_panel).not_to_have_class(re.compile(r"\bpe-commentary-docked\b"))
+        exercise_commentary_drag(page)
     print(f"PASS {tag}: full introduction, backward navigation, dependencies, contract/expand/undo", flush=True)
 
 
