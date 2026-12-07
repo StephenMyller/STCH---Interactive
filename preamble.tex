@@ -107,7 +107,7 @@
 
 % Numbered paragraphs and remarks.
 \newlength{\nbgsectiongap}
-\setlength{\nbgsectiongap}{1cm}
+\setlength{\nbgsectiongap}{1.25cm}
 
 \newcommand{\nbgpara}[2]{%
     \par
@@ -232,9 +232,12 @@
 }
 
 % Sidebar derivation, optionally linked to a full explorer proof.
-\NewDocumentEnvironment{formalderivation}{ O{0rem} O{} }
+% Optional arguments: horizontal offset, Explorer ID, vertical alignment
+% (auto, top, proof, center, visual), signed vertical offset (CSS length).
+% Positive vertical offsets move the default position down.
+\NewDocumentEnvironment{formalderivation}{ O{0rem} O{} O{auto} O{0pt} }
 {%
-    \begin{BlockClass}[--gentzen-offset: #1; --explorer-id: #2;]{formalderivation}%
+    \begin{BlockClass}[--gentzen-offset: #1; --explorer-id: #2; --gentzen-placement: #3; --gentzen-vertical-offset: #4;]{formalderivation}%
 }
 {%
     \end{BlockClass}%
@@ -251,6 +254,29 @@
 }
 {}
 
+% Optional, web-only commentary for a full Proof Explorer derivation.
+% An anchor is presentation metadata, not an inference or a formula.
+\newcommand{\exploreranchor}[1]{}
+\NewDocumentEnvironment{explorercommentary}{O{notes} m +b}{%
+    \ifbool{warpingHTML}{%
+        \begin{BlockClass}[display: none; --pe-commentary-id: #2; --pe-commentary-mode: #1;]{pe-commentary-source}%
+            #3%
+        \end{BlockClass}%
+    }{}%
+}{}
+% Optional action: none, expand, overview, remaining, dependencies, or finish.
+% In a guide, an anchor may specify an occurrence count (e.g. anchor:2).
+% Use "-" for no anchor.
+% Optional placement after the title: auto, left-of-anchor, right-of-anchor,
+% left-of-tree, right-of-tree, below-tree, above-tree, or previous.
+% It is a responsive preference.
+\NewDocumentEnvironment{explorerstep}{O{none} m m O{auto} +b}{%
+    \begin{BlockClass}[--pe-note-action: #1; --pe-note-anchor: #2; --pe-note-placement: #4;]{pe-commentary-step}%
+        \begin{BlockClass}{pe-commentary-title}#3\end{BlockClass}%
+        \begin{BlockClass}{pe-commentary-body}#5\end{BlockClass}%
+    \end{BlockClass}%
+}{}
+
 % Explanatory notes accompanying sidebar derivations.
 \newenvironment{derivationnote}
     {\begin{BlockClass}{derivationnote}}
@@ -262,6 +288,7 @@
 
 % HTML counterparts of the custom mathematical commands.
 \begin{warpMathJax}
+\CustomizeMathJax{\newcommand{\exploreranchor}[1]{}}
 \CustomizeMathJax{\newcommand{\Set}{\operatorname{Set}}}
 \CustomizeMathJax{\newcommand{\PC}{\operatorname{PC}}}
 \CustomizeMathJax{\newcommand{\Dep}{\operatorname{Dep}}}

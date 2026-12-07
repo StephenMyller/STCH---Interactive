@@ -38,6 +38,9 @@ DERIVED = re.compile(
     r"\\begin\s*\{derivedrule\}(?:\[([^\]]+)\])?(.*?)\\end\s*\{derivedrule\}", re.S
 )
 ANNOTATION = re.compile(r"^[ \t]*%[ \t]*proof-explorer-expansion:[ \t]*([^\n\r]+)$", re.M)
+ALIAS_ANNOTATION = re.compile(
+    r"^[ \t]*%[ \t]*proof-explorer-alias:[ \t]*(rule:[\w:.-]+);[ \t]*proposition=(prop:[\w:.-]+)[ \t]*$", re.M
+)
 PROP_ANNOTATION = re.compile(r"^[ \t]*%[ \t]*proof-explorer-proposition:[ \t]*([^\n\r]+)$", re.M)
 PROPOSITION = re.compile(r"\\begin\s*\{proposition\}(?:\[[^\]]*\])?(.*?)\\end\s*\{proposition\}", re.S)
 TREE = re.compile(r"\\begin\s*\{prooftree\}(.*?)\\end\s*\{prooftree\}", re.S)
@@ -151,7 +154,11 @@ def rule_formula_metavariables(tex: str) -> str:
 
 def label_key(label: str | None) -> str:
     """Compare labels independent of math-mode and uniqueness typography."""
-    return canonical_uniqueness(label_projection(label or '')[0])
+    key = canonical_uniqueness(label_projection(label or '')[0])
+    cb = re.sub(r'\\(?:mathrm|text)\{([^{}]*)\}', r'\1', key)
+    cb = re.sub(r'\{(\\in|=)\}', r'\1', cb)
+    cb = re.sub(r'_\{([12])\}', r'_\1', cb)
+    return cb if re.fullmatch(r'B?CB(?:\\in|=)-(?:I|E)(?:_[12])?', cb) else key
 
 
 def rewrite_label_tokens(label: str, mapping: dict[str, str]) -> str:
@@ -299,6 +306,73 @@ def proof_template_subproof(tree: str, premise: str, assumption: str,
     return result
 
 
+def scoped_stub(tree: str, tags: list[str], location: str):
+    """Recognize the explicit one/two-assumption dotted-branch convention."""
+    cmds = commands(tree)
+    count = len(tags)
+    if len(cmds) < 3 * count + 5:
+        error(f"{location}: incomplete scoped schematic branch")
+    assumptions = []
+    for i, tag in enumerate(tags):
+        block = cmds[3*i:3*i+3]
+        if ([cmd["op"] for cmd in block] != ["AxiomC", "RightLabel", "UnaryInfC"]
+                or canon(block[0]["arg"]) or label_key(block[1]["arg"]) != tag):
+            error(f"{location}: expected schematic assumption {tag}")
+        assumptions.append(block[2]["arg"])
+    stub = cmds[3*count:3*count+4]
+    expected = ["noLine", "UnaryInfC" if count == 1 else "BinaryInfC",
+                "noLine", "UnaryInfC"]
+    if ([cmd["op"] for cmd in stub] != expected
+            or canon(stub[1]["arg"]) not in (r"\vdots", r"\cdots")):
+        error(f"{location}: expected a single dotted scoped subderivation")
+    return dict(start=cmds[0]["start"], end=stub[-1]["end"],
+                assumptions=assumptions, premise=stub[-1]["arg"])
+
+
+def scoped_schema(tree: str, tags: list[str], location: str):
+    stub = scoped_stub(tree, tags, location)
+    root, _ = parse_tree(tree, location)
+    if (len(root["children"]) != 1
+            or canon(root["children"][0]["formula"]) != canon(stub["premise"])
+            or not label_key(root["label"]).endswith("," + ",".join(tags))):
+        error(f"{location}: scoped schema does not close its declared branch")
+    return [stub["premise"]], root["formula"], root["label"], stub["assumptions"]
+
+
+def scoped_template(tree: str, schema: dict, tags: list[str], location: str):
+    stub = scoped_stub(tree, tags, location)
+    root, _ = parse_tree(tree, location)
+    if (canon(root["formula"]) != canon(schema["conclusion"])
+            or canon(stub["premise"]) != canon(schema["premises"][0])
+            or [canon(x) for x in stub["assumptions"]] !=
+                [canon(x) for x in schema["assumptions"]]):
+        error(f"{location}: scoped justification does not agree with schema")
+    edits = [(stub["start"], stub["end"], "@@PE_PREMISE_0@@")]
+    counts = dict.fromkeys(tags, 0)
+    for cmd in commands(tree):
+        if cmd["op"] not in ("RightLabel", "RL") or cmd["start"] < stub["end"]:
+            continue
+        label = cmd["arg"]
+        for tag in tags:
+            updated, replaced = rewrite_schematic_discharge(
+                label, tag, "@@PE_DISCHARGE_" + tag + "@@")
+            if replaced:
+                label = updated
+                counts[tag] += 1
+        if label != cmd["arg"]:
+            edits.append((cmd["start"], cmd["end"],
+                          tree[cmd["start"]:cmd["end"]].replace(
+                              "{" + cmd["arg"] + "}", "{" + label + "}", 1)))
+    if any(value != 1 for value in counts.values()):
+        error(f"{location}: each scoped assumption must be discharged exactly once")
+    result = tree
+    for start, end, replacement in sorted(edits, reverse=True):
+        result = result[:start] + replacement + result[end:]
+    if r"\vdots" in result or r"\cdots" in result:
+        error(f"{location}: unresolved schematic subderivation")
+    return result
+
+
 def annotation(raw: str, location: str):
     chunks = [part.strip() for part in raw.split(";")]
     key = chunks[0]
@@ -323,7 +397,7 @@ def annotation(raw: str, location: str):
     names = vars_ + fresh
     if len(names) != len(set(names)) or any(not VARNAME.fullmatch(name) for name in names):
         error(f"{location}: variables must be distinct single symbols, optionally subscripted")
-    if kind not in ("ordinary", "subproof", "restricted", "unique", "builder"):
+    if kind not in ("ordinary", "subproof", "scoped", "restricted", "unique", "builder"):
         error(f"{location}: unsupported expansion kind {kind!r}")
     tag = options.get("discharge")
     eigen = options.get("eigen")
@@ -331,6 +405,15 @@ def annotation(raw: str, location: str):
         error(f"{location}: kind=subproof requires a single discharge marker, e.g. discharge=n")
     if kind == "subproof" and eigen not in vars_:
         error(f"{location}: kind=subproof requires eigen= naming a schematic variable")
+    if kind == "scoped":
+        tags = (tag or "").split(",")
+        eigens = (eigen or "").split(",")
+        if (len(tags) not in (1, 2) or len(set(tags)) != len(tags)
+                or any(not re.fullmatch(r"[A-Za-z0-9]+", item) for item in tags)):
+            error(f"{location}: scoped rule requires one or two distinct discharge markers")
+        if (not eigens or len(eigens) != len(set(eigens))
+                or any(item not in vars_ for item in eigens)):
+            error(f"{location}: scoped rule requires distinct schematic eigenvariables")
     if kind == "restricted":
         if mode not in ("forall-i", "forall-e", "exists-i", "exists-e"):
             error(f"{location}: restricted rule needs mode=forall-i/forall-e/exists-i/exists-e")
@@ -349,8 +432,8 @@ def annotation(raw: str, location: str):
             error(f"{location}: unique-quantifier annotations require only kind=unique and mode=...")
     elif mode:
         error(f"{location}: mode=... is reserved for special quantifier rules")
-    if kind != "subproof" and (tag or eigen):
-        error(f"{location}: discharge=/eigen= are only valid with kind=subproof")
+    if kind not in ("subproof", "scoped") and (tag or eigen):
+        error(f"{location}: discharge=/eigen= require a subproof or scoped rule")
     locals_ = [item.strip() for item in options.get("locals", "").split(",") if item.strip()]
     if any(not re.fullmatch(r"[1-9][0-9]*", n) for n in locals_) or len(set(locals_)) != len(locals_):
         error(f"{location}: locals must be distinct positive assumption numbers")
@@ -813,8 +896,25 @@ def proof_prop_variants(tree: str, location: str):
     locals_ = local_discharge_numbers(part)
     verify_numbered_assumptions_are_local(part, locals_, location)
     part = freshen_local_template_labels(part, locals_, location)
-    return [dict(premises=[premise], conclusion=root['formula'],
-                 template=part, locals=locals_, kind='direct')]
+    variants = [dict(premises=[premise], conclusion=root['formula'],
+                     template=part, locals=locals_, kind='direct')]
+    # A fully explicit two-premise application can also be invoked directly.
+    # Preserve the existing unary/conjunctive variant for all current uses.
+    # Restrict the additional variant to a single leaf of each premise type,
+    # so grafting preserves each incoming subproof exactly once.
+    if len(formulas) == 2 and len(leaves) == 2:
+        slots = {formula: i for i, formula in enumerate(formulas)}
+        binary = edit_segments(tree, [
+            (n['start'], n['end'], f"@@PE_PREMISE_{slots[canon(n['formula'])]}@@")
+            for n in leaves
+        ])
+        binary_locals = local_discharge_numbers(binary)
+        verify_numbered_assumptions_are_local(binary, binary_locals, location)
+        binary = freshen_local_template_labels(binary, binary_locals, location)
+        variants.append(dict(premises=[original[f] for f in formulas],
+                             conclusion=root['formula'], template=binary,
+                             locals=binary_locals, kind='direct'))
+    return variants
 
 
 def builder_schema(tree: str, mode: str, location: str):
@@ -830,10 +930,9 @@ def builder_schema(tree: str, mode: str, location: str):
         if len(root['children']) != expected or any(n['children'] for n in root['children']):
             error(f'{location}: bounded-builder rule must have {expected} premise(s)')
         label = label_key(root['label'])
-        if r'\mathrm{BCB}' not in label or r'\in' not in label or ('-I' if mode == 'bounded-i' else '-E') not in label:
-            # The author may write \text{-I} and \text{-E}_1 inside math mode.
-            if r'\mathrm{BCB}' not in label or r'\in' not in label or (r'\text{-I}' if mode == 'bounded-i' else r'\text{-E}') not in label:
-                error(f'{location}: unexpected bounded builder label {root["label"]!r}')
+        expected_label = r'BCB\in-' + {'bounded-i': 'I', 'bounded-e1': 'E_1', 'bounded-e2': 'E_2'}[mode]
+        if label != expected_label:
+            error(f'{location}: unexpected bounded builder label {root["label"]!r}')
         conclusion = canon(root['formula'])
         premises = [canon(n['formula']) for n in root['children']]
         if mode == 'bounded-i':
@@ -850,8 +949,7 @@ def builder_schema(tree: str, mode: str, location: str):
     label = label_key(root["label"])
     expected = 'I' if mode.endswith('-i') else 'E'
     operator = r'\in' if is_membership else '='
-    if (r'\mathrm{CB}' not in label or operator not in label or
-            (r'\text{-' + expected + '}' not in label)):
+    if label != 'CB' + operator + '-' + expected:
         error(f"{location}: incorrect CB label {root['label']!r}")
     all_formulas = [root['formula']] + [node['formula'] for node in root['children']]
     if is_membership:
@@ -895,8 +993,7 @@ def builder_justification(tree: str, mode: str, location: str):
     if mode.startswith('bounded-'):
         if not any(r'\ref{def:bounded-class-builder-notation}' in (label or '') for label in labels):
             error(f'{location}: bounded rule must unfold bounded notation')
-        needed = r'\mathrm{CB}'
-        if not any(needed in (label or '') for label in labels):
+        if not any(label_key(label) in (r'CB\in-I', r'CB\in-E') for label in labels):
             error(f'{location}: bounded rule must invoke a general CB rule')
         return None, None
     # Identity introduction and elimination now follow defining implications.
@@ -1224,7 +1321,7 @@ _METATHEORY_LINE = re.compile(
     r'^[ \t]*%[ \t]*proof-explorer-justification:[^\r\n]*(?:\r)?$', re.M)
 
 _PROOF_ENV = re.compile(r'\\begin\s*\{proof\}(?:\[[^\]]*\])?(.*?)\\end\s*\{proof\}', re.S)
-_FORMAL_ENV = re.compile(r'\\begin\s*\{formalderivation\}(?:\[[^\]]*\]){0,2}(.*?)\\end\s*\{formalderivation\}', re.S)
+_FORMAL_ENV = re.compile(r'\\begin\s*\{formalderivation\}(?:\[[^\]]*\]){0,4}(.*?)\\end\s*\{formalderivation\}', re.S)
 _EXPLORER_ENV = re.compile(r'\\begin\s*\{explorerderivation\}\s*\{([^{}]+)\}(.*?)\\end\s*\{explorerderivation\}', re.S)
 _STRUCTURE_BREAK = re.compile(r'\\(?:section|subsection|subsubsection|nbgpara|nbgparar)\b')
 _AXIOM_LABEL = re.compile(r'^A_?\{?(\d+)\}?$')
@@ -1517,6 +1614,10 @@ def dependency_index(tex_paths: list[Path], targets: dict, registered_rules: dic
             barrier = _STRUCTURE_BREAK.search(segment)
             if barrier:
                 segment = segment[:barrier.start()]
+            alias = registered_rules.get(key, {}).get('aliasOf')
+            if alias:
+                rule_nodes[key] = {'id': key, 'requires': [alias], 'issues': []}
+                continue
             justification = _FORMAL_ENV.search(segment)
             if justification:
                 deps, issues = _collect_proof_dependencies(justification.group(1), label_lookup)
@@ -1646,8 +1747,16 @@ def main():
         if "site" not in path.parts and path.name != "main_html.tex"
     ]
     annotated_options = {}
+    aliases = {}
     for path in tex_paths:
         content = path.read_text(encoding="utf-8")
+        for match in ALIAS_ANNOTATION.finditer(content):
+            key, prop = match.groups()
+            location = f"{path.relative_to(ROOT)}:{content.count(chr(10), 0, match.start()) + 1}"
+            if key in annotated_options:
+                error(f"{location}: duplicate rule registration {key}")
+            aliases[key] = (prop, location)
+            annotated_options[key] = {"kind": "ordinary", "mode": None}
         for match in ANNOTATION.finditer(content):
             location = f"{path.relative_to(ROOT)}:{content.count(chr(10), 0, match.start()) + 1}"
             key, vars_, fresh, kind, tag, eigen, locals_, mode = annotation(match.group(1), location)
@@ -1670,6 +1779,7 @@ def main():
                 error(f"{path}:{content.count(chr(10), 0, match.start())+1}: rule {key} has unexpected schematic tree count")
             kind = annotated_options[key]["kind"]
             assumption = None
+            assumptions = None
             if kind == "unique":
                 if key in schemata:
                     error(f"Duplicate rule identifier {key}")
@@ -1681,6 +1791,9 @@ def main():
             elif kind == "restricted":
                 mode = annotated_options[key]["mode"]
                 premises, conclusion, inf_label = restricted_schema(rule_trees[0], mode, key)
+            elif kind == "scoped":
+                premises, conclusion, inf_label, assumptions = scoped_schema(
+                    rule_trees[0], annotated_options[key]["discharge"].split(","), key)
             elif kind == "subproof":
                 premises, conclusion, inf_label, assumption = schema_from_subproof(
                     rule_trees[0], annotated_options[key]["discharge"], key
@@ -1694,12 +1807,13 @@ def main():
                 error(f"Duplicate rule identifier {key}")
             schemata[key] = {"display": match.group(1) or inf_label or key,
                              "premises": premises, "conclusion": conclusion,
-                             "inferenceLabel": inf_label, "assumption": assumption}
+                             "inferenceLabel": inf_label, "assumption": assumption,
+                              "assumptions": assumptions}
         for match in ANNOTATION.finditer(content):
             location = f"{path.relative_to(ROOT)}:{content.count(chr(10), 0, match.start()) + 1}"
             key, vars_, fresh, kind, tag, eigen, locals_, mode = annotation(match.group(1), location)
             after = content[match.end():]
-            env = re.match(r"\s*\\begin\s*\{formalderivation\}(?:\[[^\]]*\]){0,2}", after)
+            env = re.match(r"\s*\\begin\s*\{formalderivation\}(?:\[[^\]]*\]){0,4}", after)
             if not env:
                 error(f"{location}: annotation must be immediately before a formalderivation")
             form = after[env.end():]
@@ -1791,6 +1905,9 @@ def main():
         if expansion["kind"] == "restricted":
             template = restricted_justification(expansion["tree"], schema,
                                                 expansion["mode"], expansion["location"])
+        elif expansion["kind"] == "scoped":
+            template = scoped_template(expansion["tree"], schema,
+                                       expansion["discharge"].split(","), key)
         elif expansion["kind"] == "subproof":
             template = proof_template_subproof(
                 expansion["tree"], schema["premises"][0], schema["assumption"],
@@ -1818,7 +1935,38 @@ def main():
             entry["assumption"] = schema["assumption"]
             entry["discharge"] = expansion["discharge"]
             entry["eigen"] = expansion["eigen"]
+        if expansion["kind"] == "scoped":
+            entry["assumptions"] = schema["assumptions"]
+            entry["discharges"] = expansion["discharge"].split(",")
+            entry["eigens"] = expansion["eigen"].split(",")
         registry[key] = entry
+
+    # Alias rules name an existing proposition application. Match its exact
+    # premise order and conclusion at build time; keep only a reference
+    # to the registered variant, never a second authored proof template.
+    for key, (prop_id, location) in aliases.items():
+        schema = schemata.get(key)
+        prop = propositions.get(prop_id)
+        if not schema or not prop:
+            error(f"{location}: alias requires a declared rule and registered proposition")
+        candidates = [
+            i for i, variant in enumerate(prop['variants'])
+            if variant['kind'] in ('direct', 'direction')
+            and [canon(p) for p in variant['premises']] == [canon(p) for p in schema['premises']]
+            and canon(variant['conclusion']) == canon(schema['conclusion'])
+        ]
+        if len(candidates) != 1:
+            error(f"{location}: alias must match exactly one proposition application")
+        index = candidates[0]
+        variant = prop['variants'][index]
+        if any(variant['template'].count(f'@@PE_PREMISE_{i}@@') != 1
+               for i in range(len(variant['premises']))):
+            error(f"{location}: alias requires a single use of each premise")
+        registry[key] = dict(
+            id=key, label=schema['inferenceLabel'], vars=prop['vars'],
+            fresh=prop['fresh'], premises=schema['premises'],
+            conclusion=schema['conclusion'], kind='ordinary',
+            locals=variant['locals'], aliasOf=prop_id, aliasVariant=index)
 
     # Register Conjunction Congruence from its existing §17 Gentzen proof.
     # The source tree proves the corresponding implication; one final

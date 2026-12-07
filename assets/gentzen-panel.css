@@ -1078,9 +1078,9 @@ html:not(.proof-explorer-mode) body {
 /* Enlarge TikZ illustrations while preserving proportions. */
 .gentzen-panel .sideillustration img.lateximage {
   display: block;
-  width: min(100%, 28rem);
+  width: min(100%, 21rem);
   height: auto;
-  max-height: 60vh;
+  max-height: 45vh;
   object-fit: contain;
   margin: 1rem auto;
   padding: 0;
@@ -1152,7 +1152,7 @@ main.bodycontainer a.side-panel-link-active {
 }
 
 .gentzen-panel .sidecommentary p {
-  line-height: 1.6;
+  line-height: var(--book-note-leading);
   margin: 0 0 1em;
   text-align: left;
 }
@@ -1200,7 +1200,7 @@ main.bodycontainer .derivation-trigger:has(+ p) {
 .gentzen-panel .formalderivation .derivationnote p {
     display: block;
     text-align: left !important;
-    line-height: 1.55;
+    line-height: var(--book-note-leading);
     hyphens: auto;
     margin: 0 0 0.65rem;
 }
@@ -1348,4 +1348,179 @@ html[data-book-theme="dark"]
   .gentzen-panel-header .gentzen-close {
     margin-left: auto;
   }
+}
+
+
+/* Independent contextual cards, in document coordinates on wide screens. */
+.gentzen-multi-panel .gentzen-panel-workspace {
+  position: relative; min-width: 0;
+}
+.gentzen-multi-panel .gentzen-context-card {
+  position: relative; top: auto; margin: 0 0 1rem; max-height: none;
+  border-bottom: 1px solid var(--book-border, #d6d2cb);
+  padding-bottom: .45rem; min-width: 0;
+}
+.gentzen-multi-panel .gentzen-context-card[hidden] {display: none !important;}
+.gentzen-multi-panel .gentzen-panel-header {
+  display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  align-items: center; gap: .45rem .65rem;
+}
+.gentzen-multi-panel .gentzen-panel-header > strong {
+  grid-column: 1; grid-row: 1; min-width: 0; justify-self: start;
+}
+.gentzen-multi-panel .gentzen-panel-header .proof-explorer-launch {
+  grid-column: 2; grid-row: 1; justify-self: center; text-align: center; margin: 0;
+}
+.gentzen-multi-panel .gentzen-panel-header .gentzen-close {
+  grid-column: 3; grid-row: 1; justify-self: end; margin: 0;
+}
+.gentzen-multi-panel .gentzen-card-grip {display: none;}
+.gentzen-multi-panel .gentzen-panel-content {
+  max-height: max(180px, calc(100vh - 9rem));
+}
+@media screen and (min-width: 1360px) {
+  .gentzen-multi-panel .gentzen-context-card {
+    position: absolute; inset-inline: 0; top: 0; margin: 0;
+    transform: translateY(var(--gentzen-card-y, 0px));
+    transition: transform 180ms cubic-bezier(.2,.7,.25,1), opacity 120ms ease 100ms;
+  }
+  .gentzen-multi-panel .gentzen-context-card.gentzen-card-entering {opacity: 0;}
+  .gentzen-multi-panel .gentzen-context-card.gentzen-card-instant,
+  .gentzen-multi-panel.gentzen-is-dragging .gentzen-context-card {transition: none;}
+  .gentzen-multi-panel .gentzen-panel-header {cursor: grab;touch-action: none;}
+  .gentzen-multi-panel .gentzen-panel-header a,
+  .gentzen-multi-panel .gentzen-panel-header .gentzen-close {cursor: pointer;}
+  .gentzen-multi-panel .gentzen-card-grip {
+    display: inline-block; padding: .05rem .3rem; margin-inline-end: .25rem;
+    border: 0; background: transparent; color: inherit; opacity: .55;
+    font: inherit; cursor: grab; touch-action: none;
+  }
+  .gentzen-multi-panel .gentzen-card-grip:focus-visible {
+    opacity: 1; outline: 1px solid var(--book-link); outline-offset: 2px;
+  }
+  .gentzen-multi-panel.gentzen-is-dragging .gentzen-panel-header,
+  .gentzen-multi-panel.gentzen-is-dragging .gentzen-card-grip {cursor: grabbing;user-select: none;}
+  .gentzen-multi-panel .gentzen-card-dragged {z-index: 1;}
+}
+@media screen and (max-width: 480px) {
+  .gentzen-multi-panel .gentzen-panel-header {grid-template-columns: minmax(0,1fr) auto;}
+  .gentzen-multi-panel .gentzen-panel-header .gentzen-close {grid-column: 2;}
+  .gentzen-multi-panel .gentzen-panel-header .proof-explorer-launch {grid-column: 1 / -1;grid-row: 2;}
+}
+@media (prefers-reduced-motion: reduce) {
+  .gentzen-multi-panel .gentzen-context-card {transition: none !important;}
+}
+
+
+/* Compact Gentzen controls are part of the mathematical typesetting, not
+   separate button rows. Keep theorem heading typography and proof content. */
+main.bodycontainer .gentzen-derivation-heading {
+  display: flex !important;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .55rem;
+}
+main.bodycontainer .gentzen-derivation-heading-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+main.bodycontainer .gentzen-derivation-controls {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: .15rem;
+}
+/* Reserve a consistent control rail within only the affected paragraphs.
+   It never floats through lines or changes where the prose starts. */
+main.bodycontainer .gentzen-prose-control-host {
+  position: relative;
+  box-sizing: border-box;
+  padding-inline-end: var(--gentzen-prose-controls-width, 2.1rem);
+}
+main.bodycontainer .gentzen-derivation-prose-controls {
+  position: absolute;
+  inset-inline-end: 0;
+  top: .05em;
+  margin: 0;
+}
+html main.bodycontainer button:is(.gentzen-derivation-toggle,.gentzen-illustration-toggle) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 1.65rem;
+  height: 1.4rem;
+  padding: .12rem;
+  margin: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--book-ink, currentColor);
+  font: inherit;
+  opacity: .62;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: opacity 120ms ease, color 120ms ease;
+}
+html main.bodycontainer button:is(.gentzen-derivation-toggle,.gentzen-illustration-toggle) > svg {
+  display: block;
+  width: 1.25rem;
+  height: 1.05rem;
+  overflow: visible;
+}
+html main.bodycontainer button:is(.gentzen-derivation-toggle,.gentzen-illustration-toggle):hover,
+html main.bodycontainer button:is(.gentzen-derivation-toggle,.gentzen-illustration-toggle):focus-visible {
+  opacity: 1;
+  background: transparent;
+}
+html main.bodycontainer button:is(.gentzen-derivation-toggle,.gentzen-illustration-toggle)[aria-expanded="true"] {
+  opacity: 1;
+  color: var(--statement-accent, var(--book-link, currentColor));
+}
+html main.bodycontainer button:is(.gentzen-derivation-toggle,.gentzen-illustration-toggle):focus-visible {
+  outline: 1px solid var(--book-link, currentColor);
+  outline-offset: 2px;
+}
+main.bodycontainer .derivation-trigger.gentzen-symbol-fallback {
+  margin-block: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  html main.bodycontainer button:is(.gentzen-derivation-toggle,.gentzen-illustration-toggle) {transition: none;}
+}
+
+
+/* Direct Explorer entry points use the same understated dimensions as the
+   contextual symbols. The sidepanel's ordinary text launcher is unchanged. */
+html main.bodycontainer a.gentzen-microscope-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 1.65rem;
+  height: 1.4rem;
+  padding: .12rem;
+  margin: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--book-ink, currentColor) !important;
+  text-decoration: none !important;
+  vertical-align: middle;
+  opacity: .62;
+}
+html main.bodycontainer a.gentzen-microscope-link > svg {
+  display: block;
+  width: 1.25rem;
+  height: 1.15rem;
+}
+html main.bodycontainer a.gentzen-microscope-link:hover,
+html main.bodycontainer a.gentzen-microscope-link:focus-visible {
+  opacity: 1;
+  background: transparent;
+}
+html main.bodycontainer a.gentzen-microscope-link:focus-visible {
+  outline: 1px solid var(--book-link, currentColor);
+  outline-offset: 2px;
 }

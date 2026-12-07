@@ -138,12 +138,18 @@
     .pe-toolbar-mainline .proof-explorer-title { margin-right: 0; }
     .pe-current-result { font-size: .98rem; font-weight: 600; line-height: 1.3;
       overflow-wrap: anywhere; }
-    .pe-toolbar-actions { justify-content: space-between; }
-    .pe-toolbar-action-group { display: inline-flex; gap: .35rem; align-items: center; }
+    .pe-toolbar-actions { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+      gap: .7rem; }
+    .pe-toolbar-action-group { display: inline-flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
+    .pe-toolbar-expansion-group { justify-self: start; }
+    .pe-toolbar-navigation-group { justify-self: center; }
+    .pe-toolbar-dependency-group { justify-self: end; justify-content: flex-end; }
+    @media (max-width: 900px) {
+      .pe-toolbar-actions { display: flex; justify-content: space-between; }
+    }
     .pe-toolbar-status { min-height: 1.1em; font-size: .85rem; opacity: .75; }
     .pe-toolbar-status .proof-explorer-expansion-note,
     .pe-toolbar-status .proof-explorer-provenance { font-size: inherit; margin: 0; }
-    .pe-expanded-count { font-size: .78rem; opacity: .7; margin-left: .4rem; }
     .pe-workspace { display: flex; flex: 1 1 auto; min-height: 0; }
     .pe-workspace > .proof-explorer-viewport { flex: 1 1 auto; min-width: 0; }
     .pe-dependency-panel { box-sizing: border-box; width: 325px; min-width: 250px;
@@ -161,7 +167,7 @@
     .pe-dependency-list a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
     .pe-dependency-category { font-size: .72rem; text-transform: uppercase;
       letter-spacing: .055em; opacity: .65; display: block; margin-bottom: .12rem; }
-    .pe-dependency-note { font-size: .8rem; opacity: .75; margin: .8rem 0; line-height: 1.45; }
+    .pe-dependency-note { font-size: .8rem; opacity: .75; margin: .8rem 0; line-height: var(--book-note-leading); }
     .pe-dependency-empty { font-size: .9rem; opacity: .8; }
     /* An axiom-first summary above a navigable result-dependency hierarchy. */
     .pe-dependency-heading { display: flex; gap: .45rem; align-items: center;
@@ -174,10 +180,26 @@
     .pe-dependency-help > p { box-sizing: border-box; position: absolute;
       right: 0; top: 1.5rem; z-index: 4; width: min(300px, 95%);
       border: 1px solid #8888; border-radius: .35rem; padding: .7rem;
-      font-size: .82rem; line-height: 1.45;
+      font-size: .82rem; line-height: var(--book-note-leading);
       background: #f8f9fa; color: #171717; box-shadow: 0 5px 14px #0003; }
     html[data-book-theme="dark"] .pe-dependency-help > p {
       background: #282d35; color: #f4f4f4; }
+    .pe-foundation-strip {
+      display: inline-flex; gap: .55rem; flex-wrap: wrap; align-items: baseline;
+      font-size: .79rem; font-weight: normal; margin-left: auto;
+      justify-content: flex-end;
+    }
+    .pe-foundation-strip .pe-foundation-prefix { opacity: .67; font-size: .73rem; }
+    .pe-foundation-strip .pe-foundation-symbol { opacity: .52; color: inherit; }
+    .pe-foundation-strip .pe-foundation-symbol.is-reserved { opacity: .36; }
+    .pe-foundation-strip .pe-foundation-symbol.is-used {
+      opacity: 1; color: #896622;
+    }
+    html[data-book-theme="dark"] .pe-foundation-strip .pe-foundation-symbol.is-used {
+      color: #d7bc77;
+    }
+    .pe-foundation-strip .pe-foundation-extension { font-size: .72rem; }
+    .pe-foundation-strip .pe-foundation-unknown { opacity: .7; }
     .pe-foundations { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
       margin: .6rem 0 .5rem; }
     .pe-foundation-axiom { border: 1px solid #8888; border-radius: .35rem;
@@ -211,6 +233,7 @@
   const originalPageURL = () => {
     const url = new URL(window.location.href);
     url.searchParams.delete(PARAM);
+    url.searchParams.delete('proof-guide');
     return url;
   };
 
@@ -326,6 +349,8 @@
     const paint = () => {
       stage.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
       paintLines();
+      // Optional commentary follows the screen-space position of the proof.
+      stage.dispatchEvent(new CustomEvent('stch:proof-view-changed', {bubbles:true}));
     };
     // Called after a proof is redrawn and its visible inference-line lengths
     // have been trimmed. Only positions are measured; nothing is reflowed.
@@ -356,6 +381,27 @@
       y += dy;
       paint();
     };
+    // Snapshots for explicit guide navigation; restore viewport only on
+    // request, not while the reader is freely exploring.
+    stage.proofExplorerGetView = () => ({x,y,scale});
+    stage.proofExplorerSetView = saved => {
+      if (!saved || ![saved.x,saved.y,saved.scale].every(Number.isFinite) || saved.scale<=0) return;
+      x=saved.x; y=saved.y; scale=saved.scale; paint();
+    };
+    stage.proofExplorerKeepVisible = () => {
+      const proof=stage.querySelector('.pe-tree');
+      if (!proof) return;
+      const v=viewport.getBoundingClientRect(), b=proof.getBoundingClientRect(), pad=20;
+      if (b.width<=v.width-2*pad) {
+        if (b.left<v.left+pad) x+=v.left+pad-b.left;
+        else if (b.right>v.right-pad) x+=v.right-pad-b.right;
+      }
+      if (b.height<=v.height-2*pad) {
+        if (b.top<v.top+pad) y+=v.top+pad-b.top;
+        else if (b.bottom>v.bottom-pad) y+=v.bottom-pad-b.bottom;
+      }
+      paint();
+    };
     // Expansion can alter the content width dramatically.  If the proof fits
     // at the current zoom, center it in the unused viewport space.  Otherwise
     // keep the user's current pan/zoom rather than unexpectedly zooming out.
@@ -372,6 +418,52 @@
       }
       paint();
     };
+    // Center the completed guide on the full canvas. Keep the current
+    // magnification when it fits; reduce it only as much as necessary.
+    // All ordinary reader input cancels this optional camera motion.
+    let guideCameraFrame=0;
+    const cancelGuideCamera=()=>{
+      if(guideCameraFrame)cancelAnimationFrame(guideCameraFrame);
+      guideCameraFrame=0;
+      delete stage.dataset.peGuideCamera;
+    };
+    stage.proofExplorerCancelGuideCamera=cancelGuideCamera;
+    stage.proofExplorerCenterComplete=()=>{
+      cancelGuideCamera();
+      const proof=stage.querySelector('.pe-tree');
+      if(!proof)return;
+      const v=viewport.getBoundingClientRect(),b=proof.getBoundingClientRect();
+      if(b.width<=0||b.height<=0||v.width<=48||v.height<=48)return;
+      const ratio=Math.min(1,(v.width-48)/b.width,(v.height-48)/b.height);
+      const target={
+        x:(v.width-b.width*ratio)/2-(b.left-v.left-x)*ratio,
+        y:(v.height-b.height*ratio)/2-(b.top-v.top-y)*ratio,
+        scale:scale*ratio
+      };
+      if(![target.x,target.y,target.scale].every(Number.isFinite)||target.scale<=0)return;
+      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+        stage.proofExplorerSetView(target);return;
+      }
+      const from={x,y,scale},start=performance.now();
+      stage.dataset.peGuideCamera='moving';
+      const frame=now=>{
+        const t=Math.min(1,Math.max(0,(now-start)/420));
+        const eased=1-Math.pow(1-t,3);
+        stage.proofExplorerSetView({
+          x:from.x+(target.x-from.x)*eased,
+          y:from.y+(target.y-from.y)*eased,
+          scale:from.scale+(target.scale-from.scale)*eased
+        });
+        if(t<1)guideCameraFrame=requestAnimationFrame(frame);
+        else cancelGuideCamera();
+      };
+      guideCameraFrame=requestAnimationFrame(frame);
+    };
+    viewport.addEventListener('pointerdown',cancelGuideCamera,{capture:true});
+    viewport.addEventListener('wheel',cancelGuideCamera,{capture:true,passive:true});
+    window.addEventListener('resize',cancelGuideCamera);
+    toolbar.addEventListener('click',cancelGuideCamera,{capture:true});
+    stage.addEventListener('stch:proof-will-render',cancelGuideCamera);
     const fit = () => {
       const w = Math.max(stage.offsetWidth, 1);
       const h = Math.max(stage.offsetHeight, 1);
@@ -436,12 +528,18 @@
       if (destination.origin === location.origin &&
           destination.pathname === location.pathname) {
         destination.searchParams.delete(PARAM);
+        destination.searchParams.delete('proof-guide');
         event.preventDefault();
         location.assign(destination.href);
       }
     });
 
-    requestAnimationFrame(fit);
+    // The basic viewer may start before or after the enhanced renderer.
+    // Once that renderer has installed its tree, its camera (including
+    // an optional guide's opening zoom) takes precedence over startup Fit.
+    requestAnimationFrame(() => {
+      if (!stage.querySelector('.pe-tree')) fit();
+    });
   }
 
   function initialize() {
@@ -455,31 +553,30 @@
     }
     if (!panel || !proofs.length) return;
 
-    const header = panel.querySelector('.gentzen-panel-header');
-    const close = header?.querySelector('.gentzen-close');
-    if (!header || !close) return;
-    const launch = document.createElement('a');
-    launch.textContent = 'Open in Proof Explorer';
-    launch.className = 'proof-explorer-launch';
-    launch.target = '_blank';
-    launch.rel = 'noopener';
-    launch.hidden = true;
-    header.insertBefore(launch, close);
-
-    const refresh = () => {
-      const active = proofs.find(proof => !proof.hidden);
-      const show = Boolean(active && panel.classList.contains('is-open'));
-      if (launch.hidden === show) launch.hidden = !show;
-      if (!show) return;
-      const url = originalPageURL();
-      url.searchParams.set(PARAM, String(proofs.indexOf(active) + 1));
-      url.hash = '';
-      launch.href = url.href;
-    };
-    new MutationObserver(refresh).observe(panel, {
-      attributes: true, subtree: true, attributeFilter: ['hidden', 'class']
+    // Each card has its own launcher; its ordinal remains the authored
+    // DOM order, independent of the current vertical placement.
+    proofs.forEach((proof,index)=>{
+      const card=proof.closest('.gentzen-panel-card');
+      const header=card?.querySelector('.gentzen-panel-header');
+      const close=header?.querySelector('.gentzen-close');
+      if(!header||!close) return;
+      const launch=document.createElement('a');
+      launch.textContent='Open in Proof Explorer';
+      launch.className='proof-explorer-launch';
+      launch.target='_blank';launch.rel='noopener';
+      if(proof.dataset.landingDemo==='true'){
+        // The normal contextual launcher is the sole guided entry on Home.
+        const url=new URL('Axiom-Extensionality.html',originalPageURL());
+        url.searchParams.set(PARAM,'mutual-inclusion');
+        url.searchParams.set('proof-guide','1');
+        launch.href=url.href;
+      }else{
+        const url=originalPageURL();
+        url.searchParams.set(PARAM,String(index+1));url.hash='';launch.href=url.href;
+      }
+      header.insertBefore(launch,close);
     });
-    refresh();
+
   }
 
   const start = () => {

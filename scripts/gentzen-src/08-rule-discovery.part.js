@@ -8,6 +8,15 @@
     if (rule.kind === 'restricted') return restrictedLabel(rule, actual);
     const expected = normalizeRuleLabel(rule.label);
     const observed = normalizeRuleLabel(actual);
+    if(rule.kind==='scoped'){
+      const count=rule.discharges.length;
+      const expectedParts=expected.split(','), observedParts=observed.split(',');
+      if(expectedParts.length!==count+1||observedParts.length!==count+1||
+          expectedParts[0]!==observedParts[0])return null;
+      const tags=observedParts.slice(1);
+      if(tags.some(tag=>!/^[1-9]\d*$/.test(tag))||new Set(tags).size!==count)return null;
+      return {tag:null,tags};
+    }
     if (rule.kind !== 'subproof') return expected === observed ? {tag: null} : null;
     const schematic = expected.match(/^(.*),([A-Za-z0-9]+)$/);
     const concrete = observed.match(/^(.*),([1-9]\d*)$/);
@@ -90,6 +99,41 @@
       if (normalizeRuleLabel(content.content).includes(',') && labelNumbers(content.content).includes(tag)) return false;
     }
     return true;
+  }
+
+  // Match a complete branch against one or more discharged assumptions.
+  // Eigenvariables may be determined by the assumptions, not by the root.
+  function matchScopedApplication(rule, branches, conclusion, labelInfo, source) {
+    if(branches.length!==1||labelInfo.tags.length!==rule.assumptions.length)return null;
+    const branch=source.slice(branches[0].start,branches[0].end);
+    if(/\\(?:vdots|cdots|ldots)\b/.test(branch))return null;
+    const matched=matchRule(rule,[branches[0].formula],conclusion);
+    if(!matched)return null;
+    const dependencies=forallStarDependencies(branch);
+    if(!dependencies)return null;
+    const bindings=Object.assign(Object.create(null),matched.bindings);
+    const tags=labelInfo.tags;
+    for(let i=0;i<tags.length;i++){
+      const tag=tags[i];
+      if(tagIsDischargedWithin(branch,tag))return null;
+      const leaves=dependencies.filter(leaf=>leaf.tag===tag);
+      if(!leaves.length)return null;
+      for(const leaf of leaves){
+        const copy=Object.assign(Object.create(null),bindings);
+        if(!unifyWithClassTerms(rule.assumptions[i],leaf.formula,rule.vars,copy))return null;
+        Object.assign(bindings,copy);
+      }
+    }
+    if(rule.vars.some(v=>!Object.hasOwn(bindings,v)))return null;
+    const eigen=rule.eigens.map(v=>bindings[v]);
+    if(eigen.some(v=>!v||!SIMPLE_VAR.test(v))||new Set(eigen).size!==eigen.length)return null;
+    for(const variable of eigen){
+      if(restrictedHasFreeVariable(conclusion,variable)!==false)return null;
+      for(const leaf of dependencies){
+        if(!tags.includes(leaf.tag)&&restrictedHasFreeVariable(leaf.formula,variable)!==false)return null;
+      }
+    }
+    return {bindings,order:[0],scopedTags:tags};
   }
 
   // Eqv-Rep is a theorem-based contextual rule, not token-for-token
@@ -190,36 +234,61 @@
     return null;
   }
 
-  function findApplications(source, rules) {
-    const stack = [];
-    const hits = [];
-    let label = null;
-    const command = /\\(AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC|RightLabel|RL)\b/g;
+  // One source traversal shared by rules and propositions. Source spans
+  // are preserved because the transformer grafts authored TeX.
+  function scanProofInferences(source) {
+    const stack=[], inferences=[];
+    let label=null, malformed=false;
+    const command=/\\(AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC|RightLabel|RL)\b/g;
+    const arities={UnaryInfC:1,BinaryInfC:2,TrinaryInfC:3,QuaternaryInfC:4,QuinaryInfC:5};
     let match;
-    while ((match = command.exec(source))) {
-      const name = match[1];
-      const arg = braced(source, command.lastIndex);
-      if (!arg) continue;
-      command.lastIndex = arg.end;
-      if (name === 'RightLabel' || name === 'RL') {
-        label = {value: arg.content.trim(), start: match.index,
-                 end: arg.end, command: name};
+    while ((match=command.exec(source))) {
+      const name=match[1], arg=braced(source,command.lastIndex);
+      if(!arg){malformed=true;continue;}
+      command.lastIndex=arg.end;
+      if(name==='RightLabel'||name==='RL'){
+        label={value:arg.content.trim(),start:match.index,end:arg.end,command:name};
         continue;
       }
-      if (name === 'AxiomC') {
-        stack.push({formula: arg.content, start: match.index, end: arg.end});
-        label = null;
-        continue;
+      if(name==='AxiomC'){
+        stack.push({formula:arg.content,start:match.index,end:arg.end});
+        label=null;continue;
       }
-      const arity = {
-        UnaryInfC: 1, BinaryInfC: 2, TrinaryInfC: 3,
-        QuaternaryInfC: 4, QuinaryInfC: 5
-      }[name];
-      if (!arity || stack.length < arity) {
-        label = null;
-        continue;
-      }
-      const branches = stack.splice(-arity, arity);
+      const arity=arities[name];
+      if(!arity||stack.length<arity){malformed=true;label=null;continue;}
+      const branches=stack.splice(-arity,arity);
+      inferences.push({branches,label,arg,arity});
+      stack.push({formula:arg.content,start:branches[0].start,end:arg.end});
+      label=null;
+    }
+    return {inferences,roots:stack,malformed};
+  }
+
+  // Common matcher interface. Family-specific side conditions stay
+  // separate from traversal, and unknown kinds fail closed.
+  const expansionMatchers = new Map([
+    ['ordinary', (r,b,c) => matchRule(r,b.map(n=>n.formula),c)],
+    ['subproof', (r,b,c,l,s) => {
+      const match=matchRule(r,b.map(n=>n.formula),c);
+      return match && isSafeSubproof(r,c,s.slice(b[0].start,b[0].end),match.bindings,l.tag)
+        ? match : null;
+    }],
+    ['scoped', matchScopedApplication],
+    ['and-con', matchAndConApplication],
+    ['builder', (r,b,c) => r.mode.startsWith('bounded-')
+      ? matchBoundedBuilderApplication(r,b,c) : matchBuilderApplication(r,b,c)],
+    ['restricted', matchRestrictedApplication],
+    ['unique', (r,b,c,l,s) => {
+      if(r.variant!=='atmost-intro')return matchUniqueApplication(r,b,c);
+      if(b.length!==1)return null;
+      const info=matchAtMostIntroduction(b[0],c,s.slice(b[0].start,b[0].end),l.tags);
+      return info?{bindings:{},order:[0],uniquenessIntro:info}:null;
+    }]
+  ]);
+
+  function findApplications(source, rules, scanned=scanProofInferences(source)) {
+    const hits=[];
+    for(const {branches,label,arg,arity} of scanned.inferences) {
       if (label) {
         let rule = null, matchedLabel = null, matched = null;
         if (arity === 1 && isForallIStarLabel(label.value)) {
@@ -244,28 +313,10 @@
           if (candidate.premises.length !== arity) continue;
           const candidateLabel = applicationLabel(candidate, label.value);
           if (!candidateLabel) continue;
-          const candidateMatch = candidate.kind === 'and-con'
-            ? matchAndConApplication(candidate, branches, arg.content)
-            : candidate.kind === 'builder'
-            ? (candidate.mode.startsWith('bounded-') ? matchBoundedBuilderApplication(candidate, branches, arg.content) : matchBuilderApplication(candidate, branches, arg.content))
-            : candidate.kind === 'restricted'
-              ? matchRestrictedApplication(candidate, branches, arg.content,
-                  candidateLabel, source)
-            : candidate.kind === 'unique'
-              ? candidate.variant === 'atmost-intro'
-                ? (() => {
-                    if (arity !== 1) return null;
-                    const info = matchAtMostIntroduction(branches[0], arg.content,
-                      source.slice(branches[0].start, branches[0].end), candidateLabel.tags);
-                    return info ? {bindings: {}, order: [0], uniquenessIntro: info} : null;
-                  })()
-                : matchUniqueApplication(candidate, branches, arg.content)
-              : matchRule(candidate, branches.map(branch => branch.formula), arg.content);
-          if (!candidateMatch) continue;
-          if (candidate.kind === 'subproof' && !isSafeSubproof(
-                candidate, arg.content,
-                source.slice(branches[0].start, branches[0].end),
-                candidateMatch.bindings, candidateLabel.tag)) continue;
+          const matcher=expansionMatchers.get(candidate.kind || 'ordinary');
+          if(!matcher)continue;
+          const candidateMatch=matcher(candidate,branches,arg.content,candidateLabel,source);
+          if(!candidateMatch)continue;
           rule = candidate;
           matchedLabel = candidateLabel;
           matched = candidateMatch;
@@ -276,6 +327,7 @@
             id: hits.length, rule, bindings: matched.bindings,
             premiseOrder: matched.order,
             dischargeTag: matchedLabel.tag,
+            scopedTags: matched.scopedTags,
             restricted: matched.restricted,
             builder: matched.builder,
             andConSide: matched.andConSide,
@@ -292,8 +344,6 @@
           });
         }
       }
-      stack.push({formula: arg.content, start: branches[0].start, end: arg.end});
-      label = null;
     }
     return hits;
   }
@@ -306,51 +356,30 @@
     return match ? match[1] : null;
   }
 
-  function findPropositionApplications(source, propositions) {
-    const stack = [];
-    const hits = [];
-    let label = null;
-    const command = /\\(AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC|RightLabel|RL)\b/g;
-    const arities = {UnaryInfC: 1, BinaryInfC: 2, TrinaryInfC: 3,
-                     QuaternaryInfC: 4, QuinaryInfC: 5};
-    let match;
-    while ((match = command.exec(source))) {
-      const name = match[1];
-      const arg = braced(source, command.lastIndex);
-      if (!arg) continue;
-      command.lastIndex = arg.end;
-      if (name === 'RightLabel' || name === 'RL') {
-        label = {value: arg.content.trim(), start: match.index,
-                 end: arg.end, command: name};
-        continue;
-      }
-      if (name === 'AxiomC') {
-        stack.push({formula: arg.content, start: match.index, end: arg.end});
-        label = null;
-        continue;
-      }
-      const arity = arities[name];
-      if (!arity || stack.length < arity) {
-        label = null;
-        continue;
-      }
-      const branches = stack.splice(-arity, arity);
+  function findPropositionApplications(source, propositions, scanned=scanProofInferences(source)) {
+    const hits=[];
+    for(const {branches,label,arg,arity} of scanned.inferences) {
       const id = label && referencedProposition(label.value);
       const proposition = id && propositions[id];
-      if (proposition && arity === 1) {
+      if (proposition && (arity === 1 || arity === 2)) {
         for (const variant of proposition.variants) {
+          if (variant.premises.length !== arity) continue;
           const schematic = {vars: proposition.vars,
             premises: variant.premises, conclusion: variant.conclusion};
-          const matched = matchBoundedSubclassProposition(proposition, variant,
-            branches[0].formula, arg.content) ||
+          const matched = (arity === 1 && (
+            matchBoundedSubclassProposition(proposition, variant,
+              branches[0].formula, arg.content) ||
+            matchExplicitBuilderLaw(proposition, variant, branches[0].formula, arg.content) ||
             matchClassTermLawInstance(proposition, variant,
-            branches[0].formula, arg.content) ||
-            matchRule(schematic, [branches[0].formula], arg.content);
+              branches[0].formula, arg.content))) ||
+            matchRule(schematic, branches.map(branch=>branch.formula), arg.content);
           if (!matched) continue;
           hits.push({type: 'proposition', proposition, variant,
             rule: {fresh: proposition.fresh}, bindings: matched.bindings,
             boundedSubclass: matched.boundedSubclass,
-            premiseSources: [source.slice(branches[0].start, branches[0].end)],
+            explicitBuilderLaw: matched.explicitBuilderLaw,
+            premiseSources: (arity === 1 ? [0] : matched.order)
+              .map(i=>source.slice(branches[i].start,branches[i].end)),
             start: branches[0].start, end: arg.end,
             labelStart: label.start, labelEnd: label.end,
             labelCommand: label.command, originalLabel: label.value,
@@ -358,16 +387,24 @@
           break;
         }
       }
-      stack.push({formula: arg.content, start: branches[0].start, end: arg.end});
-      label = null;
     }
     return hits;
   }
 
   function allApplications(source, rules, propositions) {
-    const ruleHits = findApplications(source, rules).map(hit =>
-      ({...hit, type: 'rule'}));
-    const propositionHits = findPropositionApplications(source, propositions);
+    const scanned=scanProofInferences(source);
+    if(scanned.malformed||scanned.roots.length!==1) return [];
+    const ruleHits = findApplications(source, rules, scanned).flatMap(hit => {
+      if (!hit.rule.aliasOf) return [{...hit, type: 'rule'}];
+      const prop = propositions[hit.rule.aliasOf];
+      const variant = prop?.variants?.[hit.rule.aliasVariant];
+      if (!variant?.template) return [];
+      // Resolve the shared template only for this application. The registry
+      // itself stores a pointer, and the original rule identity is preserved.
+      return [{...hit, type:'rule', aliasProposition:prop,
+        rule:{...hit.rule,template:variant.template,locals:variant.locals}}];
+    });
+    const propositionHits = findPropositionApplications(source, propositions, scanned);
     const hits = ruleHits.concat(propositionHits).sort((a, b) =>
       a.labelStart - b.labelStart);
     hits.forEach((hit, index) => { hit.id = index; });

@@ -77,11 +77,20 @@
         const discharge = pending?.match(/^(?:\\to-I|\\neg-I|CR|\\forall_S-I|\\subseteq-I),([1-9][0-9]*)$/);
         if (discharge) {
           dependencyLists[0] = dependencyLists[0].filter(leaf => leaf.tag !== discharge[1]);
+        } else {
+          const scoped=pending?.match(/^(?:Trans-I|\\Unique-I),([1-9][0-9]*),([1-9][0-9]*)$/);
+          const down=pending?.match(/^Down-I,([1-9][0-9]*)$/);
+          const tags=scoped?scoped.slice(1):down?down.slice(1):[];
+          if(tags.length)dependencyLists[0]=dependencyLists[0].filter(leaf=>!tags.includes(leaf.tag));
         }
       } else if (arity === 2) {
         const discharge = pending?.match(/^\\exists-E,([1-9][0-9]*)$/);
+        const restricted=pending?.match(/^\\exists_S-E,([1-9][0-9]*),([1-9][0-9]*)$/);
         if (discharge) {
           dependencyLists[1] = dependencyLists[1].filter(leaf => leaf.tag !== discharge[1]);
+        } else if(restricted) {
+          const tags=restricted.slice(1);
+          dependencyLists[1]=dependencyLists[1].filter(leaf=>!tags.includes(leaf.tag));
         }
       } else if (arity === 3) {
         const discharge = pending?.match(/^\\lor-E,([1-9][0-9]*),([1-9][0-9]*)$/);

@@ -81,51 +81,6 @@
     return rewritten;
   }
 
-  // Preserve source premise order even when the registered justification
-  // finishes with a unary step (e.g. Mutual Inclusion -> Extensionality).
-  // Swap the branches at the least common binary ancestor of the two
-  // schematic premise slots; leave their entire internal trees unchanged.
-  // Must be called before the premise placeholders are grafted.
-  function preserveBinaryPremiseOrder(tex) {
-    const command = /@@PE_PREMISE_([01])@@|\\(AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC)\b/g;
-    const arities = {UnaryInfC: 1, BinaryInfC: 2, TrinaryInfC: 3,
-                     QuaternaryInfC: 4, QuinaryInfC: 5};
-    const stack = [];
-    let pair = null;
-    let match;
-    while ((match = command.exec(tex))) {
-      if (match[1] !== undefined) {
-        stack.push({start: match.index, end: command.lastIndex,
-                    slots: new Set([Number(match[1])])});
-        continue;
-      }
-      const name = match[2];
-      const arg = braced(tex, command.lastIndex);
-      if (!arg) return tex;
-      command.lastIndex = arg.end;
-      if (name === 'AxiomC') {
-        stack.push({start: match.index, end: arg.end, slots: new Set()});
-        continue;
-      }
-      const arity = arities[name];
-      if (!arity || stack.length < arity) return tex;
-      const children = stack.splice(-arity, arity);
-      if (arity === 2 && !pair &&
-          children[0].slots.size === 1 && children[0].slots.has(0) &&
-          children[1].slots.size === 1 && children[1].slots.has(1)) {
-        pair = children;
-      }
-      const slots = new Set(children.flatMap(child => Array.from(child.slots)));
-      stack.push({start: children[0].start, end: arg.end, slots});
-    }
-    if (!pair || stack.length !== 1) return tex;
-    const [left, right] = pair;
-    const leftText = tex.slice(left.start, right.start);
-    const rightText = tex.slice(right.start, right.end);
-    return tex.slice(0, left.start) + rightText + '\n' +
-      leftText + tex.slice(right.end);
-  }
-
   // Freshen local assumptions by editing only inference labels.
   function freshenLocalDischarges(source, template, localNumbers) {
     if (!localNumbers?.length) return template;
@@ -267,7 +222,7 @@ ${equivSecond}
     \RightLabel{\(\exists\)-I}
     \UnaryInfC{\(${newWhole}\)}
     \RightLabel{\(\exists\)-E, @@PE_LOCAL_e1@@}
-    \BinaryInfC{\(${newWhole}\)}
+    \BinaryInfC{${hit.originalConclusion}}
 `;
     derivation = freshenLocalDischarges(source, derivation,
       ['e1', 'e2', 'e3', 'e4']);
@@ -276,22 +231,150 @@ ${equivSecond}
     return derivation;
   }
 
-  function expandOnce(source, id, rules, propositions) {
-    const hit = allApplications(source, rules, propositions).find(item => item.id === id);
+  // Structural contract, not a logical proof checker. Reject any rewrite
+  // that changes the surrounding source, leaves placeholders, disconnects
+  // the subtree or changes the conclusion of the selected inference.
+  function validateExpansion(source, hit, next) {
+    if(typeof next!=='string') throw new Error('Expansion returned no proof source');
+    const before=source.slice(0,hit.start), after=source.slice(hit.end);
+    if(!next.startsWith(before)||!next.endsWith(after)||next.length<before.length+after.length)
+      throw new Error('Expansion modified source outside the selected inference');
+    const replacement=next.slice(before.length,next.length-after.length);
+    if(/@@PE_(?:PREMISE|LOCAL|DISCHARGE)/.test(replacement))
+      throw new Error('Expansion contains an unresolved proof placeholder');
+    const parsed=scanProofInferences(replacement);
+    if(parsed.malformed||parsed.roots.length!==1)
+      throw new Error('Expansion did not produce one connected proof subtree');
+    if(formulaKey(parsed.roots[0].formula)!==formulaKey(hit.originalConclusion))
+      throw new Error('Expansion changed the conclusion of the selected inference');
+    return next;
+  }
+
+  function expandApplication(source, hit) {
     if (!hit) return null;
+    return validateExpansion(source, hit, transformApplication(source, hit));
+  }
+
+  function expandOnce(source, id, rules, propositions) {
+    return expandApplication(source,
+      allApplications(source,rules,propositions).find(item=>item.id===id));
+  }
+
+  // The matcher supplies premises in SCHEMATIC slot order. Preserve the
+  // registered justification's primitive inference order even when the
+  // derived application was displayed in reverse order.
+  // A repeated premise is still the reader's proof. Its external
+  // assumptions must retain their identities. Only assumption classes
+  // discharged inside the copied subtree receive fresh numbers.
+  function freshenCopiedDischarges(source, branch) {
+    const labels=/\\(?:RightLabel|RL|LeftLabel|LL)\b/g;
+    function scan(tex){
+      const re=new RegExp(labels.source,'g'),result=[];
+      let match;
+      while((match=re.exec(tex))){
+        const arg=braced(tex,re.lastIndex);
+        if(!arg)throw Error('Malformed copied proof label');
+        result.push(arg);re.lastIndex=arg.end;
+      }
+      return result;
+    }
+    const original=scan(branch);
+    const introduced=new Set(original.map(arg=>normalizeRuleLabel(arg.content))
+      .filter(tag=>/^[1-9]\d*$/.test(tag)));
+    if(!introduced.size)return branch;
+    const dependencies=forallStarDependencies(branch);
+    if(!dependencies)throw Error('Cannot establish scope in copied proof');
+    const open=new Set(dependencies.map(leaf=>leaf.tag).filter(Boolean));
+    const referenced=new Set(original.filter(arg=>normalizeRuleLabel(arg.content).includes(','))
+      .flatMap(arg=>labelNumbers(arg.content)));
+    // A selected tag which is still open yet referenced by a discharge
+    // is ambiguous under the supported scope conventions. Do not copy it.
+    for(const tag of introduced)if(open.has(tag)&&referenced.has(tag))
+      throw Error('Cannot safely copy ambiguous assumption class '+tag);
+    const closed=[...introduced].filter(tag=>!open.has(tag));
+    if(!closed.length)return branch;
+    const used=new Set([...scan(source),...original].flatMap(arg=>labelNumbers(arg.content)));
+    const renaming=new Map();
+    let next=1;
+    for(const tag of closed){
+      while(used.has(String(next)))next++;
+      const fresh=String(next++);
+      used.add(fresh);renaming.set(tag,fresh);
+    }
+    let result=branch;
+    for(const arg of original.reverse()){
+      const label=rewrittenLabelNumbers(arg.content,renaming);
+      if(label!==arg.content)
+        result=result.slice(0,arg.start+1)+label+result.slice(arg.end-1);
+    }
+    return result;
+  }
+
+  function graftPremises(template, premises, repeat=false, surrounding='') {
+    const seen=premises.map(()=>0);
+    let occupied=surrounding+template+premises.join('\n');
+    const result=template.replace(/@@PE_PREMISE_(\d+)@@/g,(_slot,digits)=>{
+      const i=Number(digits);
+      if(!Number.isSafeInteger(i)||i>=premises.length)
+        throw Error('Invalid premise slot '+digits);
+      if(!repeat&&seen[i])throw Error('Repeated premise slot '+digits);
+      const branch=seen[i] ? freshenCopiedDischarges(occupied,premises[i]) : premises[i];
+      seen[i]++;
+      occupied+='\n'+branch;
+      return branch;
+    });
+    if(seen.some(n=>n===0))throw Error('Missing premise slot in registered proof');
+    if(/@@PE_PREMISE_/.test(result))throw Error('Unresolved premise slot in registered proof');
+    return result;
+  }
+
+  // Instantiate the registered authored derivation, retaining its citations.
+  // Replace placeholders in one pass so inserted formulas are not rewritten.
+  function explicitBuilderLawProof(hit, substitutions) {
+    const data=hit.explicitBuilderLaw;
+    const template=hit.variant.template;
+    const commands=/\\(?:AxiomC|UnaryInfC|BinaryInfC|TrinaryInfC|QuaternaryInfC|QuinaryInfC)\b/g;
+    const found=[];let match;
+    while((match=commands.exec(template))){
+      const arg=braced(template,commands.lastIndex);
+      if(!arg)throw Error('Malformed builder-law template');
+      found.push(arg);commands.lastIndex=arg.end;
+    }
+    let result=template;
+    const slots=/\\\{\\xi\\mid\\varphi\\\}|\\varphi\[([au])\/\\xi\]|(?<![A-Za-z\\])[au](?![A-Za-z])/g;
+    for(let i=found.length-1;i>=0;i--){
+      const arg=found[i];
+      let formula;
+      if(i===found.length-1)formula=hit.originalConclusion;
+      else formula=arg.content.replace(slots,(whole,at)=>{
+        if(whole==='\\{\\xi\\mid\\varphi\\}')return data.term;
+        if(at){
+          const witness=substitutions[at];
+          if(!witness)throw Error('Unbound builder-law formula argument');
+          const body=instantiateBuilderBody(data.body,data.binder,witness);
+          if(body===null)throw Error('Unsafe builder-law substitution');
+          // Preserve grouping of formula-valued substitution slots.
+          return ' ('+body+') ';
+        }
+        return substitutions[whole]||whole;
+      });
+      result=result.slice(0,arg.start+1)+formula+result.slice(arg.end-1);
+    }
+    return result;
+  }
+
+  function transformApplication(source, hit) {
     if (hit.type === 'proposition') {
       const substitutions = freshSubstitutions(source, hit);
       let replacement = hit.boundedSubclass
         ? boundedSubclassProof(hit, substitutions)
+        : hit.explicitBuilderLaw ? explicitBuilderLawProof(hit,substitutions)
         : instantiateTemplate(hit.variant.template, substitutions, hit.originalConclusion);
       replacement = freshenLocalDischarges(source, replacement, hit.variant.locals);
       if (hit.variant.kind === 'theorem') {
         replacement = freshenTheoremLabels(source, replacement);
       } else {
-        if (!replacement.includes('@@PE_PREMISE_0@@')) {
-          throw new Error('Proposition proof contains no premise attachment point');
-        }
-        replacement = replacement.replaceAll('@@PE_PREMISE_0@@', hit.premiseSources[0]);
+        replacement = graftPremises(replacement, hit.premiseSources, true, source);
       }
       if (/@@PE_(?:PREMISE|LOCAL)_/.test(replacement)) {
         throw new Error('Unresolved placeholder in proposition proof');
@@ -314,12 +397,7 @@ ${equivSecond}
     }
     if (hit.rule.kind === 'unique') {
       let replacement = uniqueTemplate(hit);
-      if (hit.premiseOrder.length === 2 && hit.premiseOrder[0] === 1) {
-        replacement = preserveBinaryPremiseOrder(replacement);
-      }
-      for (let i = 0; i < hit.premiseSources.length; i++) {
-        replacement = replacement.replaceAll(`@@PE_PREMISE_${i}@@`, hit.premiseSources[i]);
-      }
+      replacement = graftPremises(replacement, hit.premiseSources, true, source);
       if (replacement.includes('@@PE_PREMISE_')) {
         throw new Error('Unresolved unique-existence premise placeholder');
       }
@@ -327,12 +405,7 @@ ${equivSecond}
     }
     if (hit.rule.kind === 'builder') {
       let replacement = builderTemplate(hit);
-      if (hit.premiseOrder.length === 2 && hit.premiseOrder[0] === 1) {
-        replacement = preserveBinaryPremiseOrder(replacement);
-      }
-      for (let i = 0; i < hit.premiseSources.length; i++) {
-        replacement = replacement.replaceAll(`@@PE_PREMISE_${i}@@`, hit.premiseSources[i]);
-      }
+      replacement = graftPremises(replacement, hit.premiseSources, true, source);
       if (hit.rule.mode === 'identity-i' || hit.rule.mode === 'identity-e') {
         replacement = freshenLocalDischarges(source, replacement,
           ['cb_set', 'cb_equiv', 'cb_left', 'cb_right', 'cb_identity'].filter(name =>
@@ -345,17 +418,11 @@ ${equivSecond}
     }
     if (hit.rule.kind === 'restricted') {
       let replacement = restrictedTemplate(hit);
+      const premises=hit.premiseSources.slice();
       if (hit.rule.mode === 'exists-e') {
-        hit.premiseSources[1] = replaceRestrictedAssumptions(
-          hit.premiseSources[1], hit.restricted
-        );
+        premises[1] = replaceRestrictedAssumptions(premises[1],hit.restricted);
       }
-      if (hit.premiseOrder.length === 2 && hit.premiseOrder[0] === 1) {
-        replacement = preserveBinaryPremiseOrder(replacement);
-      }
-      for (let i = 0; i < hit.premiseSources.length; i++) {
-        replacement = replacement.replaceAll(`@@PE_PREMISE_${i}@@`, hit.premiseSources[i]);
-      }
+      replacement = graftPremises(replacement, premises, true, source);
       if (hit.rule.mode === 'exists-e') {
         replacement = freshenLocalDischarges(source, replacement, ['k']);
       }
@@ -378,20 +445,15 @@ ${equivSecond}
       replacement = replacement.replaceAll('@@PE_DISCHARGE@@',
         hit.dischargeTag);
     }
-    replacement = freshenLocalDischarges(source, replacement, hit.rule.locals);
-    if (hit.premiseOrder?.length === 2 && hit.premiseOrder[0] === 1) {
-      replacement = preserveBinaryPremiseOrder(replacement);
-    }
-    for (let i = 0; i < hit.premiseSources.length; i++) {
-      const placeholder = `@@PE_PREMISE_${i}@@`;
-      if (!replacement.includes(placeholder)) {
-        throw new Error(`Missing premise slot ${i+1} in registered proof`);
+    if(hit.rule.kind==='scoped'){
+      for(let i=0;i<hit.rule.discharges.length;i++){
+        const slot='@@PE_DISCHARGE_'+hit.rule.discharges[i]+'@@';
+        if(!hit.scopedTags?.[i]||!replacement.includes(slot))throw new Error('Missing scoped discharge marker');
+        replacement=replacement.replaceAll(slot,hit.scopedTags[i]);
       }
-      replacement = replacement.replace(placeholder, hit.premiseSources[i]);
     }
-    if (replacement.includes('@@PE_PREMISE_')) {
-      throw new Error('Unresolved premise slot in registered proof');
-    }
+    replacement = freshenLocalDischarges(source, replacement, hit.rule.locals);
+    replacement = graftPremises(replacement, hit.premiseSources);
     return source.slice(0, hit.start) + replacement + source.slice(hit.end);
   }
 
@@ -409,11 +471,17 @@ ${equivSecond}
   function expandWithForwarding(source, id, rules, propositions) {
     const application = allApplications(source, rules, propositions)
       .find(hit => hit.id === id);
+    return expandMatchedWithForwarding(source,application,rules,propositions);
+  }
+
+  // A bulk caller already has an application found in this exact source.
+  function expandMatchedWithForwarding(source,application,rules,propositions){
     if (!application) return null;
-    let next = expandOnce(source, id, rules, propositions);
+    let next = expandApplication(source, application);
     if (!next) return null;
     const origins = application.type === 'proposition'
-      ? [application.proposition] : [];
+      ? [application.proposition] : application.aliasProposition
+        ? [application.aliasProposition] : [];
 
     if (isPropositionForwarder(application)) {
       const forwarded = allApplications(next, rules, propositions).find(hit =>
@@ -422,7 +490,7 @@ ${equivSecond}
         hit.proposition.id !== application.proposition.id
       );
       if (forwarded) {
-        const further = expandOnce(next, forwarded.id, rules, propositions);
+        const further = expandApplication(next, forwarded);
         if (further) {
           next = further;
           origins.push(forwarded.proposition);

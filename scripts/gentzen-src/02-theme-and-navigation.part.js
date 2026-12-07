@@ -57,6 +57,9 @@
     const css = document.createElement('link');
     css.rel = 'stylesheet';
     css.href = cssURL.href;
+    css.addEventListener('load',()=>{
+      document.dispatchEvent(new Event('book-landing-layout-ready'));
+    },{once:true});
     document.head.append(css);
 
     const narrow = window.matchMedia('(max-width: 800px)');
@@ -131,10 +134,38 @@
   }
 })();
 
-/* Collapsible Lwarp table of contents. Home starts fully collapsed. */
+/* Collapsible Lwarp table of contents. Home expands the mathematical outline. */
 document.addEventListener('DOMContentLoaded', () => {
   const nav = document.querySelector('nav.sidetoc');
   if (!nav) return;
+
+  // Front matter is navigation, not part of the mathematical hierarchy.
+  // Keep the original About destination and place it after the outline.
+  const contents=nav.querySelector('.sidetoccontents') || nav;
+  const about=[...contents.querySelectorAll('a[href]')].find(link =>
+    link.textContent.trim()==='About' && /\/About\.html$/i.test(new URL(link.href).pathname));
+  if(about){
+    const row=about.closest('p');
+    if(row){
+      row.classList.add('gentzen-toc-about');
+      contents.append(row);
+      if(new URL(about.href).pathname===location.pathname)
+        about.setAttribute('aria-current','page');
+    }
+  }
+  // Lwarp's homepage TOC omits its own Home link. Use the same
+  // navigation structure on every page, without duplicating existing links.
+  if(!contents.querySelector('a.linkhome')){
+    const row=document.createElement('p');
+    const home=document.createElement('a');
+    home.className='linkhome';
+    home.href='index.html';
+    home.textContent='Home';
+    if(document.documentElement.classList.contains('book-landing'))
+      home.setAttribute('aria-current','page');
+    row.append(home);
+    contents.prepend(row);
+  }
 
   const levels = [
     'tocpart', 'tocchapter', 'tocsection',
@@ -186,10 +217,15 @@ document.addEventListener('DOMContentLoaded', () => {
     entry.row.style.setProperty(
       '--toc-level', Math.max(0, entry.level - 2));
 
-    // On Home, show only the top-level outline. On reading pages,
-    // retain the existing automatic expansion of the current branch.
-    entry.expanded = !document.documentElement.classList.contains('book-landing') &&
-      (onThisPage(entry) || children.some(onThisPage));
+    // On Home, expand the mathematical outline, but keep the Technical
+    // Appendix and its descendants collapsed. Reading pages retain their
+    // current-branch behaviour.
+    const isAppendix = item => /\/Technical-Appendix\.html$/i.test(
+      new URL(item.link.href).pathname);
+    const onHome = document.documentElement.classList.contains('book-landing');
+    entry.expanded = onHome
+      ? ![...entry.parents, entry].some(isAppendix)
+      : (onThisPage(entry) || children.some(onThisPage));
 
     const control = document.createElement(
       children.length ? 'button' : 'span'
@@ -242,6 +278,15 @@ document.addEventListener('DOMContentLoaded', () => {
   for (const link of pager.querySelectorAll('a')) {
     if (link.textContent.trim().toLowerCase().startsWith('next')) {
       link.classList.add('book-pagination-next');
+      // About is supplementary front matter, not the beginning of the
+      // mathematical exposition. Only the homepage gets this label.
+      if(main.querySelector('.book-landing-intro')){
+        const start=document.querySelector('nav.sidetoc a.tocsection[href^="Foundations-NBG.html"]');
+        if(start){
+          link.href=new URL(start.href).pathname;
+          link.textContent='Begin Reading';
+        }
+      }
     }
   }
   // Remove Lwarp's now-empty full-width footer.
@@ -252,9 +297,67 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 
-/* Reveal the manuscript after MathJax finishes typesetting. */
+/* Inline mathematics is an atomic SVG box. Browsers may break at its
+   edges, even between a formula and immediately adjoining punctuation.
+   Group only the attached characters, not the surrounding prose. */
 (() => {
+  const selector='mjx-container:not([display="true"])';
+  const unitClass='book-inline-math-unit';
+  const prose='main.bodycontainer,#gentzen-panel,.gentzen-panel,.pe-commentary-body,.pe-dependency-panel,nav.sidetoc';
+  const excluded='.pe-tree,.proof-explorer-stage,.explorerderivation,pre,code,script,style';
+  // In addition to brackets/quotes, preserve lexical prefixes/suffixes
+  // such as CB in CB∈-I, -E, -I*, and ordinal endings. Never eat spaces.
+  const before=/(?:[\p{L}\p{N}]+[-‐‑]?)?[\p{Ps}\p{Pi}"']*$/u;
+  const after=/^(?:[\p{L}\p{N}]+|[-‐‑][\p{L}\p{N}]+(?:[-‐‑][\p{L}\p{N}]+)*\*?)?[\p{Pe}\p{Pf}.,;:!?…"'’]*/u;
+  function textSibling(node,direction){
+    let sibling=node[direction];
+    while(sibling?.nodeType===Node.TEXT_NODE&&!sibling.data.length)
+      sibling=sibling[direction];
+    return sibling?.nodeType===Node.TEXT_NODE?sibling:null;
+  }
+  function glueInlineMath(root=document){
+    const maths=[...root.querySelectorAll(selector)];
+    for(const math of maths){
+      if(!math.closest(prose)||math.closest(excluded)||math.closest('.'+unitClass)||
+         (math.closest('.formalderivation')&&!math.closest('.derivationnote')))continue;
+      let atom=math;
+      // Preserve whole inline links/emphasis spans when they contain only
+      // the formula. Do not split formatting, links or MathJax internals.
+      while(atom.parentElement?.matches('a,span,em,strong,i,b,small')&&
+        [...atom.parentElement.childNodes].every(n=>n===atom||
+          (n.nodeType===Node.TEXT_NODE&&!n.data.length))&&
+        getComputedStyle(atom.parentElement).display==='inline'){
+        atom=atom.parentElement;
+      }
+      const left=textSibling(atom,'previousSibling');
+      const right=textSibling(atom,'nextSibling');
+      const prefix=left?.data.match(before)?.[0]||'';
+      const suffix=right?.data.match(after)?.[0]||'';
+      if(!prefix&&!suffix)continue;
+      const unit=document.createElement('span');
+      unit.className=unitClass;
+      atom.before(unit);
+      if(prefix){
+        const attached=left.splitText(left.length-prefix.length);
+        unit.append(attached);
+      }
+      unit.append(atom);
+      if(suffix){
+        right.splitText(suffix.length);
+        unit.append(right);
+      }
+    }
+  }
+  // Existing manuscript and authored commentary are processed once after
+  // MathJax startup. Runtime-generated dependency prose explicitly requests
+  // the same pass when ready; no document-wide mutation observer is needed.
+  document.addEventListener('stch:inline-math-ready',event=>{
+    if(event.target instanceof Element)glueInlineMath(event.target);
+  });
+
   function reveal() {
+    try{glueInlineMath();}
+    catch(error){console.warn('Inline math typography:',error);}
     document.documentElement.classList.add('book-math-ready');
   }
 

@@ -15,7 +15,7 @@ An assumption occurrence may be marked with an assumption label. The assumption 
     \UnaryInfC{\(\varphi\)}
 \end{prooftree}
 
-Assumption labels are metalinguistic bookkeeping marks. They are not symbols of the language of NBG and are not parts of the formulas to which they are attached.
+Assumption labels are metalinguistic bookkeeping marks. They are not symbols of the language of \(\mathsf{NBG}\) and are not parts of the formulas to which they are attached.
 
 Within a derivation, each assumption label identifies a single discharge class. All assumption occurrences carrying the same label are occurrences of the same formula, and a label is associated with at most one application of a discharge rule. If a label is associated with such an application, every occurrence carrying that label lies within the premise subderivation designated by the rule. The same labels may be reused in separate derivations.
 
@@ -58,7 +58,7 @@ Let \(\Gamma\) be a collection of formulas and let \(\varphi\) be a formula. We 
 \[
 \Gamma\vdash\varphi
 \]
-iff there exists a derivation of \(\varphi\) such that the formula occurring at every undischarged assumption occurrence is a member of \(\Gamma\). This is read as ``\(\varphi\) is derivable from \(\Gamma\).'' Thus, the symbol \(\vdash\) is a symbol of the metalanguage, not of the language of NBG.
+iff there exists a derivation of \(\varphi\) such that the formula occurring at every undischarged assumption occurrence is a member of \(\Gamma\). This is read as ``\(\varphi\) is derivable from \(\Gamma\).'' Thus, the symbol \(\vdash\) is a symbol of the metalanguage, not of the language of \(\mathsf{NBG}\).
 
 The definition does not require every member of \(\Gamma\) to occur as an undischarged assumption. Consequently, if
 \[

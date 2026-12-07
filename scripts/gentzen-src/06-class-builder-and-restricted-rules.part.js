@@ -30,8 +30,25 @@
     }
     return tokens;
   }
+  // Russell subclass notation is an authored defined term, not an
+  // atomic variable. Recognize its single class parameter explicitly.
+  function namedClassTermAt(tokens, i = 0) {
+    if (tokens[i] !== 'R' || tokens[i+1] !== '_') return null;
+    const grouped = tokens[i+2] === '{';
+    const parameter = tokens[i+(grouped?3:2)];
+    if (!parameter || !BINDER_VAR.test(parameter) ||
+        (grouped && tokens[i+4] !== '}')) return null;
+    return {parameter, term:'R_{'+parameter+'}', length:grouped?5:3};
+  }
   function builderFormulaKey(formula) {
-    return builderStripGrouping(builderTokens(formula)).join('');
+    const tokens = builderStripGrouping(builderTokens(formula));
+    const normalized = [];
+    for(let i=0;i<tokens.length;) {
+      const named=namedClassTermAt(tokens,i);
+      if(named){normalized.push(named.term);i+=named.length;}
+      else normalized.push(tokens[i++]);
+    }
+    return normalized.join('');
   }
   function parseGeneralBuilder(tokens) {
     if (!builderEncloses(tokens, '\\{', '\\}')) return null;
@@ -74,6 +91,8 @@
   function builderClassArgument(tokens) {
     const data = builderStripGrouping(tokens);
     if (data.length === 1 && BINDER_VAR.test(data[0])) return data[0];
+    const named = namedClassTermAt(data);
+    if(named && named.length===data.length) return named.term;
     const term = parseGeneralBuilder(data) || parseBoundedBuilder(data);
     return term ? term.term : null;
   }
@@ -170,7 +189,7 @@
     return `\\AxiomC{}\n\\RightLabel{\\(1\\)}\n\\UnaryInfC{\\(${equality}\\)}\n` +
       `\\AxiomC{}\n\\RightLabel{\\(2\\)}\n\\UnaryInfC{\\(${a}\\in ${subject}\\)}\n` +
       `\\RightLabel{\\(=\\)-E}\n\\BinaryInfC{\\(${application}\\)}\n` +
-      `\\RightLabel{\\(\\mathrm{BCB}{\\in}\\text{-E}_1\\)}\n\\UnaryInfC{\\(${a}\\in ${container}\\)}\n` +
+      `\\RightLabel{BCB$\\in$-E$_1$}\n\\UnaryInfC{\\(${a}\\in ${container}\\)}\n` +
       `\\RightLabel{\\(\\subseteq\\)-I, \\(2\\)}\n\\UnaryInfC{\\(${subject}\\subseteq ${container}\\)}\n` +
       `\\RightLabel{\\(\\to\\)-I, \\(1\\)}\n\\UnaryInfC{${hit.originalConclusion}}`;
   }
@@ -193,6 +212,12 @@
     const tokens = builderTokens(formula);
     const atoms = [];
     for (let i = 0; i < tokens.length;) {
+      const named = namedClassTermAt(tokens,i);
+      if(named){
+        atoms.push({text:named.term,builder:true});
+        i+=named.length;
+        continue;
+      }
       if (tokens[i] !== '\\{') {
         atoms.push({text: tokens[i], builder: false});
         i++;
@@ -409,8 +434,14 @@
       tokens[0] === '\\forall' && tokens[1] === '_' && tokens[2] === 'S' ? 3 : 0;
     if (!prefix || !BINDER_VAR.test(tokens[prefix] || '')) return null;
     const binder = tokens[prefix];
-    if (builderTokens(identity.witness).includes(binder) ||
-        builderTokens(identity.term).includes(binder)) return null;
+    if (builderTokens(identity.witness).includes(binder)) return null;
+    // The specification variable is allowed to be the builder's own bound
+    // variable. In A={x|phi(x)}, the x inside that general builder is bound,
+    // not a free parameter that the specification quantifier can capture.
+    // For other variables (and bounded builders, whose domain may contain
+    // parameters) retain the conservative rejection of possible capture.
+    const general = parseGeneralBuilder(builderTokens(identity.term));
+    if (builderTokens(identity.term).includes(binder) && general?.binder!==binder) return null;
     const pair = builderSplitBiconditional(tokens.slice(prefix + 1));
     const membership = pair && builderSplitBinary(pair[0], '\\in');
     if (!membership || membership[0].length !== 1 ||
@@ -470,6 +501,37 @@
   // their T argument denotes a whole admitted class term, not one letter.
   // Recognize only the two declared law shapes. This is not general formula
   // matching; every occurrence of the term must agree syntactically.
+  // Match current explicit builder-law schemata. The defining body is a
+  // formula, not a one-letter term binding. Check every occurrence.
+  function matchExplicitBuilderLaw(proposition, variant, premise, conclusion) {
+    if(variant.kind!=='theorem'||builderFormulaKey(premise))return null;
+    const membership=proposition.id==='prop:class-builder-membership-law';
+    const restricted=proposition.id==='prop:class-builder-restricted-membership-specification';
+    if(!membership&&!restricted)return null;
+    if(!variant.conclusion.includes('\\varphi')||!variant.template.includes('\\{\\xi\\mid\\varphi\\}'))return null;
+    let tokens=builderStripGrouping(builderTokens(conclusion)), binder=null;
+    if(restricted){
+      const offset=tokens[0]==='\\forall_S'?1:
+        tokens[0]==='\\forall'&&tokens[1]==='_'&&tokens[2]==='S'?3:0;
+      if(!offset||!BINDER_VAR.test(tokens[offset]||''))return null;
+      binder=tokens[offset];tokens=tokens.slice(offset+1);
+    }
+    const pair=builderSplitBiconditional(tokens);
+    if(!pair)return null;
+    const data=parseBuilderMembership(builderJoin(pair[0]));
+    if(!data)return null;
+    if(restricted&&(data.witness!==binder||
+       (builderTokens(data.term).includes(binder)&&data.binder!==binder)))return null;
+    const instance=instantiateBuilderBody(data.body,data.binder,data.witness);
+    if(instance===null)return null;
+    if(membership){
+      const rhs=builderSplitBinary(pair[1],'\\land');
+      if(!rhs||builderFormulaKey(builderJoin(rhs[0]))!==builderFormulaKey('\\Set('+data.witness+')')||
+         builderFormulaKey(builderJoin(rhs[1]))!==builderFormulaKey(instance))return null;
+    }else if(builderFormulaKey(builderJoin(pair[1]))!==builderFormulaKey(instance))return null;
+    return {bindings:membership?{a:data.witness}:{u:binder},order:[0],explicitBuilderLaw:data};
+  }
+
   function matchClassTermLawInstance(proposition, variant, premise, conclusion) {
     const kind = proposition.id === 'prop:class-builder-membership-law'
       ? {op: '\\in', condition: 'Cond', variable: 'a'}
@@ -1036,7 +1098,7 @@
       return `@@PE_PREMISE_0@@\n\\RightLabel{Set-I}\n\\UnaryInfC{\\(\\Set(${witness})\\)}\n` +
         `@@PE_PREMISE_0@@\n@@PE_PREMISE_1@@\n\\RightLabel{\\(\\land\\)-I}\n` +
         `\\BinaryInfC{${conjunction}}\n` +
-        `\\RightLabel{\\(\\mathrm{CB}{\\in}\\text{-I}\\)}\n` +
+        `\\RightLabel{CB$\\in$-I}\n` +
         `\\BinaryInfC{\\(${witness}\\in ${unfolded}\\)}\n` +
         `\\RightLabel{${hit.rule.definitionLabel}}\n\\dashedLine\n` +
         `\\UnaryInfC{${hit.originalConclusion}}`;
@@ -1044,7 +1106,7 @@
     return `@@PE_PREMISE_0@@\n` +
       `\\RightLabel{${hit.rule.definitionLabel}}\n\\dashedLine\n` +
       `\\UnaryInfC{\\(${witness}\\in ${unfolded}\\)}\n` +
-      `\\RightLabel{\\(\\mathrm{CB}{\\in}\\text{-E}\\)}\n` +
+      `\\RightLabel{CB$\\in$-E}\n` +
       `\\UnaryInfC{${conjunction}}\n` +
       `\\RightLabel{\\(\\land\\)-E}\n\\UnaryInfC{${hit.originalConclusion}}`;
   }

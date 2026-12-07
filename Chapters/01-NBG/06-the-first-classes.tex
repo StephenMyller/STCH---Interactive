@@ -47,7 +47,7 @@ therefore guarantees a class corresponding to the term
     \RightLabel{\(1\)}
     \UnaryInfC{\(\forall_S x
         (x\in A\leftrightarrow x=x)\)}
-    \RightLabel{\(\mathrm{CB}{=}\text{-I}\)}
+    \RightLabel{CB$=$-I}
     \UnaryInfC{\(A=\{x\mid x=x\}\)}
     \RightLabel{\(\exists\)-I}
     \UnaryInfC{\(\exists A(A=\{x\mid x=x\})\)}
@@ -90,7 +90,7 @@ Introduction gives \(a\in\{x\mid x=x\}\), hence \(a\in V\).
     \AxiomC{}
     \RightLabel{\(=\)-I}
     \UnaryInfC{\(a=a\)}
-    \RightLabel{CB\(\in\)-I}
+    \RightLabel{CB$\in$-I}
     \BinaryInfC{\(a\in\{x\mid x=x\}\)}
     \RightLabel{D\ref{def:universe}}
     \dashedLine
@@ -111,7 +111,7 @@ Introduction gives \(a\in\{x\mid x=x\}\), hence \(a\in V\).
     \AxiomC{}
     \RightLabel{\(=\)-I}
     \UnaryInfC{\(a=a\)}
-    \RightLabel{CB\(\in\)-I}
+    \RightLabel{CB$\in$-I}
     \BinaryInfC{\(a\in\{x\mid x=x\}\)}
     \RightLabel{D\ref{def:universe}}
     \dashedLine
@@ -399,7 +399,7 @@ sets satisfying it.
     \RightLabel{\(1\)}
     \UnaryInfC{\(\forall_S x
         (x\in A\leftrightarrow x\neq x)\)}
-    \RightLabel{\(\mathrm{CB}{=}\text{-I}\)}
+    \RightLabel{CB$=$-I}
     \UnaryInfC{\(A=\{x\mid x\neq x\}\)}
     \RightLabel{\(\exists\)-I}
     \UnaryInfC{\(\exists A(A=\{x\mid x\neq x\})\)}
@@ -438,7 +438,7 @@ reflexivity of identity. Thus no object belongs to \(\varnothing\).
     \RightLabel{D\ref{def:empty-class}}
     \dashedLine
     \UnaryInfC{\(a\in\{x\mid x\neq x\}\)}
-    \RightLabel{CB\(\in\)-E}
+    \RightLabel{CB$\in$-E}
     \UnaryInfC{\(a\neq a\)}
 %
     \AxiomC{}
@@ -462,7 +462,7 @@ reflexivity of identity. Thus no object belongs to \(\varnothing\).
     \RightLabel{D\ref{def:empty-class}}
     \dashedLine
     \UnaryInfC{\(a\in\{x\mid x\neq x\}\)}
-    \RightLabel{CB\(\in\)-E}
+    \RightLabel{CB$\in$-E}
     \UnaryInfC{\(a\neq a\)}
 %
     \AxiomC{}
@@ -602,7 +602,7 @@ belong to themselves. In class-builder notation, this is
     \RightLabel{\(1\)}
     \UnaryInfC{\(\forall_S x
         (x\in A\leftrightarrow x\in x)\)}
-    \RightLabel{\(\mathrm{CB}{=}\text{-I}\)}
+    \RightLabel{CB$=$-I}
     \UnaryInfC{\(A=\{x\mid x\in x\}\)}
     \RightLabel{\(\exists\)-I}
     \UnaryInfC{\(\exists A(A=\{x\mid x\in x\})\)}
@@ -650,7 +650,7 @@ guarantees the existence of a class with exactly these members.
     \RightLabel{\(1\)}
     \UnaryInfC{\(\forall_S x
         (x\in A\leftrightarrow x\notin x)\)}
-    \RightLabel{\(\mathrm{CB}{=}\text{-I}\)}
+    \RightLabel{CB$=$-I}
     \UnaryInfC{\(A=\{x\mid x\notin x\}\)}
     \RightLabel{\(\exists\)-I}
     \UnaryInfC{\(\exists A(A=\{x\mid x\notin x\})\)}
@@ -671,7 +671,7 @@ R\quad\defequiv\quad\{x\mid x\notin x\}.
 This is the condition at the heart of Russell's paradox. Under
 unrestricted comprehension, the collection of everything that is not
 a member of itself would have to belong to itself exactly when it
-does not. In NBG, however, only \emph{sets} can belong to classes.
+does not. In \(\mathsf{NBG}\), however, only \emph{sets} can belong to classes.
 This distinction allows us to give the question a precise answer.
 
 \begin{proposition}[The Russell Class Is Not Self-Membered]
@@ -700,7 +700,7 @@ contradicting our assumption. Therefore \(R\notin R\).
     \RightLabel{D\ref{def:russell-class}}
     \dashedLine
     \UnaryInfC{\(R\in\{x\mid x\notin x\}\)}
-    \RightLabel{\(\mathrm{CB}{\in}\text{-E}\)}
+    \RightLabel{CB$\in$-E}
     \UnaryInfC{\(R\notin R\)}
 %
     \RightLabel{\(\neg\)-E}
@@ -750,7 +750,7 @@ it is therefore a proper class.
     \AxiomC{}
     \RightLabel{P\ref{prop:russell-not-self-membered}}
     \UnaryInfC{\(R\notin R\)}
-    \RightLabel{CB\(\in\)-I}
+    \RightLabel{CB$\in$-I}
     \BinaryInfC{\(R\in\{x\mid x\notin x\}\)}
     \RightLabel{D\ref{def:russell-class}}
     \dashedLine
@@ -780,7 +780,7 @@ it is therefore a proper class.
     \AxiomC{}
     \RightLabel{P\ref{prop:russell-not-self-membered}}
     \UnaryInfC{\(R\notin R\)}
-    \RightLabel{CB\(\in\)-I}
+    \RightLabel{CB$\in$-I}
     \BinaryInfC{\(R\in\{x\mid x\notin x\}\)}
     \RightLabel{D\ref{def:russell-class}}
     \dashedLine
@@ -840,9 +840,7 @@ If \(R_A\in R_A\), then, by the definition of \(R_A\), we must have \(R_A\notin 
     \RightLabel{D\ref{def:russell-subclass}}
     \dashedLine
     \UnaryInfC{\(R_A\in\{x\in A\mid x\notin x\}\)}
-    \RightLabel{BCB\(\in\)-E}
-    \UnaryInfC{\(R_A\in A\land R_A\notin R_A\)}
-    \RightLabel{\(\land\)-E}
+    \RightLabel{BCB$\in$-E$_2$}
     \UnaryInfC{\(R_A\notin R_A\)}
 %
     \RightLabel{\(\neg\)-E}
@@ -868,9 +866,7 @@ If \(R_A\in R_A\), then, by the definition of \(R_A\), we must have \(R_A\notin 
     \RightLabel{D\ref{def:russell-subclass}}
     \dashedLine
     \UnaryInfC{\(R_A\in\{x\in A\mid x\notin x\}\)}
-    \RightLabel{BCB\(\in\)-E}
-    \UnaryInfC{\(R_A\in A\land R_A\notin R_A\)}
-    \RightLabel{\(\land\)-E}
+    \RightLabel{BCB$\in$-E$_2$}
     \UnaryInfC{\(R_A\notin R_A\)}
 %
     \RightLabel{\(\neg\)-E}
@@ -903,19 +899,11 @@ We conclude that our original supposition was impossible, so \(R_A\notin A\). Si
     \AxiomC{}
     \RightLabel{\(1\)}
     \UnaryInfC{\(R_A\in A\)}
-    \RightLabel{Set-I}
-    \UnaryInfC{\(\Set(R_A)\)}
-%
-    \AxiomC{}
-    \RightLabel{\(1\)}
-    \UnaryInfC{\(R_A\in A\)}
 %
     \AxiomC{}
     \RightLabel{P\ref{prop:russell-subclasses-not-self-membered}}
     \UnaryInfC{\(R_A\notin R_A\)}
-    \RightLabel{\(\land\)-I}
-    \BinaryInfC{\(R_A\in A\land R_A\notin R_A\)}
-    \RightLabel{BCB\(\in\)-I}
+    \RightLabel{BCB$\in$-I}
     \BinaryInfC{\(R_A\in\{x\in A\mid x\notin x\}\)}
     \RightLabel{D\ref{def:russell-subclass}}
     \dashedLine
@@ -940,20 +928,12 @@ We conclude that our original supposition was impossible, so \(R_A\notin A\). Si
     \AxiomC{}
     \RightLabel{\(1\)}
     \UnaryInfC{\(R_A\in A\)}
-    \RightLabel{Set-I}
-    \UnaryInfC{\(\Set(R_A)\)}
-%
-    \AxiomC{}
-    \RightLabel{\(1\)}
-    \UnaryInfC{\(R_A\in A\)}
     \AxiomC{}
     \RightLabel{P\ref{prop:russell-subclasses-not-self-membered}}
     \UnaryInfC{\(\forall A(R_A\notin R_A)\)}
     \RightLabel{\(\forall\)-E}
     \UnaryInfC{\(R_A\notin R_A\)}
-    \RightLabel{\(\land\)-I}
-    \BinaryInfC{\(R_A\in A\land R_A\notin R_A\)}
-    \RightLabel{BCB\(\in\)-I}
+    \RightLabel{BCB$\in$-I}
     \BinaryInfC{\(R_A\in\{x\in A\mid x\notin x\}\)}
     \RightLabel{D\ref{def:russell-subclass}}
     \dashedLine

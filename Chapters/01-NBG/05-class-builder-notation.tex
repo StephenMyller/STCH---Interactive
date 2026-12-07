@@ -229,8 +229,8 @@ Specification Principle we work with a realization furnished by
 Class Formation; to use the Identification Principle to infer a new
 identity from the specification, we also invoke Extensionality.
 Within the extended system, neither application is itself a fresh
-application of an original NBG axiom. When translating a particular
-proof back to primitive NBG, a realization or an identity already
+application of an original \(\mathsf{NBG}\) axiom. When translating a particular
+proof back to primitive \(\mathsf{NBG}\), a realization or an identity already
 available in the deduction can be reused rather than established
 anew. Appendix E makes these distinctions precise.
 
@@ -244,7 +244,7 @@ specification. These rules are derived within the extended system.
 \begin{prooftree}
     \AxiomC{\(\forall_S\zeta
         (\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
-    \RightLabel{\(\mathrm{CB}{=}\text{-I}\)}
+    \RightLabel{CB$=$-I}
     \UnaryInfC{\(A=\{\xi\mid\varphi\}\)}
 \end{prooftree}
 \end{derivedrule}
@@ -265,7 +265,7 @@ specification. These rules are derived within the extended system.
 \label{rule:class-builder-identity-elim}
 \begin{prooftree}
     \AxiomC{\(A=\{\xi\mid\varphi\}\)}
-    \RightLabel{\(\mathrm{CB}{=}\text{-E}\)}
+    \RightLabel{CB$=$-E}
     \UnaryInfC{\(\forall_S\zeta
         (\zeta\in A\leftrightarrow\varphi[\zeta/\xi])\)}
 \end{prooftree}
@@ -395,7 +395,7 @@ specifications. Thus neither rule requires the Identification Principle.
 \begin{prooftree}
     \AxiomC{\(\Set(\zeta)\)}
     \AxiomC{\(\varphi[\zeta/\xi]\)}
-    \RightLabel{\(\mathrm{CB}{\in}\text{-I}\)}
+    \RightLabel{CB$\in$-I}
     \BinaryInfC{\(\zeta\in\{\xi\mid\varphi\}\)}
 \end{prooftree}
 \end{derivedrule}
@@ -420,7 +420,7 @@ specifications. Thus neither rule requires the Identification Principle.
 \label{rule:class-builder-membership-elim}
 \begin{prooftree}
     \AxiomC{\(\zeta\in\{\xi\mid\varphi\}\)}
-    \RightLabel{\(\mathrm{CB}{\in}\text{-E}\)}
+    \RightLabel{CB$\in$-E}
     \UnaryInfC{\(\varphi[\zeta/\xi]\)}
 \end{prooftree}
 \end{derivedrule}
@@ -523,7 +523,7 @@ forms.
 \begin{prooftree}
     \AxiomC{\(\zeta\in A\)}
     \AxiomC{\(\varphi[\zeta/\xi]\)}
-    \RightLabel{\(\mathrm{BCB}{\in}\text{-I}\)}
+    \RightLabel{BCB$\in$-I}
     \BinaryInfC{\(\zeta\in\{\xi\in A\mid\varphi\}\)}
 \end{prooftree}
 \end{derivedrule}
@@ -540,7 +540,7 @@ forms.
     \RightLabel{\(\land\)-I}
     \BinaryInfC{\(\zeta\in A\land\varphi[\zeta/\xi]\)}
 %
-    \RightLabel{\(\mathrm{CB}{\in}\text{-I}\)}
+    \RightLabel{CB$\in$-I}
     \BinaryInfC{\(\zeta\in\{\xi\mid(\xi\in A\land\varphi)\}\)}
     \RightLabel{D\ref{def:bounded-class-builder-notation}}
     \dashedLine
@@ -552,7 +552,7 @@ forms.
 \label{rule:bounded-class-builder-membership-elim1}
 \begin{prooftree}
     \AxiomC{\(\zeta\in\{\xi\in A\mid\varphi\}\)}
-    \RightLabel{\(\mathrm{BCB}{\in}\text{-E}_1\)}
+    \RightLabel{BCB$\in$-E$_1$}
     \UnaryInfC{\(\zeta\in A\)}
 \end{prooftree}
 \end{derivedrule}
@@ -564,7 +564,7 @@ forms.
     \RightLabel{D\ref{def:bounded-class-builder-notation}}
     \dashedLine
     \UnaryInfC{\(\zeta\in\{\xi\mid(\xi\in A\land\varphi)\}\)}
-    \RightLabel{\(\mathrm{CB}{\in}\text{-E}\)}
+    \RightLabel{CB$\in$-E}
     \UnaryInfC{\(\zeta\in A\land\varphi[\zeta/\xi]\)}
     \RightLabel{\(\land\)-E}
     \UnaryInfC{\(\zeta\in A\)}
@@ -575,7 +575,7 @@ forms.
 \label{rule:bounded-class-builder-membership-elim2}
 \begin{prooftree}
     \AxiomC{\(\zeta\in\{\xi\in A\mid\varphi\}\)}
-    \RightLabel{\(\mathrm{BCB}{\in}\text{-E}_2\)}
+    \RightLabel{BCB$\in$-E$_2$}
     \UnaryInfC{\(\varphi[\zeta/\xi]\)}
 \end{prooftree}
 \end{derivedrule}
@@ -587,7 +587,7 @@ forms.
     \RightLabel{D\ref{def:bounded-class-builder-notation}}
     \dashedLine
     \UnaryInfC{\(\zeta\in\{\xi\mid(\xi\in A\land\varphi)\}\)}
-    \RightLabel{\(\mathrm{CB}{\in}\text{-E}\)}
+    \RightLabel{CB$\in$-E}
     \UnaryInfC{\(\zeta\in A\land\varphi[\zeta/\xi]\)}
     \RightLabel{\(\land\)-E}
     \UnaryInfC{\(\varphi[\zeta/\xi]\)}
@@ -639,7 +639,7 @@ and hence \(a\in A\). Therefore \(B\subseteq A\).
     \UnaryInfC{\(a\in B\)}
     \RightLabel{\(=\)-E}
     \BinaryInfC{\(a\in\{\xi\in A\mid\varphi\}\)}
-    \RightLabel{\(\mathrm{BCB}{\in}\text{-E}_1\)}
+    \RightLabel{BCB$\in$-E$_1$}
     \UnaryInfC{\(a\in A\)}
     \RightLabel{\(\subseteq\)-I, \(2\)}
     \UnaryInfC{\(B\subseteq A\)}

@@ -58,6 +58,55 @@ def syntax_check(source: bytes) -> None:
             raise ValueError("Bundled Gentzen JavaScript is invalid:\n" + result.stderr)
 
 
+def validate_commentary() -> None:
+    """Report authoring issues without blocking a mathematical publication."""
+    from collections import Counter
+    import re
+
+    anchors, proofs, guides = [], [], []
+    for path in sorted((ROOT / "Chapters").rglob("*.tex")):
+        source = path.read_text(encoding="utf-8")
+        source = re.sub(r"(?<!\\)%[^\n]*", "", source)
+        anchors.extend(re.findall(r"\\exploreranchor\s*\{([^{}]*)\}", source))
+        proofs.extend(re.findall(r"\\begin\{explorerderivation\}\s*\{([^{}]*)\}", source))
+        for mode, key, body in re.findall(
+            r"\\begin\{explorercommentary\}\s*(?:\[([^\]]*)\])?\s*\{([^{}]*)\}(.*?)\\end\{explorercommentary\}",
+            source, re.S,
+        ):
+            steps = re.findall(
+                r"\\begin\{explorerstep\}\s*(?:\[([^\]]*)\])?\s*\{([^{}]*)\}\s*\{[^{}]*\}(?:[ \t]*\[([^\]]*)\])?", body
+            )
+            guides.append((mode or "notes", key, steps))
+    warnings = []
+    for key, count in Counter(anchors).items():
+        if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]*", key) or count != 1:
+            warnings.append(f"invalid or repeated authored anchor {key!r}")
+    for key, count in Counter(key for _, key, _ in guides).items():
+        if count != 1 or proofs.count(key) != 1:
+            warnings.append(f"ambiguous or missing full proof for commentary {key!r}")
+    for mode, key, steps in guides:
+        if mode not in ("notes", "guide"):
+            warnings.append(f"unknown commentary mode {mode!r} in {key!r}")
+        if not steps:
+            warnings.append(f"no commentary steps found for {key!r}")
+        for action, anchor, placement in steps:
+            if placement not in ("", "auto", "left-of-anchor", "right-of-anchor", "below-tree", "above-tree", "previous"):
+                warnings.append(f"unknown commentary placement {placement!r} in {key!r}")
+            if action not in ("", "none", "expand", "overview", "remaining", "dependencies", "finish"):
+                warnings.append(f"unknown commentary action {action!r} in {key!r}")
+            match = re.fullmatch(r"([a-zA-Z][a-zA-Z0-9_-]*)(?::([1-9][0-9]*))?", anchor)
+            if anchor != "-" and (not match or match.group(1) not in anchors):
+                warnings.append(f"unknown commentary anchor {anchor!r} in {key!r}")
+            if mode == "guide" and anchor == "-":
+                warnings.append(f"guided step requires a visible-state anchor in {key!r}")
+            if mode != "guide" and match and match.group(2):
+                warnings.append(f"occurrence count is only used in guide mode in {key!r}")
+    for warning in warnings:
+        print("COMMENTARY WARNING: " + warning, file=sys.stderr)
+    print(f"Commentary: {len(guides)} guide(s), {len(anchors)} authored anchor(s), "
+          f"{len(warnings)} warning(s)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
@@ -67,6 +116,10 @@ def main() -> None:
                        help="Build assets/gentzen.js from the modules for publication")
     args = parser.parse_args()
 
+    try:
+        validate_commentary()
+    except (OSError, ValueError) as error:
+        print(f"COMMENTARY WARNING: {error}", file=sys.stderr)
     content, names = assemble()
     syntax_check(content)
     print(f"Gentzen: {len(names)} modules, {len(content):,} bytes; "

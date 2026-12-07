@@ -248,6 +248,7 @@ In particular, $a\in A\to a\in B$. Together with $a\in A$, this yields $a\in B$ 
 \begin{formalderivation}
 \begin{prooftree}
     \AxiomC{\(A\subseteq B\)}
+    \exploreranchor{subset-e-definition}
     \RightLabel{D\ref{def:subclass}}
     \dashedLine
     \UnaryInfC{\(\forall x(x\in A\to x\in B)\)}
@@ -321,16 +322,12 @@ Since $A$, $B$, and $C$ were arbitrary, this establishes the proposition.
     \RightLabel{\(3\)}
     \UnaryInfC{\(a\in A\)}
 %
-    \AxiomC{}
-    \RightLabel{\(1\)}
-    \UnaryInfC{\(A\subseteq B\)}
+    \AxiomC{\(A\subseteq B\)}
 %
     \RightLabel{\(\subseteq\)-E}
     \BinaryInfC{\(a\in B\)}
 %
-    \AxiomC{}
-    \RightLabel{\(2\)}
-    \UnaryInfC{\(B\subseteq C\)}
+    \AxiomC{\(B\subseteq C\)}
 %
     \RightLabel{\(\subseteq\)-E}
     \BinaryInfC{\(a\in C\)}
@@ -407,6 +404,18 @@ Since transitivity is a general property of subclasshood, we can now treat it as
 \end{derivedrule}
 
 This final rule allows us to pass directly from $A\subseteq B$ and $B\subseteq C$ to $A\subseteq C$. Its justification is precisely the proposition we have just established. Once again, what was initially a sequence of separate inferences becomes a single, reusable step of mathematical reasoning.
+
+% proof-explorer-expansion: rule:subset-trans; vars=A,B,C
+\begin{formalderivation}
+\begin{prooftree}
+    \AxiomC{\(A\subseteq B\)}
+    \AxiomC{\(B\subseteq C\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(A\subseteq B\land B\subseteq C\)}
+    \RightLabel{P\ref{prop:subclasshood-transitive}}
+    \UnaryInfC{\(A\subseteq C\)}
+\end{prooftree}
+\end{formalderivation}
 
 
 \nbgpara{16}{}
