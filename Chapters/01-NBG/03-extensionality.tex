@@ -252,14 +252,15 @@ inclusions supplied as separate premises.
     \begin{explorerstep}[expand]{mi-root}{Mutual Inclusion}[below-tree]
         If each of two classes is a subclass of the other, the
         classes are identical. This property is called antisymmetry
-        of subclasshood; MI is the inference rule expressing it.
+        of subclasshood. The derived rule MI (Mutual Inclusion)
+        is justified by this property.
         Click the highlighted \(\oplus\) to unfold its justification.
     \end{explorerstep}
 
     \begin{explorerstep}[expand]{mi-subclass-left}{Further Expansion}[left-of-tree]
         The proof establishes that \(A\) and \(B\) have exactly
         the same members and then applies the Axiom of Extensionality.
-        Each branch uses Subclass Elimination (\(\subseteq\)-E)
+        Each branch uses Subclass Elimination, labelled \(\subseteq\)-E,
         to pass from membership in one class to membership in the
         other. Click the highlighted \(\oplus\) to unfold this inference.
     \end{explorerstep}
@@ -272,20 +273,18 @@ inclusions supplied as separate premises.
     \end{explorerstep}
 
     \begin{explorerstep}[dependencies]{subset-e-definition:2}{Deductive dependencies}
-        The dependency hierarchy records the earlier results used
-        in a proof and the results they in turn depend upon.
-        MI is an application of Antisymmetry of Subclasshood,
-        whose proof uses Extensionality.
+        Even before an inference is expanded, we can trace the
+        earlier results and axioms on which it depends.
 
         The gold \(A_1\) in the toolbar indicates that Extensionality
-        is the only non-logical axiom used here, regardless of how
-        far the proof is expanded. Click Dependencies to see the hierarchy.
+        is the only non-logical axiom used in this argument.
+        Click Dependencies to see the full hierarchy.
     \end{explorerstep}
 
     \begin{explorerstep}[finish]{subset-e-definition:2}{Looking closer}
-        Throughout the book, you can unfold arguments in much the
-        same way, reasoning at whatever level of detail suits you.
-        You can explore at your own pace, zooming and moving the tree freely.
+        Throughout the book, you can unfold arguments at your own pace,
+        choosing how much detail to reveal and freely zooming and moving
+        the tree.
 
         Some proofs have accompanying notes, accessible through
         the Commentary button. You can move floating commentary boxes
