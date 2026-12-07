@@ -53,10 +53,10 @@ an analogous picture symbol; supplementary notes can also be
 consulted alongside the text.
 
 The derivation shown here establishes the identity of two classes
-from their mutual inclusion. It already draws on several modules
-of reasoning: for instance, the two applications of Subclass
-Elimination (\(\subseteq\)-E) are themselves abbreviations of
-more elementary inferences.
+from their mutual inclusion. It draws on an earlier proposition,
+Antisymmetry of Subclasshood. The proposition citation abbreviates
+an entire argument, whose internal structure can be inspected
+in the Proof Explorer.
 \end{BlockClass}
 
 \begin{BlockClass}{book-landing-demo}
@@ -65,28 +65,10 @@ more elementary inferences.
 \begin{formalderivation}[0rem][][center]
 \begin{prooftree}
     \AxiomC{\(A\subseteq B\)}
-    \AxiomC{}
-    \RightLabel{1}
-    \UnaryInfC{\(a\in A\)}
-    \RightLabel{\(\subseteq\)-E}
-    \BinaryInfC{\(a\in B\)}
-    \RightLabel{\(\to\)-I, 1}
-    \UnaryInfC{\(a\in A\to a\in B\)}
-    %
     \AxiomC{\(B\subseteq A\)}
-    \AxiomC{}
-    \RightLabel{2}
-    \UnaryInfC{\(a\in B\)}
-    \RightLabel{\(\subseteq\)-E}
-    \BinaryInfC{\(a\in A\)}
-    \RightLabel{\(\to\)-I, 2}
-    \UnaryInfC{\(a\in B\to a\in A\)}
-    %
-    \RightLabel{\(\leftrightarrow\)-I}
-    \BinaryInfC{\(a\in A\leftrightarrow a\in B\)}
-    \RightLabel{\(\forall\)-I}
-    \UnaryInfC{\(\forall x(x\in A\leftrightarrow x\in B)\)}
-    \RightLabel{\(\mathrm{Ext}\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(A\subseteq B\land B\subseteq A\)}
+    \RightLabel{P\ref{prop:subclasshood-antisymmetric}}
     \UnaryInfC{\(A=B\)}
 \end{prooftree}
 \end{formalderivation}

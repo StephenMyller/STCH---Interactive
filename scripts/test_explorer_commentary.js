@@ -30,17 +30,31 @@ function template(s,formulas) {
 const initial = sourceAfter(ext,'\\begin{explorerderivation}{mutual-inclusion}');
 const miPremises = ['\\(A\\subseteq B\\)','\\(B\\subseteq A\\)'];
 const subPremises = ['\\(A\\subseteq B\\)','\\(a\\in A\\)'];
-let miTemplate = template(sourceAfter(ext,'% proof-explorer-expansion: rule:mutual-inclusion;'),miPremises);
-miTemplate = miTemplate.replace(/\\RightLabel\{([^{}]*)\}/g,
-  (_,label) => '\\RightLabel{'+label.replace(/\b([12])\b/g,'@@PE_LOCAL_$1@@')+'}');
+const propId='prop:subclasshood-antisymmetric';
+const propLabel='P\\href{Axiom-Extensionality.html#'+propId+'}{1.4.1}';
+const miTemplate=template(sourceAfter(ext,'% proof-explorer-expansion: rule:mutual-inclusion;'),miPremises)
+  .replace('P\\ref{'+propId+'}',propLabel);
 const mi = {id:'rule:mutual-inclusion',label:'\\(\\mathrm{MI}\\)',kind:'ordinary',
-  vars:['A','B'],fresh:['a','x'],locals:['1','2'],premises:miPremises,
+  vars:['A','B'],fresh:[],locals:[],premises:miPremises,
   conclusion:'\\(A=B\\)',template:miTemplate};
+// Mirror the registry's direct application variant using the actual
+// authored Antisymmetry sidebar proof, including its commentary anchors.
+const binaryTemplate=template(sourceAfter(ext,'% proof-explorer-proposition: '+propId+';'),miPremises)
+  .replace(/\\RightLabel\{([^{}]*)\}/g,
+    (_,label) => '\\RightLabel{'+label.replace(/\b([12])\b/g,'@@PE_LOCAL_$1@@')+'}');
+const conjunction='\\(A\\subseteq B\\land B\\subseteq A\\)';
+const unaryTemplate=binaryTemplate.replace(/@@PE_PREMISE_([01])@@/g,(_,i)=>
+  '@@PE_PREMISE_0@@\n\\RightLabel{\\(\\land\\)-E}\n\\UnaryInfC{'+miPremises[Number(i)]+'}');
+const antisymmetry={id:propId,vars:['A','B'],fresh:['a'],number:'1.4.1',
+  url:'Axiom-Extensionality.html#'+propId,variants:[
+    {premises:[conjunction],conclusion:'\\(A=B\\)',template:unaryTemplate,locals:['1','2'],kind:'direct'},
+    {premises:miPremises,conclusion:'\\(A=B\\)',template:binaryTemplate,locals:['1','2'],kind:'direct'}
+  ]};
 const subset = {id:'rule:subset-e',label:'\\(\\subseteq\\)-E',kind:'ordinary',
   vars:['A','B','a'],fresh:['x'],locals:[],premises:subPremises,
   conclusion:'\\(a\\in B\\)',template:template(sourceAfter(sub,'% proof-explorer-expansion: rule:subset-e;'),subPremises)
     .replace('D\\ref{def:subclass}','D\\href{Subclasses.html#def:subclass}{1.3.1}')};
-let rules = [mi,subset], props = {};
+let rules = [mi,subset], props = {[propId]:antisymmetry};
 if (process.argv.includes('--registry')) {
   const data = JSON.parse(read('assets/proof-rules.json'));
   rules = Object.values(data.rules);
@@ -54,17 +68,26 @@ const first = out.allApplications(initial,rules,props);
 check(first.length===1&&first[0].rule.id==='rule:mutual-inclusion','MI is expandable');
 const expansion = out.expandWithForwarding(initial,first[0].id,rules,props).source;
 const a2 = anchors(out.parseLayoutTree(out.markExpandableRules(expansion,rules,props).tex));
-check(a2.includes('mi-subclass-left')&&a2.includes('mi-subclass-right')&&
-      a2.includes('mi-extensionality')&&!a2.includes('mi-root'),'MI reveals its three anchors');
-const hits = out.allApplications(expansion,rules,props);
+check(a2.includes('mi-antisymmetry')&&!a2.includes('mi-root')&&!a2.includes('mi-subclass-left'),
+  'MI reveals the Antisymmetry citation rather than reproducing its proof');
+const propHits=out.allApplications(expansion,rules,props);
+check(propHits.length===1&&propHits[0].type==='proposition'&&
+  propHits[0].proposition.id===propId&&propHits[0].premiseSources.length===1,
+  'Antisymmetry citation is expandable with the conjunctive premise');
+const antisymProof=out.expandWithForwarding(expansion,propHits[0].id,rules,props).source;
+const a3=anchors(out.parseLayoutTree(out.markExpandableRules(antisymProof,rules,props).tex));
+check(a3.includes('mi-subclass-left')&&a3.includes('mi-subclass-right')&&
+      a3.includes('mi-extensionality')&&!a3.includes('mi-antisymmetry'),
+  'Proposition expansion reveals the authored Antisymmetry anchors');
+const hits = out.allApplications(antisymProof,rules,props);
 check(hits.length===2&&hits.every(x=>x.rule.id==='rule:subset-e'),'Both subclass inferences expand independently');
-const expLeft = out.expandWithForwarding(expansion,hits[0].id,rules,props).source;
-const a3 = anchors(out.parseLayoutTree(out.markExpandableRules(expLeft,rules,props).tex));
-check(a3.includes('subset-e-definition')&&a3.includes('mi-subclass-right')&&
-      a3.includes('mi-extensionality')&&!a3.includes('mi-subclass-left'),'Nested expansion preserves other branch');
+const expLeft = out.expandWithForwarding(antisymProof,hits[0].id,rules,props).source;
+const a4 = anchors(out.parseLayoutTree(out.markExpandableRules(expLeft,rules,props).tex));
+check(a4.includes('subset-e-definition')&&a4.includes('mi-subclass-right')&&
+      a4.includes('mi-extensionality')&&!a4.includes('mi-subclass-left'),'Nested expansion preserves other branch');
 const expBoth = out.expandWithForwarding(expLeft,out.allApplications(expLeft,rules,props)[0].id,rules,props).source;
-const a4 = anchors(out.parseLayoutTree(expBoth));
-check(a4.filter(x=>x==='subset-e-definition').length===2&&a4.includes('mi-extensionality'),
+const a5 = anchors(out.parseLayoutTree(expBoth));
+check(a5.filter(x=>x==='subset-e-definition').length===2&&a5.includes('mi-extensionality'),
   'Repeated rule copies preserve shared anchor');
 check(anchors(out.parseLayoutTree(initial.replace(/\\exploreranchor\{[^{}]*\}/g,''))).length===0,
   'Unannotated trees remain unannotated');
@@ -76,37 +99,36 @@ assert(guideStart >= 0 && guideEnd > guideStart,'Cannot locate guide state funct
 const guideIndex = new Function(commentary.slice(guideStart,guideEnd)+'\nreturn guideIndex;')();
 const steps = [
   {anchor:'mi-root',minimum:1},
+  {anchor:'mi-antisymmetry',minimum:1},
   {anchor:'mi-subclass-left',minimum:1},
   {anchor:'subset-e-definition',minimum:1},
   {anchor:'subset-e-definition',minimum:2}
 ];
 const guideAt = (list,prev) => guideIndex(steps,anchor => list.filter(x=>x===anchor).length,prev);
-check(guideAt(anchors(a),3)===0,'Contract all resets guide from final stage');
-check(guideAt(a2,3)===1,'Undo to MI justification resets guide');
-check(guideAt(a3,1)===2,'Either nested expansion reaches overview');
-const expRight = out.expandWithForwarding(expansion,hits[1].id,rules,props).source;
-check(guideAt(anchors(out.parseLayoutTree(expRight)),1)===2,'Right branch first also reaches overview');
-check(guideAt(a4,2)===3,'Both expansions reach Dependencies note');
-check(guideAt(a3,3)===2,'Undo from Dependencies restores overview');
-// The last step requires both expanded branches AND an open dependency panel.
+check(guideAt(anchors(a),4)===0,'Contract all resets guide from final stage');
+check(guideAt(a2,4)===1,'Undo to MI justification resets guide');
+check(guideAt(a3,1)===2,'Proposition expansion advances the guide');
+check(guideAt(a4,2)===3,'Either nested expansion reaches overview');
+const expRight = out.expandWithForwarding(antisymProof,hits[1].id,rules,props).source;
+check(guideAt(anchors(out.parseLayoutTree(expRight)),2)===3,'Right branch first also reaches overview');
+check(guideAt(a5,3)===4,'Both expansions reach Dependencies note');
+check(guideAt(a4,4)===3,'Undo from Dependencies restores overview');
 const completionSteps=[...steps,{anchor:'subset-e-definition',minimum:2,action:'finish'}];
-check(guideIndex(completionSteps,anchor=>a4.filter(x=>x===anchor).length,3,false)===3,
+check(guideIndex(completionSteps,anchor=>a5.filter(x=>x===anchor).length,4,false)===4,
   'Dependencies note remains until panel opens');
-check(guideIndex(completionSteps,anchor=>a4.filter(x=>x===anchor).length,3,true)===4,
+check(guideIndex(completionSteps,anchor=>a5.filter(x=>x===anchor).length,4,true)===5,
   'Opening Dependencies reveals the concluding note');
-check(guideIndex(completionSteps,anchor=>anchors(a).filter(x=>x===anchor).length,4,true)===0,
+check(guideIndex(completionSteps,anchor=>anchors(a).filter(x=>x===anchor).length,5,true)===0,
   'Contract all resets even after completion');
 
 if (process.argv.includes('--registry')) {
   const data=JSON.parse(read('assets/proof-rules.json'));
-  const propId='prop:subclasshood-antisymmetric';
   const prop=data.propositions[propId];
   assert(prop.variants.some(v=>v.premises.length===2),'Missing binary proposition variant');
   assert(prop.variants.some(v=>v.premises.length===1 && v.kind==='direct'),'Existing unary proposition variant lost');
-  assert(!data.dependencies.rules['rule:mutual-inclusion'].requires.includes(propId),
-    'Direct MI must not claim an unused proposition dependency');
-  const label='P\\href{Axiom-Extensionality.html#'+propId+'}{1.4.1}';
-  const invocation=initial.replace('\\(\\mathrm{MI}\\)',label);
+  assert.deepEqual(data.dependencies.rules['rule:mutual-inclusion'].requires,[propId],
+    'MI should cite Antisymmetry as its sole direct nonlogical dependency');
+  const invocation=initial.replace('\\(\\mathrm{MI}\\)',propLabel);
   const hits=out.allApplications(invocation,rules,props);
   check(hits.length===1&&hits[0].type==='proposition'&&hits[0].premiseSources.length===2,
     'Binary proposition invocation remains supported independently of MI');

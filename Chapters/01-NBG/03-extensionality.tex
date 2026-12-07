@@ -60,6 +60,7 @@ Since \(x\) was arbitrary, the two classes have exactly the same members. By the
     \RightLabel{1}
     \UnaryInfC{\(a\in A\)}
 %
+    \exploreranchor{mi-subclass-left}
     \RightLabel{\(\subseteq\)-E}
     \BinaryInfC{\(a\in B\)}
     \RightLabel{\(\to\)-I, 1}
@@ -71,6 +72,7 @@ Since \(x\) was arbitrary, the two classes have exactly the same members. By the
     \RightLabel{2}
     \UnaryInfC{\(a\in B\)}
 %
+    \exploreranchor{mi-subclass-right}
     \RightLabel{\(\subseteq\)-E}
     \BinaryInfC{\(a\in A\)}
     \RightLabel{\(\to\)-I, 2}
@@ -80,6 +82,7 @@ Since \(x\) was arbitrary, the two classes have exactly the same members. By the
     \BinaryInfC{\(a\in A\leftrightarrow a\in B\)}
     \RightLabel{\(\forall\)-I}
     \UnaryInfC{\(\forall x(x\in A\leftrightarrow x\in B)\)}
+    \exploreranchor{mi-extensionality}
     \RightLabel{\(\mathrm{Ext}\)}
     \UnaryInfC{\(A=B\)}
 \end{prooftree}
@@ -212,7 +215,13 @@ By Proposition~\ref{prop:identity-implies-mutual-subclasshood}, if \(A=B\), then
 \end{explorerderivation}
 
 \nbgpara{5}{}
-This criterion gives us a fundamental proof strategy, called \emph{proof by double inclusion} or \emph{proof by mutual inclusion}: to establish \(A=B\), prove \(A\subseteq B\) and \(B\subseteq A\) separately. We record the strategy as a derived rule.
+Of the two directions of this criterion, we need a derived rule
+only for the implication from mutual inclusion to identity.
+To establish \(A=B\), it suffices to establish \(A\subseteq B\)
+and \(B\subseteq A\) separately. This strategy is known as
+\emph{proof by double inclusion} or \emph{proof by mutual inclusion}.
+The following rule is justified directly by
+Proposition~\ref{prop:subclasshood-antisymmetric}.
 
 \begin{derivedrule}[Mutual Inclusion]
 \label{rule:mutual-inclusion}
@@ -225,39 +234,15 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
 \end{derivedrule}
 
 
-% proof-explorer-expansion: rule:mutual-inclusion; vars=A,B; fresh=a,x; locals=1,2
+% proof-explorer-expansion: rule:mutual-inclusion; vars=A,B
 \begin{formalderivation}[0rem][mutual-inclusion]
 \begin{prooftree}
     \AxiomC{\(A\subseteq B\)}
-    %
-    \AxiomC{}
-    \RightLabel{1}
-    \UnaryInfC{\(a\in A\)}
-    %
-    \exploreranchor{mi-subclass-left}
-    \RightLabel{\(\subseteq\)-E}
-    \BinaryInfC{\(a\in B\)}
-    \RightLabel{\(\to\)-I, 1}
-    \UnaryInfC{\(a\in A\to a\in B\)}
-    %
     \AxiomC{\(B\subseteq A\)}
-    %
-    \AxiomC{}
-    \RightLabel{2}
-    \UnaryInfC{\(a\in B\)}
-    %
-    \exploreranchor{mi-subclass-right}
-    \RightLabel{\(\subseteq\)-E}
-    \BinaryInfC{\(a\in A\)}
-    \RightLabel{\(\to\)-I, 2}
-    \UnaryInfC{\(a\in B\to a\in A\)}
-    %
-    \RightLabel{\(\leftrightarrow\)-I}
-    \BinaryInfC{\(a\in A\leftrightarrow a\in B\)}
-    \RightLabel{\(\forall\)-I}
-    \UnaryInfC{\(\forall x(x\in A\leftrightarrow x\in B)\)}
-    \exploreranchor{mi-extensionality}
-    \RightLabel{\(\mathrm{Ext}\)}
+    \RightLabel{\(\land\)-I}
+    \BinaryInfC{\(A\subseteq B\land B\subseteq A\)}
+    \exploreranchor{mi-antisymmetry}
+    \RightLabel{P\ref{prop:subclasshood-antisymmetric}}
     \UnaryInfC{\(A=B\)}
 \end{prooftree}
 \end{formalderivation}
@@ -285,15 +270,24 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
         be moved by dragging the grip at the top.
     \end{explorerstep}
 
-    \begin{explorerstep}[expand]{mi-subclass-left}{Further expansion}[left-of-tree]
-        Expanding MI reveals two symmetrical branches. To show that
-        \(A\) is a subset of \(B\), we ordinarily take an arbitrary
-        element of \(A\) and show that it belongs to \(B\).
+    \begin{explorerstep}[expand]{mi-antisymmetry}{An Earlier Proposition}[left-of-tree]
+        The justification of MI is remarkably short. We combine
+        the premises by Conjunction Introduction and apply the
+        earlier proposition establishing Antisymmetry of Subclasshood.
 
-        Here the inclusions are already given, and each branch
-        makes use of one to pass from membership in one class to
-        membership in the other. This is Subclass Elimination,
-        labelled \(\subseteq\)-E. Like MI, it can be expanded.
+        The citation is itself a module of reasoning. You can follow
+        its proposition number to the text, or click the highlighted
+        \(\oplus\) to unfold its justification here.
+    \end{explorerstep}
+
+    \begin{explorerstep}[expand]{mi-subclass-left}{Further Expansion}[left-of-tree]
+        Expanding the proposition reveals two symmetrical branches.
+        Each uses one of the given inclusions to pass from membership
+        in one class to membership in the other.
+
+        This inference is Subclass Elimination, labelled
+        \(\subseteq\)-E. Like the preceding proposition, it can be
+        expanded to reveal its own justification.
         Try the highlighted \(\oplus\).
     \end{explorerstep}
 
@@ -309,8 +303,9 @@ This criterion gives us a fundamental proof strategy, called \emph{proof by doub
     \begin{explorerstep}[dependencies]{subset-e-definition:2}{Deductive dependencies}
         The dependency hierarchy shows which earlier results
         a proof draws upon, and what those results in turn
-        depend upon. Here the hierarchy is particularly simple:
-        the only non-logical axiom used is Extensionality.
+        depend upon. Here MI draws on Antisymmetry of Subclasshood,
+        whose proof uses Extensionality. This is the only non-logical
+        axiom used in the argument.
 
         The gold \(A_1\) in the toolbar records this dependence,
         independently of how far the proof is expanded.

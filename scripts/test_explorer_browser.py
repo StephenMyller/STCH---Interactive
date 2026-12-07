@@ -97,7 +97,7 @@ def click_expansion(page, locator):
 
 def note(page, n):
     expect(page.locator(".pe-commentary-panel")).to_be_visible()
-    expect(page.locator(".pe-commentary-progress")).to_have_text(f"{n} / 5", timeout=60000)
+    expect(page.locator(".pe-commentary-progress")).to_have_text(f"{n} / 6", timeout=60000)
     settled(page)
     # Only the actual interaction advances the introduction.
     expect(page.get_by_role("button", name="Next →", exact=True)).to_have_count(0)
@@ -555,9 +555,12 @@ def exercise_guide(page, base, mi_page, shots, tag):
         assert abs(side_geometry["centerError"])<=2, side_geometry
     screenshot(page, shots, tag + "-02")
     exercise_commentary_drag(page)
+    # First unfold the proposition citation, then its first subclass step.
+    expect(highlighted(page)).to_have_count(1)
     click_expansion(page, highlighted(page).first)
     note(page, 3)
     expect(highlighted(page)).to_have_count(1)
+    assert len(signature(page)) > len(expanded), "Antisymmetry expansion did not reveal its proof"
     side_geometry = page.evaluate("""() => {
         const c=document.querySelector('.pe-commentary-panel').getBoundingClientRect();
         const t=document.querySelector('.proof-explorer-stage .pe-tree').getBoundingClientRect();
@@ -573,6 +576,22 @@ def exercise_guide(page, base, mi_page, shots, tag):
     screenshot(page, shots, tag + "-03")
     click_expansion(page, highlighted(page).first)
     note(page, 4)
+    expect(highlighted(page)).to_have_count(1)
+    side_geometry = page.evaluate("""() => {
+        const c=document.querySelector('.pe-commentary-panel').getBoundingClientRect();
+        const t=document.querySelector('.proof-explorer-stage .pe-tree').getBoundingClientRect();
+        const v=document.querySelector('.proof-explorer-viewport').getBoundingClientRect();
+        return {fits:t.width+c.width+28<=v.width-40 && Math.max(t.height,c.height)<=v.height-40,
+                gap:t.left-c.right, dy:(c.top+c.bottom-t.top-t.bottom)/2,
+                centerError:(t.top+t.bottom-v.top-v.bottom)/2};
+    }""")
+    if side_geometry["fits"]:
+        assert abs(side_geometry["gap"]-28)<=2, side_geometry
+        assert abs(side_geometry["dy"])<=2, side_geometry
+        assert abs(side_geometry["centerError"])<=2, side_geometry
+    screenshot(page, shots, tag + "-04")
+    click_expansion(page, highlighted(page).first)
+    note(page, 5)
     expect(deps(page)).to_have_class(re.compile("pe-commentary-deps"))
     foundation = page.locator(".pe-foundation-strip .is-used").all_text_contents()
     assert foundation == ["A₁"], foundation
@@ -607,24 +626,25 @@ def exercise_guide(page, base, mi_page, shots, tag):
                dep_geometry["proofRight"], dep_geometry["noteTop"], dep_geometry["noteBottom"]) >= 18, dep_geometry
     assert dep_geometry["best"] is not None, dep_geometry
     assert dep_geometry["dx"] <= dep_geometry["best"][0] + 3, dep_geometry
-    screenshot(page, shots, tag + "-04")
+    screenshot(page, shots, tag + "-05")
     deps(page).click()
-    note(page, 5)
+    note(page, 6)
     expect(page.locator(".pe-dependency-panel")).to_be_visible()
     expect(page.locator(".pe-dependency-panel .pe-commentary-completion")).to_be_visible()
     expect(page.locator(".pe-dependency-tree")).to_contain_text("Extensionality")
-    screenshot(page, shots, tag + "-05")
+    expect(page.locator(".pe-dependency-tree")).to_contain_text("Antisymmetry")
+    screenshot(page, shots, tag + "-06")
     # Back restores the dependency instruction, then the earlier proof.
     page.get_by_role("button", name="Previous note").click()
-    note(page, 4)
+    note(page, 5)
     expect(deps(page)).to_have_attribute("aria-expanded", "false")
     page.get_by_role("button", name="Previous note").click()
-    note(page, 3)
+    note(page, 4)
     expect(highlighted(page)).to_have_count(1)
     click_expansion(page, highlighted(page).first)
-    note(page, 4)
-    deps(page).click()
     note(page, 5)
+    deps(page).click()
+    note(page, 6)
     page.get_by_role("button", name="Finish introduction").click()
     expect(page.locator(".pe-commentary-panel")).to_be_hidden()
     assert page.locator(".pe-foundation-strip .is-used").all_text_contents() == foundation
