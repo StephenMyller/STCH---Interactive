@@ -203,3 +203,22 @@ Repeated references share open/closed state. On wide screens the initial
 upper delimiter aligns with the associated paragraph rather than centering
 an illustration that may be taller than that paragraph. Collisions still
 apply. The homepage demonstration retains its centered placement.
+
+## Inline mathematics typography
+
+After MathJax's startup, the shared manuscript typesetting pass wraps an
+inline formula together with directly adjacent punctuation, brackets and
+lexical affixes (such as the suffix in `\\(\\subseteq\\)-E`). The original
+MathJax element and text are moved, not regenerated, and all whitespace
+outside the unit is retained. The wrapper is an inline, nonbreaking box;
+normal paragraph justification and hyphenation remain available. Existing
+whole-formula inline links and emphasis are preserved. Display equations
+and proof trees are excluded, except for prose in authored derivation
+notes. Dynamically rendered dependency prose invokes the same pass via
+the inline-math-ready event.
+
+Browser regression fixtures verify the generated manuscript, opening
+and closing punctuation, inference-label suffixes, ordinary spaces,
+preserved links and display math, repeated application and actual line
+wrapping. Long SVG formulas remain intrinsically unbreakable; this pass
+does not attempt to redesign MathJax's mathematical line breaking.

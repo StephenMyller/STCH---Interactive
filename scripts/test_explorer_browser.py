@@ -123,6 +123,81 @@ def screenshot(page, directory, label):
 
 
 
+def exercise_inline_math_typography(page, base, mi_page, tag):
+    page.goto(base + "/" + quote(mi_page, safe="/"), wait_until="domcontentloaded")
+    expect(page.locator("html")).to_have_class(re.compile(r"\bbook-math-ready\b"), timeout=60000)
+    actual = page.locator("main.bodycontainer .book-inline-math-unit")
+    assert actual.count() > 0, "No authored inline math groups found"
+    assert actual.evaluate_all("""units => units.some(u=>u.lastChild.nodeType===3&&
+        /^[.,;:!?)]/.test(u.lastChild.data))"""), "No real trailing punctuation grouped"
+    expect(page.locator(".formalderivation .book-inline-math-unit:not(.derivationnote *)")).to_have_count(0)
+    # Real MathJax SVG and the same hook as dynamically generated prose.
+    result = page.evaluate("""async () => {
+        const fixture=document.createElement('div');
+        fixture.style.cssText='position:absolute;left:0;top:0;width:280px;background:inherit';
+        document.querySelector('main.bodycontainer').append(fixture);
+        const cases=[
+            ['Before (','\\\\subseteq','-E) after','(','-E)'],
+            ['Let ','A',', and others','',','],
+            ['Hence ','A=B','. Next','', '.'],
+            ['By ','\\\\forall','-I* we infer','', '-I*'],
+            ['Use CB','\\\\in','-I here','CB','-I'],
+            ['Text “','A','” and more','“','”'],
+            ['ordinary ','A',' separate words','',''],
+            ['(a long parenthesis ','A',' ends here)','',''],
+        ];
+        const rows=[];
+        for(const [left,tex,right,prefix,suffix] of cases){
+            const p=document.createElement('p');
+            const m=await MathJax.tex2svgPromise(tex,{display:false});
+            p.append(left,m,right);fixture.append(p);
+            rows.push({p,m,prefix,suffix,text:p.textContent});
+        }
+        const linked=document.createElement('p'),a=document.createElement('a');
+        a.href='#example';
+        const linkedMath=await MathJax.tex2svgPromise('A',{display:false});
+        a.append(linkedMath);linked.append('(',a,').');fixture.append(linked);
+        const display=document.createElement('p');
+        display.append('(',await MathJax.tex2svgPromise('A',{display:true}),').');
+        fixture.append(display);
+        const dispatch=()=>fixture.dispatchEvent(new CustomEvent('stch:inline-math-ready',{bubbles:true}));
+        dispatch();dispatch();
+        const results=rows.map(({p,m,prefix,suffix,text})=>{
+            const u=m.closest('.book-inline-math-unit');
+            const group=!!(prefix||suffix);
+            return {
+                prefix,suffix,group,found:!!u,
+                preserved:p.textContent===text,
+                original:p.contains(m),
+                single: p.querySelectorAll('.book-inline-math-unit').length===(group?1:0),
+                left:!prefix||u?.firstChild.data===prefix,
+                right:!suffix||u?.lastChild.data===suffix,
+                atomic:!group||(getComputedStyle(u).whiteSpace==='nowrap'&&
+                               getComputedStyle(u).display==='inline-block')
+            };
+        });
+        // Force a width at which the whole group must wrap, and check its
+        // text punctuation still shares the formula's line.
+        const first=rows[0],u=first.m.closest('.book-inline-math-unit');
+        first.p.style.cssText='width:'+Math.ceil(u.getBoundingClientRect().width+4)+'px;line-height:24px;text-align:justify';
+        const range=n=>{const r=document.createRange();r.selectNodeContents(n);return r.getBoundingClientRect();};
+        const ranges=[u.firstChild,u.lastChild].map(range);
+        const math=first.m.getBoundingClientRect();
+        const overlaps=r=>r.top<math.bottom&&r.bottom>math.top;
+        const wrap=ranges.every(overlaps)&&range(first.p.firstChild).bottom<=math.top+2;
+        const linkUnit=a.closest('.book-inline-math-unit');
+        const linkPreserved=linkUnit?.firstChild.data==='('&&
+            linkUnit?.lastChild.data===').'&&a.contains(linkedMath)&&a.getAttribute('href')==='#example';
+        const displayUntouched=!display.querySelector('.book-inline-math-unit');
+        fixture.remove();
+        return {results,wrap,linkPreserved,displayUntouched};
+    }""")
+    for row in result["results"]:
+        assert row["found"] == row["group"] and all(row[k] for k in ("preserved", "original", "single", "left", "right", "atomic")), row
+    assert result["wrap"] and result["linkPreserved"] and result["displayUntouched"], result
+    print(f"PASS {tag}: inline mathematics punctuation, rule labels, wrapping, links and idempotence", flush=True)
+
+
 def check_contents_order(page):
     contents = page.locator("nav.sidetoc .sidetoccontents")
     about = contents.get_by_role("link", name="About", exact=True)
@@ -762,6 +837,7 @@ def main():
                 try:
                     exercise_landing(page, base, manifest["mutual-inclusion"]["page"], args.screenshots, tag)
                     if not args.landing_only:
+                        exercise_inline_math_typography(page, base, manifest["mutual-inclusion"]["page"], tag)
                         if width >= 1360:
                             exercise_context_placement(page, base, tag)
                             exercise_subclass_placement(page, base, tag)

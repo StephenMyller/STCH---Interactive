@@ -378,6 +378,7 @@
           const rendered=await proofLabel(original);
           if(node.isConnected&&node.nodeValue===original)node.replaceWith(rendered);
         }
+        element.dispatchEvent(new CustomEvent('stch:inline-math-ready',{bubbles:true}));
       }).catch(error=>console.warn('Proof Explorer label typesetting:',error));
     }
     function dependencyLink(node, text) {
