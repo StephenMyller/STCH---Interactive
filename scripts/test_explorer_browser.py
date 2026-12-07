@@ -281,10 +281,10 @@ def check_reading_title(page):
     ornament = title.evaluate("""h => {
         const a=getComputedStyle(h,'::before'), b=getComputedStyle(h,'::after');
         return {arc:a.borderTopWidth,side:a.borderLeftWidth,
-            radius:a.borderTopLeftRadius,rule:b.content,
+            radius:a.borderTopLeftRadius,rule:b.borderTopWidth,
             display:getComputedStyle(h).display,align:getComputedStyle(h).textAlign};
     }""")
-    assert ornament == {"arc":"1px","side":"1px","radius":"50%","rule":"none","display":"flex","align":"left"}, ornament
+    assert ornament == {"arc":"1px","side":"1px","radius":"50%","rule":"1px","display":"flex","align":"left"}, ornament
     # The book title and current section now form a single masthead.
     header = title.evaluate("""h => {
         const section=h.parentElement;
@@ -302,7 +302,7 @@ def check_reading_title(page):
     }""")
     assert header and header["titleBorder"]=="0px" and header["sectionBorder"]=="1px", header
     assert header["aligned"] and header["below"] and all(v=="0px" for v in header["earlierBorders"]), header
-    assert header["localSize"] > header["bookSize"] and header["hierarchy"], header
+    assert header["bookSize"] > header["localSize"] and header["hierarchy"], header
 
 
 def exercise_landing(page, base, mi_page, shots, tag):
@@ -451,13 +451,21 @@ def exercise_landing(page, base, mi_page, shots, tag):
     # follows on the next line without a hanging indent or semantic color.
     numbered = page.locator("section.textbody p:has(> .nbg-section-start)")
     assert numbered.count() > 0
-    assert numbered.evaluate_all("""ps=>ps.every(p=>{
+    numbered_metrics = numbered.evaluate_all("""ps=>ps.map(p=>{
         const label=p.querySelector(':scope > .nbg-section-start'),num=label.querySelector('b');
-        const a=p.getBoundingClientRect(),b=label.getBoundingClientRect();
-        return getComputedStyle(label).display==='block' &&
-            Math.abs(a.left-b.left)<2 && Math.abs(a.right-b.right)<2 &&
-            getComputedStyle(num).color===getComputedStyle(p).color;
+        const a=p.getBoundingClientRect(),b=label.getBoundingClientRect(),s=getComputedStyle(p);
+        const minor=/^§[0-9]+(?:[.][0-9]+)+$/.test(num.textContent.trim());
+        return {number:num.textContent,minor,classified:label.classList.contains('nbg-subnumber'),
+            block:getComputedStyle(label).display==='block',
+            left:Math.abs(a.left+parseFloat(s.paddingLeft)+parseFloat(s.borderLeftWidth)-b.left),
+            right:Math.abs(a.right-parseFloat(s.paddingRight)-parseFloat(s.borderRightWidth)-b.right),
+            neutral:getComputedStyle(num).color===s.color,
+            size:parseFloat(getComputedStyle(label).fontSize),
+            lineHeight:parseFloat(getComputedStyle(label).lineHeight),
+            gap:parseFloat(getComputedStyle(label).marginBottom)};
     })""")
+    assert all(m["block"] and m["left"]<2 and m["right"]<2 and m["neutral"] and
+               m["minor"]==m["classified"] for m in numbered_metrics), numbered_metrics
     screenshot(page, shots, tag + "-reading")
     page.goto(base + "/" + href, wait_until="domcontentloaded")
     expect(page.get_by_role("heading", name="About", exact=True).first).to_be_visible()
@@ -471,6 +479,14 @@ def exercise_landing(page, base, mi_page, shots, tag):
     assert [n.strip() for n in numbers] == ["§1","§1.1","§2","§3","§3.1","§4","§5","§5.1","§6","§6.1"], numbers
     expect(essay.locator(".book-about-subnumber")).to_have_count(4)
     expect(essay.locator(".nbg-section-start")).to_have_count(0)
+    about_metrics = headings.evaluate_all("""hs=>hs.map(h=>{
+        const s=getComputedStyle(h);
+        return {minor:!!h.querySelector('.book-about-subnumber'),size:parseFloat(s.fontSize),
+            lineHeight:parseFloat(s.lineHeight),gap:parseFloat(s.marginBottom)};
+    })""")
+    for record in numbered_metrics:
+        reference = next(m for m in about_metrics if m["minor"]==record["minor"])
+        assert all(abs(record[k]-reference[k])<.1 for k in ("size","lineHeight","gap")), (record, reference)
     geometry=essay.evaluate("""e=>{
         const section=e.closest('section.textbody'),title=section.querySelector(':scope > h1');
         const b=e.getBoundingClientRect(),t=title.getBoundingClientRect();
