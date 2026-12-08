@@ -256,6 +256,10 @@ installation. Its package list is in `.github/texlive-preview-packages.txt`;
 the installer is pinned to a commit. Exact native cache hits do not contact
 CTAN. The native compiler operates in a temporary manuscript copy, so failure
 falls back to the known full TeX Live container without partial files.
+If a first-use native probe fails and the full fallback succeeds, cache a
+small failure marker to avoid reinstalling TeX on every later edit.
+The workflow's manual `compiler` choice can explicitly retry native or
+force the verified container; either choice rebuilds the skeleton.
 The preview skeleton cache has a new namespace including the compiler script
 and package list; the rolling reference snapshot is still validated against
 the first HTML pass. Production's existing compiler is unchanged.

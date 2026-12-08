@@ -1,5 +1,3 @@
-# Smaller TeX Live installation for the preview; full container is the fallback.
-# Collections include Lwarp's less obvious indirect package dependencies.
 scheme-small
 collection-latexrecommended
 collection-latexextra

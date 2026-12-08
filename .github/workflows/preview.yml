@@ -10,6 +10,12 @@ on:
       - development
       - 'feature/**'
   workflow_dispatch:
+    inputs:
+      compiler:
+        description: Preview compiler (auto is recommended; explicit choices rebuild)
+        type: choice
+        options: [auto, native, container]
+        default: auto
 
 permissions:
   contents: read
@@ -20,7 +26,7 @@ concurrency:
 
 jobs:
   build-preview:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       actions: read
@@ -119,6 +125,7 @@ jobs:
 
       - name: Restore lightweight textbook HTML from cache
         id: book-cache
+        if: inputs.compiler != 'native' && inputs.compiler != 'container'
         uses: actions/cache/restore@v4
         with:
           key: ${{ steps.skeleton.outputs.key }}
@@ -158,15 +165,26 @@ jobs:
       # previously verified container on a clean manuscript tree.
       - name: Restore native TeX Live environment
         id: native-tex-cache
-        if: steps.book-cache.outputs.cache-hit != 'true'
+        if: steps.book-cache.outputs.cache-hit != 'true' && inputs.compiler != 'container'
         uses: actions/cache/restore@v4
         with:
           path: ~/texlive
           key: stch-native-texlive-2026-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/texlive-preview-packages.txt') }}
 
+      # A failed first-use probe must not make every subsequent prose edit
+      # attempt a long cold installation. A changed package list/compiler
+      # invalidates this marker; manual native dispatch retries it explicitly.
+      - name: Restore previous native TeX probe outcome
+        id: native-probe
+        if: steps.book-cache.outputs.cache-hit != 'true' && steps.native-tex-cache.outputs.cache-hit != 'true' && inputs.compiler != 'container' && inputs.compiler != 'native'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/stch-native-tex-probe
+          key: stch-native-probe-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/texlive-preview-packages.txt', 'scripts/compile_preview_skeleton.sh') }}
+
       - name: Install smaller native TeX Live environment (first use)
         id: native-tex-install
-        if: steps.book-cache.outputs.cache-hit != 'true' && steps.native-tex-cache.outputs.cache-hit != 'true'
+        if: steps.book-cache.outputs.cache-hit != 'true' && steps.native-tex-cache.outputs.cache-hit != 'true' && steps.native-probe.outputs.cache-hit != 'true' && inputs.compiler != 'container'
         continue-on-error: true
         timeout-minutes: 8
         uses: zauguin/install-texlive@fa045554710d6b4e26d4fe1bb398e2f8cf21ce95
@@ -201,11 +219,28 @@ jobs:
           key: stch-native-texlive-2026-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/texlive-preview-packages.txt') }}
 
       - name: Compile with verified full TeX Live container (fallback)
+        id: full-container
         if: steps.book-cache.outputs.cache-hit != 'true' && steps.native-compile.outcome != 'success'
-        uses: xu-cheng/texlive-action@v3
+        uses: xu-cheng/texlive-action@22c04326a5d855880f9d39bb955138bf11c6df80
         with:
           docker_image: ghcr.io/xu-cheng/texlive-alpine@sha256:c06416ebbc69c8e90e07d1f1a6f7a3f9b334e773daa3543ce879ea533317c3a7
           run: STCH_TEX_CONTAINER=1 bash scripts/compile_preview_skeleton.sh
+
+      - name: Record unsuccessful cold native probe after successful fallback
+        id: failed-probe
+        if: steps.full-container.outcome == 'success' && steps.native-tex-cache.outputs.cache-hit != 'true' && steps.native-probe.outputs.cache-hit != 'true' && inputs.compiler != 'container' && (steps.native-tex-install.outcome == 'failure' || steps.native-compile.outcome == 'failure')
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/stch-native-tex-probe"
+          echo 'Native cold probe failed; use verified container until package configuration changes or native is explicitly retried.' > "$RUNNER_TEMP/stch-native-tex-probe/failed.txt"
+          cat "$RUNNER_TEMP/stch-native-tex-probe/failed.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Retain cold probe outcome
+        if: steps.failed-probe.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/stch-native-tex-probe
+          key: stch-native-probe-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/texlive-preview-packages.txt', 'scripts/compile_preview_skeleton.sh') }}
 
       - name: Snapshot converged Lwarp auxiliary files for future warm starts
         if: steps.book-cache.outputs.cache-hit != 'true'
@@ -251,7 +286,7 @@ jobs:
           chmod u+w ./*.html
 
       - name: Save lightweight textbook HTML cache
-        if: steps.book-cache.outputs.cache-hit != 'true'
+        if: steps.book-cache.outputs.cache-hit != 'true' && inputs.compiler != 'native' && inputs.compiler != 'container'
         uses: actions/cache/save@v4
         with:
           key: ${{ steps.skeleton.outputs.key }}

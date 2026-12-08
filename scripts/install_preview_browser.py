@@ -61,7 +61,9 @@ def install_cached_dependencies(packages):
                                "--no-install-recommends", *packages]).returncode == 0
     cache = Path(cache_name)
     cache.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="stch-apt-") as temp:
+    # APT may create a root-owned partial/ directory in its archive area.
+    # This is an ephemeral runner; cleanup failure must not undo success.
+    with tempfile.TemporaryDirectory(prefix="stch-apt-", ignore_cleanup_errors=True) as temp:
         staging = Path(temp)
         staging.chmod(0o755)
         for package in cache.glob("*.deb"):
