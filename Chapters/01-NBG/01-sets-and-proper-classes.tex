@@ -128,23 +128,7 @@ class, since by definition \(\PC(A)\) means
 \(\neg\Set(A)\). Hence \(A\notin B\). Since \(B\)
 was arbitrary, \(A\) cannot belong to any class.
 
-Conversely, suppose that \(A\) does not belong to
-any class. Assume, for a contradiction, that \(A\)
-is a set. By the definition of sethood, there
-must then exist some class \(B\) such that
-\(A\in B\), contradicting our assumption.
-Hence \(A\) is not a set and therefore is a
-proper class.
-
-The two implications establish the biconditional.
-Since \(A\) was arbitrary, universal generalization
-yields the proposition.
-\end{proof}
-
-\begin{formalderivation}[0rem][prop:proper-classes-are-never-members]
-\begin{derivationnote}
-First, we prove the implication.
-\end{derivationnote}
+\begin{formalderivation}
 \begin{prooftree}
     \AxiomC{}
     \RightLabel{\(1\)}
@@ -170,11 +154,17 @@ First, we prove the implication.
         \(\PC(A)\to\forall B(A\notin B)\)
     }
 \end{prooftree}
+\end{formalderivation}
 
-\begin{derivationnote}
-Next, we prove the converse.
-\end{derivationnote}
+Conversely, suppose that \(A\) does not belong to
+any class. Assume, for a contradiction, that \(A\)
+is a set. By the definition of sethood, there
+must then exist some class \(B\) such that
+\(A\in B\), contradicting our assumption.
+Hence \(A\) is not a set and therefore is a
+proper class.
 
+\begin{formalderivation}
 \begin{prooftree}
     \AxiomC{}
     \RightLabel{\(4\)}
@@ -207,11 +197,13 @@ Next, we prove the converse.
         \(\forall B(A\notin B)\to\PC(A)\)
     }
 \end{prooftree}
+\end{formalderivation}
 
-\begin{derivationnote}
-Together, the derivations yield the proposition.
-\end{derivationnote}
+The two implications establish the biconditional.
+Since \(A\) was arbitrary, universal generalization
+yields the proposition.
 
+\begin{formalderivation}
 \begin{prooftree}
     \AxiomC{}
     \noLine
@@ -243,8 +235,8 @@ Together, the derivations yield the proposition.
         \bigr)\)
     }
 \end{prooftree}
-
 \end{formalderivation}
+\end{proof}
 
 \begin{explorerderivation}{prop:proper-classes-are-never-members}
 \begin{prooftree}

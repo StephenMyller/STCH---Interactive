@@ -216,6 +216,7 @@ def exercise_inline_math_typography(page, base, mi_page, tag):
 
 def exercise_standalone_launchers(page, base, mi_page, tag):
     cases = {
+        "Sets-Proper-Classes.html": ["prop:proper-classes-are-never-members"],
         mi_page: ["rule:mutual-inclusion"],
         "Class-Builder-Notation.html": [
             "prop:class-builder-restricted-membership-specification",
@@ -257,7 +258,7 @@ def exercise_standalone_launchers(page, base, mi_page, tag):
             }""")
             assert positions["right"] <= 2 and positions["top"] <= 2 and positions["flex"] == "flex" and positions["links"] == 1, (label, positions)
         expect(page.locator(".gentzen-symbol-fallback .gentzen-microscope-link")).to_have_count(0)
-    print(f"PASS {tag}: all eight standalone Explorer launchers share statement header placement", flush=True)
+    print(f"PASS {tag}: all nine standalone Explorer launchers share statement header placement", flush=True)
 
 
 def check_contents_order(page):
@@ -607,6 +608,43 @@ def exercise_context_placement(page, base, tag):
     a, b = card.bounding_box(), theorem.bounding_box()
     assert a and b and abs(a["y"]+a["height"]/2-b["y"]-b["height"]/2) <= 4, (a,b)
     print(f"PASS {tag}: theorem-top delimiter, author vertical offset, centered override", flush=True)
+    card.get_by_role("button", name="Close", exact=True).click()
+    label = "prop:proper-classes-are-never-members"
+    statement = page.locator('[id="'+label+'"]').locator("xpath=ancestor::div[contains(@class,'amsthmbody')][1]")
+    marker = statement.locator(":scope > ul.list > li > p:first-child > .listmarker")
+    microscope = marker.locator("a.gentzen-microscope-link")
+    expect(microscope).to_have_count(1)
+    expect(marker.locator("button.gentzen-derivation-toggle")).to_have_count(0)
+    assert "proof-explorer=prop%3Aproper-classes-are-never-members" in microscope.get_attribute("href"), microscope.get_attribute("href")
+    prose = statement.locator("xpath=following-sibling::div[contains(@class,'amsthmproof')][1]")
+    controls = []
+    cards = []
+    for passage in ("First, suppose that", "Conversely, suppose that", "The two implications establish"):
+        host = prose.locator("p").filter(has_text=passage)
+        expect(host).to_have_count(1)
+        control = host.locator(":scope > .gentzen-derivation-prose-controls > button.gentzen-derivation-toggle")
+        expect(control).to_have_count(1)
+        expect(control).to_have_attribute("aria-expanded", "false")
+        partial = page.locator('[id="'+control.get_attribute("aria-controls")+'"]')
+        expect(partial).to_be_hidden()
+        expect(partial.locator(".formalderivation .derivationnote")).to_have_count(0)
+        expect(partial.locator(".formalderivation")).to_have_attribute("data-pe-context-id", label)
+        controls.append(control)
+        cards.append(partial)
+    assert len({c.get_attribute("id") for c in cards}) == 3
+    for i, control in enumerate(controls):
+        control.click()
+        expect(cards[i]).to_be_visible()
+        for other in controls[i+1:]:
+            expect(other).to_have_attribute("aria-expanded", "false")
+    controls[1].click()
+    expect(cards[1]).to_be_hidden()
+    expect(cards[0]).to_be_visible()
+    expect(cards[2]).to_be_visible()
+    for i in (0, 2):
+        controls[i].click()
+        expect(cards[i]).to_be_hidden()
+    print(f"PASS {tag}: proper-class proof has three independent paragraph controls and a statement microscope", flush=True)
 
 
 def exercise_subclass_placement(page, base, tag):
