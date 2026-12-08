@@ -6,6 +6,7 @@ name: Build textbook preview
 on:
   push:
     branches:
+      - development
       - 'feature/**'
   workflow_dispatch:
 
@@ -834,7 +835,8 @@ jobs:
     if: >-
       ${{ !cancelled() &&
           github.repository == 'StephenMyller/STCH---Interactive' &&
-          github.ref == 'refs/heads/feature/explorer-commentary' &&
+          (github.ref == 'refs/heads/development' || github.ref == 'refs/heads/feature/explorer-commentary') &&
+          github.ref_name == github.event.repository.default_branch &&
           needs.build-preview.result == 'success' &&
           ((needs.build-preview.outputs.browser_mode == 'none' && needs.browser-regression.result == 'skipped') ||
            (needs.build-preview.outputs.browser_mode != 'none' && needs.browser-regression.result == 'success')) }}

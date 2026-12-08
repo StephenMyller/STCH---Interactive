@@ -25,10 +25,18 @@ token has read-only contents permission.
    https://stephenmyller.github.io/STCH-Preview/.
 
 No credential is passed into the manuscript compilation job. The host job
-runs only after that job succeeds, and only for the specified feature branch.
-Until the secret exists, it reports that online hosting is disabled and the
-downloadable artifact remains available. The branch restriction must be
-deliberately updated for future development branches.
+runs only after all required checks succeed, and only for the repository's
+named default development branch. During the branch rename, the old name
+`feature/explorer-commentary` is also accepted if it is still the default.
+Other feature branches may build downloadable artifacts but cannot overwrite
+the online preview. Until the secret exists, online hosting is disabled and
+the downloadable artifact remains available.
+
+The source repository's `development` branch is the default branch for
+Overleaf synchronization and ongoing work. `main` remains the publication
+branch; merge validated development revisions into `main` deliberately.
+Do not confuse the source repository's `main` with the preview hosting
+repository's independent `main` branch.
 
 The mirrored website is public, even though its HTML carries a noindex
 directive. Each page has a discreet Development preview label. The source
