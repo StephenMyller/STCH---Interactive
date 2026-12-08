@@ -177,6 +177,14 @@ arguments control the initial vertical alignment:
 - visual: align the derivation's visible math with the contextual anchor
   as before.
 
+For a partial proof placed immediately after its corresponding paragraph
+inside a prose proof, use `\begin{formalderivation}[0rem][sidebar-only]`.
+Each excerpt receives an independent contextual symbol; it has no
+individual Explorer launcher. Supply the complete connected proof in the
+usual `explorerderivation` with the result's label as its ID. Its microscope
+then appears in the statement heading. The reserved value `sidebar-only`
+is not an Explorer proof ID.
+
 The last optional argument is a signed CSS length, e.g. 1rem or -12px.
 Positive values move the panel down. The collision solver and workspace
 bounds still apply; manual placement takes precedence after opening.

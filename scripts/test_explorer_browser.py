@@ -628,6 +628,7 @@ def exercise_context_placement(page, base, tag):
         partial = page.locator('[id="'+control.get_attribute("aria-controls")+'"]')
         expect(partial).to_be_hidden()
         expect(partial.locator(".formalderivation .derivationnote")).to_have_count(0)
+        expect(partial.locator(".proof-explorer-launch")).to_have_count(0)
         expect(partial.locator(".formalderivation")).to_have_attribute("data-pe-context-id", label)
         controls.append(control)
         cards.append(partial)

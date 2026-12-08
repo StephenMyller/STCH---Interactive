@@ -245,6 +245,14 @@
     if (numbered) {
       // Preserve the existing sidebar-based entry route unchanged.
       selected = proofs[ordinal - 1];
+      // Paragraph-level excerpts are not complete Explorer proofs. Old
+      // ordinal links to these cards resolve to the complete result instead.
+      if (selected?.style.getPropertyValue('--explorer-id').trim() === 'sidebar-only') {
+        const id = selected.dataset.peContextId;
+        const matches = [...document.querySelectorAll('.explorerderivation')]
+          .filter(proof => id && proof.style.getPropertyValue('--explorer-id').trim() === id);
+        selected = matches.length === 1 ? matches[0] : undefined;
+      }
     } else {
       // A standalone explorerderivation is addressed by its stable LaTeX ID.
       const matches = [...document.querySelectorAll('.explorerderivation')]
@@ -556,6 +564,9 @@
     // Each card has its own launcher; its ordinal remains the authored
     // DOM order, independent of the current vertical placement.
     proofs.forEach((proof,index)=>{
+      // Sidebar-only excerpts are opened from prose; the complete proof
+      // has its independent microscope in the statement heading.
+      if (proof.style.getPropertyValue('--explorer-id').trim() === 'sidebar-only') return;
       const card=proof.closest('.gentzen-panel-card');
       const header=card?.querySelector('.gentzen-panel-header');
       const close=header?.querySelector('.gentzen-close');
