@@ -678,6 +678,7 @@ jobs:
           done
           cp -r assets site/
           touch site/.nojekyll
+          python3 scripts/route_appendix.py site
 
       # ==========================================================
       # STEP 7 — CONFIGURE GITHUB PAGES

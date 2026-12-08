@@ -424,7 +424,7 @@ def exercise_landing(page, base, mi_page, shots, tag):
         assert center_error() <= 4, center_error()
     page.evaluate("window.scrollTo(0, 0)")
     # The mathematical outline is open; the appendix is deliberately closed.
-    for target, state in [("Foundations-NBG.html", "true"), ("Arithmetic.html", "true"), ("Technical-Appendix.html", "false")]:
+    for target, state in [("Foundations-NBG.html", "true"), ("Arithmetic.html", "true"), ("The-Language-NBG.html", "false")]:
         row = page.locator(f'nav.sidetoc a.tocsection[href^="{target}"]').locator("xpath=..")
         expect(row.locator(".gentzen-toc-toggle")).to_have_attribute("aria-expanded", state)
 
@@ -440,7 +440,7 @@ def exercise_landing(page, base, mi_page, shots, tag):
     expect(page.locator(".book-pagination").get_by_role("link", name="Next section", exact=True)).to_have_count(0)
     assert urlparse(begin.get_attribute("href")).path.endswith("/Foundations-NBG.html")
     expect(page.locator(".book-landing-prerequisites")).to_have_count(0)
-    expect(page.locator(".book-landing-overview").get_by_role("link", name="Technical Appendix")).to_have_attribute("href", re.compile(r"Technical-Appendix\.html"))
+    expect(page.locator(".book-landing-overview").get_by_role("link", name="Technical Appendix")).to_have_attribute("href", re.compile(r"The-Language-NBG\.html"))
     check_contents_order(page)
     about = page.locator("nav.sidetoc").get_by_role("link", name="About", exact=True)
     href = about.get_attribute("href")
@@ -479,6 +479,25 @@ def exercise_landing(page, base, mi_page, shots, tag):
     })""")
     assert all(m["inline"] and m["sameLine"] and m["neutral"] and
                m["minor"]==m["classified"] for m in numbered_metrics), numbered_metrics
+    # The manuscript's formerly underlined Appendix A link uses the
+    # same theme-aware style as ordinary prose references.
+    appendix_ref = page.locator("section.textbody p").get_by_role("link", name=re.compile(r"Appendix\s*A")).first
+    expect(appendix_ref).to_be_visible()
+    link_style = appendix_ref.evaluate("""a=>{
+        const root=document.documentElement,old=root.getAttribute('data-book-theme');
+        try {
+            return ['light','dark'].map(theme=>{
+                root.setAttribute('data-book-theme',theme);
+                const s=getComputedStyle(a),p=a.closest('p'),wrap=a.closest('.underline');
+                return {color:s.color,ink:getComputedStyle(p).color,
+                    underline:s.textDecorationLine,wrapper:wrap?getComputedStyle(wrap).textDecorationLine:'none'};
+            });
+        } finally {
+            if(old===null)root.removeAttribute('data-book-theme');
+            else root.setAttribute('data-book-theme',old);
+        }
+    }""")
+    assert all(s["color"]!=s["ink"] and s["underline"]=="none" and s["wrapper"]=="none" for s in link_style), link_style
     screenshot(page, shots, tag + "-reading")
     page.goto(base + "/" + href, wait_until="domcontentloaded")
     expect(page.get_by_role("heading", name="About", exact=True).first).to_be_visible()
@@ -527,8 +546,21 @@ def exercise_landing(page, base, mi_page, shots, tag):
     check_contents_order(page)
     expect(page.locator("nav.sidetoc").get_by_role("link", name="About", exact=True)).to_have_attribute("aria-current", "page")
     screenshot(page, shots, tag + "-about")
-    page.goto(base + "/Technical-Appendix.html", wait_until="domcontentloaded")
+    appendix = page.locator("nav.sidetoc a[data-book-appendix-root]")
+    expect(appendix).to_have_count(1)
+    expect(appendix).to_have_attribute("href", re.compile(r"The-Language-NBG\.html"))
+    appendix.click()
+    expect(page).to_have_url(re.compile(r"/The-Language-NBG\.html(?:#.*)?$"))
     check_reading_title(page)
+    expect(page.locator("section.textbody > h5:first-of-type")).to_contain_text("The Language of NBG")
+    previous = page.locator(".book-pagination").get_by_role("link", name="Previous section", exact=True)
+    expect(previous).not_to_have_attribute("href", re.compile(r"Technical-Appendix\.html"))
+    previous.click()
+    expect(page).not_to_have_url(re.compile(r"/Technical-Appendix\.html"))
+    page.locator(".book-pagination").get_by_role("link", name="Next section", exact=True).click()
+    expect(page).to_have_url(re.compile(r"/The-Language-NBG\.html(?:#.*)?$"))
+    page.goto(base + "/Technical-Appendix.html#sec:technical-appendix", wait_until="domcontentloaded")
+    expect(page).to_have_url(re.compile(r"/The-Language-NBG\.html(?:#.*)?$"), timeout=15000)
     print(f"PASS {tag}: shared title design and homepage-only byline", flush=True)
     print(f"PASS {tag}: homepage, separate About page, centered panel and guided launcher", flush=True)
 
