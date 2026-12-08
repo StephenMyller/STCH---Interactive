@@ -1,5 +1,6 @@
 # Build an isolated textbook preview; optionally mirror it to a separate hosting repository.
-# The build steps are copied from publish.yml; keep the two in sync.
+# Preview and production share the direct-proof assembly and correctness gates.
+# Preview additionally tries a cached native TeX environment before the full container.
 # Deliberately use a different concurrency group and read-only permissions.
 name: Build textbook preview
 
@@ -90,7 +91,8 @@ jobs:
           Path('direct-proof-source.json').write_text(
               json.dumps(direct,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
 
-          # IDENTICAL hashing algorithm and cache namespace to the working publisher.
+          # Native and container outputs are independently validated in preview.
+          # Include compiler configuration in the preview skeleton fingerprint.
           extensions = {'.tex', '.sty', '.cls', '.cfg', '.def', '.bib', '.bst',
                         '.png', '.jpg', '.jpeg', '.svg', '.pdf', '.eps'}
           tracked = [p for p in Path('.').rglob('*') if p.is_file()
@@ -99,13 +101,16 @@ jobs:
                                           'staging-proofs','site','staging','main-images',
                                           'lateximages','__pycache__') for part in p.parts)
                      and not p.name.startswith('main_html.')]
-          digest = hashlib.sha256(b'STCH-STAGING-SKELETON-v1\0')
+          tracked.extend(Path(name) for name in (
+              'scripts/compile_preview_skeleton.sh',
+              '.github/texlive-preview-packages.txt'))
+          digest = hashlib.sha256(b'STCH-PREVIEW-SKELETON-v2\0')
           for file in sorted(tracked):
               path = file.as_posix().encode()
               data = file.read_bytes()
               digest.update(len(path).to_bytes(4, 'big')+path)
               digest.update(len(data).to_bytes(8, 'big')+data)
-          key = 'stch-book-skeleton-v1-' + digest.hexdigest()
+          key = 'stch-book-skeleton-v2-' + digest.hexdigest()
           with open(__import__('os').environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               print('key='+key, file=out)
           print(f'DIRECT SOURCE: discovered {len(expected)} proofs ({omitted_bytes:,} removed bytes)')
@@ -147,145 +152,60 @@ jobs:
             echo 'SKELETON CACHE MISS: compiling the textbook with Explorer bodies omitted'
           fi
 
-      - name: Compile lightweight textbook (warm Lwarp references with safe fallback)
+      # Cache a real, smaller native TeX installation, not a multi-gigabyte
+      # Docker image tarball. On an exact cache hit no remote TeX package
+      # resolver or installer is run. Native failures fall back to the
+      # previously verified container on a clean manuscript tree.
+      - name: Restore native TeX Live environment
+        id: native-tex-cache
         if: steps.book-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/texlive
+          key: stch-native-texlive-2026-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/texlive-preview-packages.txt') }}
+
+      - name: Install smaller native TeX Live environment (first use)
+        id: native-tex-install
+        if: steps.book-cache.outputs.cache-hit != 'true' && steps.native-tex-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 8
+        uses: zauguin/install-texlive@fa045554710d6b4e26d4fe1bb398e2f8cf21ce95
+        with:
+          texlive_version: 2026
+          package_file: .github/texlive-preview-packages.txt
+          cache: false
+
+      - name: Compile lightweight textbook with cached native TeX
+        id: native-compile
+        if: steps.book-cache.outputs.cache-hit != 'true' && (steps.native-tex-cache.outputs.cache-hit == 'true' || steps.native-tex-install.outcome == 'success')
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          export PATH="$HOME/texlive/bin/x86_64-linux:$PATH"
+          test -x "$HOME/texlive/bin/x86_64-linux/pdflatex"
+          work="$(mktemp -d "$RUNNER_TEMP/stch-native-XXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          # Never leave half-generated HTML or auxiliaries in the real tree.
+          rsync -a --exclude=.git ./ "$work/"
+          (cd "$work" && STCH_TEX_CONTAINER=0 bash scripts/compile_preview_skeleton.sh)
+          test -s "$work/index.html"
+          rsync -a "$work/" ./
+          echo 'Native TeX build succeeded.'
+
+      - name: Save successfully exercised native TeX Live environment
+        if: steps.native-compile.outcome == 'success' && steps.native-tex-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/texlive
+          key: stch-native-texlive-2026-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/texlive-preview-packages.txt') }}
+
+      - name: Compile with verified full TeX Live container (fallback)
+        if: steps.book-cache.outputs.cache-hit != 'true' && steps.native-compile.outcome != 'success'
         uses: xu-cheng/texlive-action@v3
         with:
-          os: alpine
-          run: |
-            set -eo pipefail
-            timing_start=$SECONDS
-            timing_previous=$SECONDS
-            mark() {
-              echo "TIMING $1: $((SECONDS - timing_previous))s (shell total: $((SECONDS - timing_start))s)"
-              timing_previous=$SECONDS
-            }
-            echo 'TIMING: starting commands inside the TeX Live container'
-
-            apk add --no-cache poppler-utils ghostscript
-            mark 'apk package installation'
-            # This preflight must run before restoring old auxiliaries, as in
-            # the successful three-way warm-start comparison experiment.
-            pdflatex -interaction=nonstopmode -halt-on-error main.tex > skeleton-pdf.log 2>&1 || { tail -100 skeleton-pdf.log; exit 1; }
-            mark 'pdflatex'
-
-            warm_archive='.stch-warm-aux-cache/state.tar.gz'
-            warm_used=false
-            if [ -s "$warm_archive" ] && tar -tzf "$warm_archive" > /dev/null 2>&1; then
-              echo 'WARM AUX: previous reference snapshot found; restoring after pdflatex.'
-              # The archive was created by this workflow from generated files.
-              # Extracting into the working tree reproduces the tested warm start.
-              tar -xzf "$warm_archive" -C .
-              warm_used=true
-              mark 'Restore previous references'
-            else
-              echo 'WARM AUX: no usable previous reference snapshot; use normal two-pass build.'
-            fi
-
-            lwarpmk html1 > skeleton-first.log 2>&1 || { tail -100 skeleton-first.log; exit 1; }
-            mark 'Lwarp html1 first pass'
-
-            needs_second=true
-            if [ "$warm_used" = true ]; then
-              # Conservative check: after one HTML pass, verify that all
-              # cached reference auxiliaries agree with the prior converged
-              # state. If any changed, a second pass is required.
-              if python3 - <<'PYREF'
-            from pathlib import Path
-            import sys, tarfile
-
-            archive = Path('.stch-warm-aux-cache/state.tar.gz')
-            suffixes = {'.aux', '.toc', '.lof', '.lot', '.out', '.bbl', '.blg',
-                        '.idx', '.ind', '.ilg', '.glo', '.gls', '.acn', '.acr',
-                        '.alg', '.lol', '.nav', '.snm', '.sidetoc', '.bcf'}
-            # Match the snapshot creator's exclusions. Git pack .idx files
-            # are not TeX indices, and full-history checkout creates them.
-            excluded = {'.git', '.github', '.stch-warm-aux-cache', 'site',
-                        'staging', 'staging-proofs', 'proof-isolate',
-                        'proof-package', '__pycache__'}
-            def is_auxiliary(p):
-                return (not any(part in excluded for part in p.parts)
-                        and (p.suffix.lower() in suffixes
-                             or p.name.endswith('.run.xml')))
-
-            expected = {}
-            with tarfile.open(archive, 'r:gz') as tar:
-                for member in tar.getmembers():
-                    if member.isfile() and is_auxiliary(Path(member.name)):
-                        data = tar.extractfile(member)
-                        if data is not None:
-                            expected[Path(member.name).as_posix().removeprefix('./')] = data.read()
-            if not any(name.endswith('_html.aux') for name in expected):
-                print('WARM AUX CHECK: missing baseline HTML .aux; second pass required.')
-                sys.exit(1)
-
-            changed = []
-            for name, old_bytes in sorted(expected.items()):
-                p = Path(name)
-                if not p.is_file() or p.read_bytes() != old_bytes:
-                    changed.append(name)
-            # Also catch newly created auxiliary files (e.g. new sections).
-            for p in Path('.').rglob('*'):
-                if not p.is_file() or '.stch-warm-aux-cache' in p.parts:
-                    continue
-                if is_auxiliary(p) and p.as_posix() not in expected:
-                    changed.append(p.as_posix())
-            if changed:
-                print('WARM AUX CHECK: auxiliary files changed after first pass:')
-                for name in sorted(set(changed))[:20]:
-                    print('  ', name)
-                sys.exit(1)
-            print('WARM AUX CHECK: cached reference auxiliaries stable after first pass.')
-            PYREF
-              then
-                needs_second=false
-              else
-                echo 'WARM AUX: reference state changed; taking the normal second pass.'
-              fi
-            fi
-
-            if [ "$needs_second" = false ]; then
-              # Lwarp's own limages check is an additional correctness gate.
-              # A failed check is not ignored: retry via the normal second pass.
-              if lwarpmk limages > skeleton-images.log 2>&1; then
-                mark 'Lwarp limages (warm single-pass)'
-              else
-                echo 'WARM AUX: limages requested another pass (or failed); retrying once via normal two-pass sequence.'
-                tail -45 skeleton-images.log || true
-                needs_second=true
-              fi
-            fi
-
-            if [ "$needs_second" = true ]; then
-              lwarpmk html1 > skeleton-second.log 2>&1 || { tail -100 skeleton-second.log; exit 1; }
-              mark 'Lwarp html1 second pass'
-              lwarpmk limages > skeleton-images.log 2>&1 || { tail -100 skeleton-images.log; exit 1; }
-              mark 'Lwarp limages (two-pass)'
-              echo 'LWARP PATH: two HTML passes (cold start or conservative fallback)'
-            else
-              echo 'LWARP PATH: one HTML pass (warm references verified)'
-            fi
-
-            for attempt in $(seq 1 60); do
-              ready=true
-              for svg in main-images/*.svg; do
-                if [ ! -s "$svg" ] || ! grep -q '</svg>' "$svg"; then ready=false; break; fi
-              done
-              [ "$ready" = true ] && break
-              sleep 1
-            done
-            mark 'SVG readiness wait'
-            for svg in main-images/*.svg; do
-              if [ ! -s "$svg" ] || ! grep -q '</svg>' "$svg"; then
-                echo "Incomplete SVG: $svg"; exit 1
-              fi
-            done
-            mark 'SVG integrity check'
-            lwarpmk html > skeleton-final.log 2>&1 || { tail -100 skeleton-final.log; exit 1; }
-            mark 'Lwarp final html'
-            test -s index.html || { echo 'Missing skeleton index.html'; exit 1; }
-            mark 'Final index.html check'
-            echo "TIMING SHELL TOTAL: $((SECONDS - timing_start))s"
+          docker_image: ghcr.io/xu-cheng/texlive-alpine@sha256:c06416ebbc69c8e90e07d1f1a6f7a3f9b334e773daa3543ce879ea533317c3a7
+          run: STCH_TEX_CONTAINER=1 bash scripts/compile_preview_skeleton.sh
 
       - name: Snapshot converged Lwarp auxiliary files for future warm starts
         if: steps.book-cache.outputs.cache-hit != 'true'
@@ -804,11 +724,37 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Identify browser package cache
+        id: browser-package-key
+        shell: bash
+        run: |
+          prefix="stch-browser-debs-v1-${RUNNER_OS}-${RUNNER_ARCH}-${{ matrix.browser }}-${{ hashFiles('scripts/install_preview_browser.py') }}-"
+          echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+          echo "key=${prefix}${ImageOS:-ubuntu24}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore downloaded browser system packages
+        id: browser-packages
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/stch-browser-debs
+          key: ${{ steps.browser-package-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.browser-package-key.outputs.prefix }}
+
       - name: Install pinned browser test runner
+        env:
+          STCH_BROWSER_DEB_CACHE: ${{ runner.temp }}/stch-browser-debs
         run: |
           python -m pip install playwright==1.57.0
           python scripts/install_preview_browser.py --self-test
           python scripts/install_preview_browser.py "${{ matrix.browser }}"
+
+      - name: Save browser system packages
+        if: steps.browser-packages.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/stch-browser-debs
+          key: ${{ steps.browser-package-key.outputs.key }}
       - name: Test generated textbook in real browser
         run: |
           python scripts/test_explorer_browser.py --site site \

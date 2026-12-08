@@ -246,3 +246,32 @@ proofs, verifies return anchors and alignment, and rejects stray
 standalone launcher rows on those pages. Sidebar-linked proofs continue
 to use their existing sidebar launcher; homepage launchers retain their
 dedicated heading placement.
+
+### Reducing setup and prose-edit costs
+
+Preview keeps the exact reference-stability check, image-integrity check,
+proof-placement checks, and the same browser and Node test assertions.
+A cache miss first tries a smaller, separately cached native TeX Live 2026
+installation. Its package list is in `.github/texlive-preview-packages.txt`;
+the installer is pinned to a commit. Exact native cache hits do not contact
+CTAN. The native compiler operates in a temporary manuscript copy, so failure
+falls back to the known full TeX Live container without partial files.
+The preview skeleton cache has a new namespace including the compiler script
+and package list; the rolling reference snapshot is still validated against
+the first HTML pass. Production's existing compiler is unchanged.
+
+Browser jobs retain the pinned Playwright release and exact system dependency
+list. Cache only downloaded APT archives (not installed system libraries),
+keyed by browser, OS, runner image and installer script; reuse compatible
+archives across runner-image versions. APT still resolves and installs the
+packages normally. The standard Playwright dependency installer remains the
+fallback. The browser binary itself was fast to download and is not cached.
+
+Ordinary prose outside proof/result environments may contain unchanged inline
+math and simple cross-references without triggering the browser corpus.
+The inline formulas and structure must be unchanged; Node expansion checks
+still run for these reference-aware edits. Reader-facing dependency help
+string changes also run Node checks without browsers. Unknown changes,
+changes inside proof environments, modified math, labels, or structural
+commands retain the existing conservative test modes. A manual preview
+dispatch or rerun still exercises the entire suite.

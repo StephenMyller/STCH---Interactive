@@ -74,6 +74,62 @@ function plainProseOnly(before, after) {
     before !== after && proseProjection(before) === proseProjection(after);
 }
 
+// An ordinary paragraph may contain unchanged inline mathematics, escaped
+// punctuation and simple cross-references. Preserve the exact inline formulas
+// and every structural command. Never classify edits inside proof/result
+// environments or display mathematics as prose-only.
+function proseWithReferencesProjection(source) {
+  const blocks = source.replace(/\r\n/g, '\n').split(/(\n[ \t]*\n)/);
+  const stack = [];
+  let display = false, invalid = false;
+  const output = [];
+  for (const block of blocks) {
+    const formulas = [];
+    let prose = block.replace(/\\\([\s\S]*?\\\)|(?<!\\)\$(?!\$)(?:\\.|[^\\$\n])*\$/g,
+      formula => { formulas.push(formula); return ' MATH '; });
+    // Simple references and explicit escapes only; unknown macros, braces,
+    // comments, labels, environment boundaries and displays remain literal.
+    prose = prose.replace(/\\(?:ref|pageref|autoref)\*?\{[A-Za-z0-9_:.\-]+\}/g, ' ')
+      .replace(/\\[#%&_{}$]/g, ' ').replace(/~/g, ' ');
+    const ordinary = prose.trim() && !/[\\{}$%&#_^]/.test(prose) && /[\p{L}]/u.test(prose);
+    output.push(!invalid && !display && stack.length === 0 && ordinary
+      ? '<prose-with-references>' + JSON.stringify(formulas) : block);
+    const tokens = block.matchAll(/\\(begin|end)\{([^{}]+)\}|\\(\[|\])|\$\$/g);
+    for (const m of tokens) {
+      if (m[1] === 'begin') stack.push(m[2]);
+      else if (m[1] === 'end') {
+        if (stack.pop() !== m[2]) invalid = true;
+      } else if (m[3] === '[') {
+        if (display) invalid = true;
+        display = true;
+      } else if (m[3] === ']') {
+        if (!display) invalid = true;
+        display = false;
+      } else display = !display;
+    }
+  }
+  return !invalid && !display && !stack.length ? output.join('') : source;
+}
+
+function proseReferencesOnly(before, after) {
+  return typeof before === 'string' && typeof after === 'string' &&
+    before !== after && proseWithReferencesProjection(before) === proseWithReferencesProjection(after);
+}
+
+// Copy edits in the dependency help are not changes to the dependency
+// algorithm. Match only a concatenation of single-quoted string literals in
+// this exact assignment (plus the empty-state sentence). Everything else is
+// compared literally. A change to control flow never matches.
+function dependencyHelpOnly(before, after) {
+  if (typeof before !== 'string' || typeof after !== 'string' || before === after) return false;
+  const quoted = "'(?:[^'\\\\\\r\\n]|\\\\.)*'";
+  const help = new RegExp("(^[ \\t]*explanation\\.textContent = )"+quoted+
+    "(?:\\s*\\+\\s*"+quoted+")*;", "gm");
+  const empty = new RegExp("(^[ \\t]*empty\\.textContent = )"+quoted+";", "gm");
+  const mask = s => s.replace(help, "$1<reader-help>;").replace(empty, "$1<empty-help>;");
+  return mask(before) === mask(after);
+}
+
 function classify(changes) {
   let mode = 'none', node = false;
   const reasons = [];
@@ -90,6 +146,9 @@ function classify(changes) {
       next = 'full'; needsNode = false; reason = 'interactive proof and panel layout';
     } else if (path === 'scripts/test_explorer_browser.py' && status === 'M' && layoutTestOnly(before, after)) {
       next = 'layout'; needsNode = false; reason = 'existing layout test helper changes';
+    } else if (path === 'scripts/gentzen-src/10-explorer-expansion-interface.part.js' &&
+        status === 'M' && dependencyHelpOnly(before, after)) {
+      next = 'none'; needsNode = true; reason = 'dependency help copy only';
     } else if (path === 'landing.tex' || path === 'about.tex') {
       if (status === 'M' && plainProseOnly(before, after)) {
         next = 'none'; needsNode = false; reason = 'isolated plain prose';
@@ -99,6 +158,8 @@ function classify(changes) {
     } else if (/^Chapters\/.+\.tex$/.test(path) && status === 'M') {
       if (plainProseOnly(before, after)) {
         next = 'none'; needsNode = false; reason = 'isolated plain prose';
+      } else if (proseReferencesOnly(before, after)) {
+        next = 'none'; needsNode = true; reason = 'prose or cross-reference edit; unchanged mathematical and structural content';
       } else {
         next = 'proofs'; needsNode = true; reason = 'mathematical or structural source';
       }
@@ -146,6 +207,20 @@ function selfTest() {
   expect([change('scripts/test_explorer_browser.py',oldLayout,oldLayout.replace('def exercise_guide(page):\n    assert True','def exercise_guide(page):\n    assert False'))], 'full', true);
   expect([change('scripts/test_explorer_browser.py',oldLayout,oldLayout.replace('check_reading_title(page)','check_reading_title(page, extra)'))], 'full', true);
   expect([change('scripts/test_explorer_browser.py',oldLayout,'import sys\n'+newLayout)], 'full', true);
+  const beforeRef = 'When using \\(A\\), mark D\\# in the display. See Metatheorem~\\ref{meta:obsolete}.';
+  const afterRef = 'When using \\(A\\), mark D\\# in the display.';
+  expect([change('Chapters/a.tex',beforeRef,afterRef)], 'none', true);
+  expect([change('Chapters/a.tex',beforeRef,afterRef.replace('\\(A\\)','\\(B\\)'))], 'proofs', true);
+  expect([change('Chapters/a.tex','\\begin{proof}\n'+beforeRef+'\n\\end{proof}','\\begin{proof}\n'+afterRef+'\n\\end{proof}')], 'proofs', true);
+  expect([change('Chapters/a.tex',beforeRef,afterRef+'\\label{new}')], 'proofs', true);
+  expect([change('Chapters/a.tex','Text \\(a=b\\).','Text \\(a=c\\).')], 'proofs', true);
+  expect([change('Chapters/a.tex','Text \\(a=b\\).','Other text \\(a=b\\).')], 'none', true);
+  const helpPath = 'scripts/gentzen-src/10-explorer-expansion-interface.part.js';
+  const oldHelp = "    explanation.textContent = 'Old ' +\n      'help.';\n    empty.textContent = 'None.';\n    help.append(toggle,explanation);";
+  const newHelp = "    explanation.textContent = 'New help.';\n    empty.textContent = 'Nothing.';\n    help.append(toggle,explanation);";
+  expect([change(helpPath,oldHelp,newHelp)], 'none', true);
+  expect([change(helpPath,oldHelp,newHelp.replace('help.append','other.append'))], 'full', true);
+  expect([change(helpPath,oldHelp,newHelp.replace("'New help.'","someFunction()"))], 'full', true);
   expect([change('unknown.txt')], 'full', true);
   console.log('PASS regression-plan classification fixtures');
 }
@@ -185,7 +260,8 @@ function plan() {
     const [status,path] = fields.slice(i,i+2);
     if (!/^[AMD]$/.test(status) || !path) return full('unsupported change status');
     let before, after;
-    if (status === 'M' && (path === 'about.tex' || path === 'landing.tex' || path === 'scripts/test_explorer_browser.py' || /^Chapters\/.+\.tex$/.test(path))) {
+    if (status === 'M' && (path === 'about.tex' || path === 'landing.tex' || path === 'scripts/test_explorer_browser.py' ||
+        path === 'scripts/gentzen-src/10-explorer-expansion-interface.part.js' || /^Chapters\/.+\.tex$/.test(path))) {
       before = git('show',base+':'+path);
       after = git('show',head+':'+path);
     }

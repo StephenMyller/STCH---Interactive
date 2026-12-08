@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Install the exact pinned Playwright dependencies, avoiding redundant APT refreshes."""
 import argparse
+import os
+from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 PIN = "1.57.0"
@@ -44,6 +48,41 @@ def self_test():
     print("PASS pinned browser dependency parser fixtures", flush=True)
 
 
+def install_cached_dependencies(packages):
+    """Reuse exact APT archives, not installed system libraries.
+
+    APT still selects versions from signed indexes and resolves dependencies.
+    Keep a separate copy before installation, since APT cleanup hooks may
+    remove archives. An incomplete cache is just a normal cache miss.
+    """
+    cache_name = os.environ.get("STCH_BROWSER_DEB_CACHE")
+    if not cache_name:
+        return subprocess.run(["sudo", "-n", "apt-get", "install", "-y",
+                               "--no-install-recommends", *packages]).returncode == 0
+    cache = Path(cache_name)
+    cache.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="stch-apt-") as temp:
+        staging = Path(temp)
+        staging.chmod(0o755)
+        for package in cache.glob("*.deb"):
+            if package.is_file() and not package.is_symlink():
+                shutil.copyfile(package, staging / package.name)
+        print(f"BROWSER SETUP: restored {len(list(staging.glob('*.deb')))} cached APT archives", flush=True)
+        cmd = ["sudo", "-n", "apt-get", "-o", "Dir::Cache::archives=" + str(staging),
+               "-o", "Acquire::Retries=1", "-o", "Acquire::http::Timeout=20",
+               "-o", "Acquire::https::Timeout=20", "install", "-y",
+               "--no-install-recommends"]
+        # Download-only lets us retain the exact signed-repository packages
+        # before installing them. The second APT call uses those same files.
+        if subprocess.run(cmd + ["--download-only", *packages]).returncode:
+            return False
+        for package in staging.glob("*.deb"):
+            if package.is_file() and not package.is_symlink():
+                shutil.copyfile(package, cache / package.name)
+        print(f"BROWSER SETUP: retained {len(list(cache.glob('*.deb')))} APT archives", flush=True)
+        return subprocess.run(cmd + packages).returncode == 0
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("browser", nargs="?", choices=("chromium", "firefox"))
@@ -72,8 +111,10 @@ def main():
     fast = False
     if packages:
         print("BROWSER SETUP: attempting exact dependency install without APT refresh", flush=True)
-        fast = subprocess.run(["sudo", "-n", "apt-get", "install", "-y",
-                               "--no-install-recommends", *packages]).returncode == 0
+        try:
+            fast = install_cached_dependencies(packages)
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"BROWSER SETUP: cache path unavailable: {error}", flush=True)
     if fast:
         print("BROWSER SETUP: existing APT indexes usable", flush=True)
     else:
